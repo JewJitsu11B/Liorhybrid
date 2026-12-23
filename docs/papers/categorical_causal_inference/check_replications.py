@@ -18,6 +18,7 @@ import pint
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import causal_core as cc
+import legal as lg
 import linear_paths as lp
 import replications as rp
 
@@ -282,6 +283,61 @@ def quoted() -> None:
     check("quoted: smoking ban", prints(rp.sicily_step()[0], "0.8944"))
 
 
+def in_court() -> None:
+    """What the printed rates and risk ratios of studies used in court allow for one case; the judges of one court."""
+    half = Fr(1, 2)
+    seven = {who: rp.least_share(Fr(rp.COOK_DONE) / Fr(due)) for who, due in rp.COOK_DUE.items()}
+    check("Cook: seven baselines", seven == {"Nathanson": Fr(60, 79), "Schonberger": Fr(57, 79), "Bear": Fr(55, 79), "Hugg": Fr(50, 79),
+                                             "Nelson": Fr(48, 79), "Breman": Fr(42, 79), "Kurland": Fr(35, 79)})
+    check("Cook: risk ratio and share as printed", prints(Fr(rp.COOK_DONE) / Fr(rp.COOK_DUE["Bear"]), "3.3") and prints(100 * seven["Bear"], "70"))
+    check("Cook: six of seven", [who for who, share in seven.items() if share <= half] == ["Kurland"])
+    check("Cook: not twice the upper limit", Fr(rp.COOK_DONE) < 2 * max(Fr(v) for v in rp.COOK_DUE.values()))
+    check("Cook: the example in note 1", rp.least_share(Fr(100, 50)) == half and rp.least_share(Fr(4)) == Fr(3, 4))
+    seen, expected = (Fr(v) for v in rp.MANKO)
+    check("Manko", prints(seen / expected, "3.89") and rp.least_share(seen / expected) == Fr(21551, 29000))
+    printed_ratio, factor, used = (Fr(v) for v in rp.MANKO_ADJUSTED)
+    check("Manko: the ratio the judge used", prints(printed_ratio * factor, rp.MANKO_ADJUSTED[2]) and rp.least_share(used) == Fr(599, 849) > half)
+    with_it, without = (Fr(v) for v in rp.MICHIGAN)
+    check("Michigan: excess over six weeks", 6 * (with_it - without) == Fr("11.70"))
+    check("Michigan", rp.least_share(with_it / without) == Fr(65, 77))
+    years, people = rp.approve_ratios()
+    (a, _, t), (b, _, u) = rp.APPROVE
+    check("placebo trial: rates and ratio", prints(Fr(100 * a, t), "1.50") and prints(Fr(100 * b, u), "0.78") and prints(years, "1.92"))
+    check("placebo trial: shares", (rp.least_share(years), rp.least_share(people)) == (Fr(1598, 3327), Fr(4382, 9959)))
+    shares = {k: [rp.least_share(Fr(v)) for v in vs] for k, vs in rp.PRINTED_RISK_RATIOS.items()}
+    printed = {"fallout": ("0.590", "0.153", "0.801"), "placebo": ("0.479", "0.160", "0.678"), "naproxen": ("0.580", "0.281", "0.750"),
+               "heart attacks": ("0.800",), "asbestos": ("0.355",)}
+    check("shares from printed ratios", shares.keys() == printed.keys() and all(
+        len(shares[k]) == len(v) and all(prints(x, y) for x, y in zip(shares[k], v)) for k, v in printed.items()))
+    check("Landrigan: as printed", prints(100 * shares["asbestos"][0], "35"))
+    check("Allen: the expert's 59 percent", prints(100 * shares["fallout"][0], "59"))
+    check("the upper end is 1 for rates this small", all(lg.necessity_range(p1, p0)[1] == 1 for p1, p0 in (
+        (with_it / 10**6, without / 10**6), (Fr(a, 1287), Fr(b, 1299)), (Fr(rp.COOK_DONE) / 10**6, Fr("0.44") / 10**6))))
+    study, theirs = rp.WEEKS_STUDY, {w: rp.least_share(Fr(r)) for w, r in rp.WEEKS_PLAINTIFF.items()}
+    check("weeks: the study's author", [w for w, (lo, _) in study.items() if Fr(lo) > 50] == list(range(1, 9))
+          and all(Fr(hi) < 50 for w, (_, hi) in study.items() if w > 8) and sorted(study) == list(range(1, 13)))
+    check("weeks: the plaintiff's expert", all(share > half for share in theirs.values())
+          and [w for a, b in rp.WEEKS_PLAINTIFF for w in range(a, b + 1)] == list(range(1, 17)))
+    check("weeks: shares from the printed ratios", [f"{100 * float(v):.1f}" for v in theirs.values()] ==
+          ["78.3", "92.0", "93.9", "85.3", "80.5", "69.2", "67.5", "69.1"])
+    check("weeks: without the challenged cases", prints(100 * rp.least_share(Fr(rp.WEEKS_CHALLENGED)), "61.7"))
+    (fast, slow), seen_at = rp.PERKINS_SPEEDS, rp.PERKINS_SEEN
+    check("train: stopping from the lower speed", rp.stopping(rp.PERKINS_STOP, fast, slow) == Fr(781250, 1369)
+          and prints(rp.stopping(rp.PERKINS_STOP, fast, slow), "571") and min(rp.stopping(rp.PERKINS_STOP, fast, v) for v in (fast, slow)) > max(seen_at))
+    late = [(rp.seconds(d, fast), rp.seconds(d, slow)) for d in seen_at]
+    check("train: time to the crossing", [(f"{float(a):.2f}", f"{float(b):.2f}") for a, b in late] == [("1.11", "1.64"), ("0.74", "1.09"), ("0.55", "0.82")])
+    check("train: what the lower speed gains", [f"{float(b - a):.2f}" for a, b in late] == ["0.53", "0.35", "0.27"])
+    answers = rp.JUDGES
+    check("judges: ten each", all(len(v) == 10 for v in answers.values()) and [sum(a is None for a in v) for v in answers.values()] == [0, 2, 2, 1])
+    doubt = [Fr(a[0]) for a in answers["beyond a reasonable doubt"] if a]
+    check("judges: reasonable doubt", [min(doubt), max(doubt), sorted(doubt)[4]] == [76, 95, 85])
+    firm = [Fr(end) for a in answers["clear and convincing"] if a for end in a]
+    check("judges: clear and convincing", [min(firm), max(firm)] == [60, 75])
+    check("judges: preponderance", {a[0] for a in answers["preponderance"] if a} == {"50", "50.1", "51"})
+    # a claim of five elements, each proved to the lowest and to the highest of the ten figures for reasonable doubt
+    check("judges: five elements", [lg.claim_range([v / 100] * 5)[0] for v in (min(doubt), max(doubt))] == [0, Fr(3, 4)])
+
+
 def drawn() -> None:
     """The inputs of the figures that no other check pins."""
     seen, hidden = rp.nile_variances()
@@ -341,6 +397,7 @@ series()
 histories()
 others()
 quoted()
+in_court()
 drawn()
 units()
 print(f"PASS={passed} FAIL={failed}")

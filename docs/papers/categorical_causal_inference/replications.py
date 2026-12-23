@@ -430,3 +430,79 @@ def markets() -> list[dict[str, Any]]:
         out.append({"study": r["Study no."], "power": power, "before": before, "after": after, "replicated": r["Replicated"],
                     "false share": cc.false_share(alpha, power, before), "printed": (r["p0"], r["p1"])})
     return out
+
+
+# legal causation: what two risks allow in one case
+
+# Cook v. United States, 545 F. Supp. 306: cases per million vaccinated people per week, 13 to 18 weeks after a swine flu
+# vaccination (p. 311), and seven estimates of the rate without vaccination (p. 315, note 3)
+COOK_DONE = "0.79"
+COOK_DUE = {"Nathanson": "0.19", "Schonberger": "0.22", "Bear": "0.24", "Hugg": "0.29", "Nelson": "0.31", "Breman": "0.37", "Kurland": "0.44"}
+# Manko v. United States, 636 F. Supp. 1419, pp. 1436-1437: cases 11 to 16 weeks after vaccination, observed and expected
+MANKO = ("29", "7.449")
+# the same opinion, p. 1437 and note 12: the printed ratio, the factor for a viral illness, and the ratio the judge used
+MANKO_ADJUSTED = ("3.89", "0.873", "3.396")
+# Breman and Hayner (1984), abstract: cases per million person-weeks, vaccinated within six weeks and not vaccinated
+MICHIGAN = ("2.31", "0.36")
+# Bresalier et al. (2005), abstract: events, patients and patient-years, with the drug and with the placebo
+APPROVE = ((46, 1287, 3059), (26, 1299, 3327))
+# printed risk ratios with their 95 percent intervals: Lyon et al. (1979), Bresalier et al. (2005), Mukherjee et al. (2001),
+# and, without an interval, Selikoff et al. (1979) as quoted in Landrigan v. Celotex Corp., 605 A.2d 1079, and the heart
+# attacks of Mukherjee et al.'s first trial as told in Merck & Co. v. Garza, 347 S.W.3d 256, 266
+PRINTED_RISK_RATIOS = {"fallout": ("2.44", "1.18", "5.02"), "placebo": ("1.92", "1.19", "3.11"),
+                       "naproxen": ("2.38", "1.39", "4.00"), "heart attacks": ("5",), "asbestos": ("1.55",)}
+
+
+@beartype
+def least_share(ratio: Fr) -> Fr:
+    """The least share of but-for cases among the harmed that a risk ratio allows."""
+    return max(Fr(0), 1 - 1 / ratio)
+
+
+@beartype
+def approve_ratios() -> tuple[Fr, Fr]:
+    """The risk ratio per patient-year, as printed, and per patient."""
+    (a, n, t), (b, m, u) = APPROVE
+    return Fr(a, t) / Fr(b, u), Fr(a, n) / Fr(b, m)
+
+
+# Migliorini v. United States, 521 F. Supp. 1210, 1218: "Percent chance that GBS was caused by vaccination" by week after
+# vaccination, from the testimony of the national study's author; a pair is a range; weeks 11 and 12 are "No relation because
+# increased risk disappears."
+WEEKS_STUDY: dict[int, tuple[str, str]] = {
+    1: ("79.0", "79.0"), 2: ("92.2", "92.2"), 3: ("93.5", "93.5"), 4: ("82.0", "82.0"), 5: ("75.6", "75.6"), 6: ("52.0", "52.0"),
+    7: ("61.5", "75.0"), 8: ("56.5", "57.0"), 9: ("48.7", "49.0"), 10: ("46.5", "46.5"), 11: ("0", "0"), 12: ("0", "0")}
+# Varga v. United States, 566 F. Supp. 987, 992: relative risks by weeks after vaccination, revised table of the plaintiff's
+# expert; page 996, note 11: the last one if six challenged cases are left out
+WEEKS_PLAINTIFF: dict[tuple[int, int], str] = {
+    (1, 1): "4.60", (2, 2): "12.50", (3, 3): "16.30", (4, 4): "6.79", (5, 5): "5.13", (6, 7): "3.25", (8, 10): "3.08", (11, 16): "3.24"}
+WEEKS_CHALLENGED = "2.61"
+# Perkins v. Texas & New Orleans R.R., 243 La. 829, 833-836: miles per hour driven and allowed, feet needed to stop from the
+# first speed, and the witnesses' distances in feet from the train to the crossing when the car came into view
+PERKINS_SPEEDS, PERKINS_STOP, PERKINS_SEEN = (37, 25), 1250, (60, 40, 30)
+
+
+@beartype
+def stopping(feet: int, from_speed: int, to_speed: int) -> Fr:
+    """Feet needed to stop from another speed if the braking force is the same: the square of the ratio of the speeds."""
+    return Fr(feet) * Fr(to_speed, from_speed) ** 2
+
+
+@beartype
+def seconds(feet: int, miles_per_hour: int) -> Fr:
+    """Time to cover a distance at a constant speed; a mile has 5280 feet and an hour 3600 seconds."""
+    return Fr(feet * 3600, miles_per_hour * 5280)
+
+
+# United States v. Fatico, 458 F. Supp. 388, 410: ten judges on what a standard of proof means, in percent; a pair is a range,
+# None is no number, and the plus sign that follows some of the numbers in print is left out
+JUDGES: dict[str, tuple[tuple[str, str] | None, ...]] = {
+    "preponderance": (("50", "50"), ("50", "50"), ("50", "50"), ("51", "51"), ("50", "50"), ("50", "50"), ("50", "50"),
+                      ("50.1", "50.1"), ("50", "50"), ("51", "51")),
+    "clear and convincing": (("60", "70"), ("67", "67"), ("60", "60"), ("65", "65"), None, ("70", "70"), ("70", "70"),
+                             ("75", "75"), ("60", "60"), None),
+    "clear, unequivocal and convincing": (("65", "75"), ("70", "70"), ("70", "70"), ("67", "67"), None, ("70", "70"),
+                                          ("80", "80"), ("75", "75"), ("90", "90"), None),
+    "beyond a reasonable doubt": (("80", "80"), ("76", "76"), ("85", "85"), ("90", "90"), ("90", "90"), ("85", "85"),
+                                  ("95", "95"), ("85", "85"), ("85", "85"), None),
+}

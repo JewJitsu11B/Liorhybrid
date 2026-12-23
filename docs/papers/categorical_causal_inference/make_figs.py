@@ -13,6 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 import causal_core as cc
+import legal as lg
 import replications as rp
 
 BLUE, RED, INK, SOFT, GRID = "#2E5E9E", "#B5452C", "#1F2328", "#5B626B", "#DDE1E6"
@@ -463,6 +464,176 @@ def markets() -> None:
     fig.savefig("figs/markets.pdf")
 
 
+def two_risks() -> None:
+    half = Fr(1, 2)
+    fig, ax = plt.subplots(figsize=(2.85, 3.0))
+    ax.fill([0, 0, 0.5], [0, 1, 1], color=BLUE, alpha=0.16, lw=0)
+    ax.fill([0.5, 1, 1], [1, 0, 1], color=RED, alpha=0.14, lw=0)
+    ax.plot([0, 0.5], [0, 1], color=BLUE, lw=1.8)
+    ax.plot([0.5, 1], [1, 0], color=RED, lw=1.8)
+    ax.plot([0, 1], [0, 1], color=SOFT, lw=0.9, ls=(0, (4, 3)))
+    for x, y, word in ((0.17, 0.74, "shown"), (0.85, 0.6, "refuted"), (0.56, 0.25, "open")):
+        assert lg.verdict(Fr(str(y)), Fr(str(x)), half) == word
+        ax.text(x, y, word, ha="center", va="center", fontsize=9, fontweight="bold")
+    ax.text(0.31, 0.345, "equal risks", fontsize=7.2, color=SOFT, ha="center", va="center", rotation=45)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.set_aspect("equal")
+    ax.set_xticks([0, 0.5, 1], ["0", "1/2", "1"])
+    ax.set_yticks([0, 0.5, 1], ["0", "1/2", "1"])
+    ax.set_xlabel(r"risk with what was due, $p_{\mathrm{due}}$")
+    ax.set_ylabel(r"risk with what was done, $p_{\mathrm{done}}$")
+    bare(ax)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    stamp(fig, "EXACT REGIONS, no data")
+    fig.savefig("figs/two_risks.pdf")
+
+
+def in_court() -> None:
+    ratio = {k: [Fr(v) for v in vs] for k, vs in rp.PRINTED_RISK_RATIOS.items()}
+    rows: list[tuple[str, list[Fr], list[Fr]]] = [  # name, least shares, least shares at the ends of the printed interval
+        ("vaccine, paralysis\nwithin 6 weeks", [Fr(rp.MICHIGAN[0]) / Fr(rp.MICHIGAN[1])], []),
+        ("vaccine, 11 to 16 weeks\n(Manko)", [Fr(rp.MANKO[0]) / Fr(rp.MANKO[1])], []),
+        ("vaccine, 13 to 18 weeks,\nseven baselines (Cook)", [Fr(rp.COOK_DONE) / Fr(v) for v in rp.COOK_DUE.values()], []),
+        ("fallout, child leukemia\n(Allen)", ratio["fallout"][:1], ratio["fallout"][1:]),
+        ("Vioxx against naproxen,\nclots (Garza)", ratio["naproxen"][:1], ratio["naproxen"][1:]),
+        ("the same trial,\nheart attacks (Garza)", ratio["heart attacks"], []),
+        ("Vioxx against placebo,\nclots (Garza)", ratio["placebo"][:1], ratio["placebo"][1:]),
+        ("asbestos, colon cancer\n(Landrigan)", ratio["asbestos"][:1], []),
+    ]
+    fig, ax = plt.subplots(figsize=(3.6, 3.25))
+    for y, (_, ratios, ends) in zip(range(len(rows) - 1, -1, -1), rows):
+        least = [float(rp.least_share(r)) for r in ratios]
+        ax.plot([min(least), 1], [y, y], color=BLUE, lw=5, alpha=0.22, solid_capstyle="butt", zorder=1)
+        if ends:
+            lo, hi = (float(rp.least_share(r)) for r in ends)
+            ax.plot([lo, hi], [y, y], color=INK, lw=0.9, zorder=2)
+        ax.scatter(least, [y] * len(least), s=26 if len(least) == 1 else 15, color=BLUE, edgecolor="white", linewidth=0.6, zorder=3)
+    ax.axvline(0.5, color=RED, lw=1.2, zorder=0)
+    ax.set_yticks(range(len(rows) - 1, -1, -1), [name for name, _, _ in rows], fontsize=7.4)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(-0.6, len(rows) - 0.4)
+    ax.set_xticks([0, 0.25, 0.5, 0.75, 1], ["0", "1/4", "1/2", "3/4", "1"])
+    ax.set_xlabel("share of the harmed who would\notherwise have been spared", fontsize=8.2)
+    ax.grid(axis="x", color=GRID, lw=0.7)
+    bare(ax)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    stamp(fig, "REAL DATA, printed rates and risk ratios")
+    fig.savefig("figs/in_court.pdf")
+
+
+def split() -> None:
+    """Two groups of the harmed as columns: the width is the share of the harmed, the height the share of but-for cases."""
+    parts = [(Fr(1, 10), Fr(1, 10)), (Fr(5, 10), Fr(1, 10))]  # risks with and without the conduct in the two halves
+    harmed = [p1 / 2 for p1, _ in parts]
+    widths, heights = [h / sum(harmed) for h in harmed], [rp.least_share(p1 / p0) for p1, p0 in parts]
+    assert (widths, heights) == ([Fr(1, 6), Fr(5, 6)], [Fr(0), Fr(4, 5)])
+    whole = sum((w * h for w, h in zip(widths, heights)), Fr(0))
+    fig, ax = plt.subplots(figsize=(2.85, 2.75))
+    left = Fr(0)
+    for w, h, color in zip(widths, heights, (SOFT, BLUE)):
+        ax.bar(float(left), float(h), width=float(w), align="edge", color=color, alpha=0.3, edgecolor="white", linewidth=1.5)
+        ax.plot([float(left) + 0.008, float(left + w) - 0.008], [float(h)] * 2, color=color, lw=2.2, solid_capstyle="butt", zorder=3)
+        ax.text(float(left + w / 2), float(h) + 0.025, "4/5" if h else "0", ha="center", fontsize=8.5)
+        left += w
+    ax.plot([0, 1], [float(whole)] * 2, color=INK, lw=1.3, ls=(0, (4, 2)), zorder=2)
+    ax.text(0.985, float(whole) - 0.02, "all of them: 2/3", ha="right", va="top", fontsize=8)
+    ax.axhline(0.5, color=RED, lw=1.2, zorder=1)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.set_xticks([float(widths[0] / 2), float(widths[0] + widths[1] / 2)], ["immune half\n1/6", "sensitive half\n5/6"], fontsize=8)
+    ax.set_yticks([0, 0.5, 1], ["0", "1/2", "1"])
+    ax.set_xlabel("the harmed, by the half they come from")
+    ax.set_ylabel("share who would have been spared")
+    bare(ax)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    stamp(fig, "INVENTED NUMBERS, exact arithmetic")
+    fig.savefig("figs/split.pdf")
+
+
+def weeks() -> None:
+    fig, ax = plt.subplots(figsize=(3.6, 2.75))
+    ax.axhline(50, color=RED, lw=1.2, zorder=1)
+    for k, ((a, b), ratio) in enumerate(rp.WEEKS_PLAINTIFF.items()):
+        share = 100 * float(rp.least_share(Fr(ratio)))
+        ax.plot([a - 0.42, b + 0.42], [share, share], color=INK, lw=1.7, solid_capstyle="butt", zorder=2,
+                label="expert for a plaintiff (Varga)" if k == 0 else None)
+    for week, (lo, hi) in rp.WEEKS_STUDY.items():
+        if lo != hi:
+            ax.plot([week, week], [float(lo), float(hi)], color=BLUE, lw=4.2, solid_capstyle="round", zorder=3)
+        else:
+            ax.scatter([week], [float(lo)], s=26, color=BLUE, edgecolor="white", linewidth=0.7, zorder=4, clip_on=False,
+                       label="author of the national study (Migliorini)" if week == 1 else None)
+    ax.set_xlim(0.4, 16.6)
+    ax.set_ylim(0, 100)
+    ax.set_xticks([1, 4, 8, 10, 12, 16])
+    ax.set_yticks([0, 25, 50, 75, 100], ["0", "25%", "50%", "75%", "100%"])
+    ax.set_xlabel("weeks from the vaccination to the disease")
+    ax.set_ylabel("chance that the vaccine did it")
+    ax.grid(axis="y", color=GRID, lw=0.7)
+    bare(ax)
+    h, lab = ax.get_legend_handles_labels()
+    fig.legend(h[::-1], lab[::-1], loc="upper left", ncol=1, frameon=False, fontsize=7.4, bbox_to_anchor=(0.12, 1.01), handletextpad=0.4,
+               labelspacing=0.25)
+    fig.tight_layout(rect=(0, 0.04, 1, 0.9))
+    stamp(fig, "REAL DATA, testimony printed in two opinions")
+    fig.savefig("figs/weeks.pdf")
+
+
+def claim() -> None:
+    n, qs = 5, [Fr(k, 200) for k in range(80, 201)]
+    x = [float(q) for q in qs]
+    low, high = ([float(lg.claim_range([q] * n)[end]) for q in qs] for end in (0, 1))
+    fig, ax = plt.subplots(figsize=(2.85, 2.75))
+    ax.fill_between(x, low, high, color=BLUE, alpha=0.13, lw=0)
+    ax.plot(x, high, color=BLUE, lw=1.8)
+    ax.plot(x, low, color=RED, lw=1.8)
+    ax.plot(x, [float(q**n) for q in qs], color=INK, lw=1.3, ls=(0, (4, 2)))
+    ax.axhline(0.5, color=SOFT, lw=0.9)
+    need = lg.enough_each(n, Fr(1, 2))
+    ax.scatter([float(need)], [0.5], s=26, color=RED, edgecolor="white", linewidth=0.8, zorder=3)
+    ax.text(float(need) + 0.012, 0.44, "9/10", fontsize=8)
+    ax.text(0.655, 0.725, "at most", fontsize=7.8, rotation=36, ha="center", va="center")
+    ax.text(0.665, 0.2, "if independent", fontsize=7.8, rotation=36, ha="center", va="center")
+    ax.text(0.905, 0.2, "at least", fontsize=7.8, rotation=71, ha="center", va="center")
+    ax.set_xlim(0.4, 1)
+    ax.set_ylim(0, 1)
+    ax.set_xticks([0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1], ["0.4", "1/2", "0.6", "0.7", "0.8", "0.9", "1"])
+    ax.set_yticks([0, 0.5, 1], ["0", "1/2", "1"])
+    ax.set_xlabel("probability of each of five elements")
+    ax.set_ylabel("probability of the whole claim")
+    bare(ax)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    stamp(fig, "EXACT CURVES, no data")
+    fig.savefig("figs/claim.pdf")
+
+
+def judges() -> None:
+    fig, ax = plt.subplots(figsize=(3.6, 2.75))
+    names = ["preponderance of\nthe evidence", "clear and\nconvincing", "clear, unequivocal\nand convincing", "beyond a\nreasonable doubt"]
+    for y0, answers in zip((3, 2, 1, 0), rp.JUDGES.values()):
+        seen: dict[int, int] = {}
+        for lo, hi in sorted((float(a[0]), float(a[1])) for a in answers if a):
+            place = round((lo + hi) / 2)  # answers less than half a point apart are stacked, so that no dot hides another
+            k = seen.get(place, 0)
+            seen[place] = k + 1
+            y = y0 + 0.115 * ((k + 1) // 2) * (-1 if k % 2 else 1)
+            if hi > lo:
+                ax.plot([lo, hi], [y, y], color=BLUE, lw=1.7, solid_capstyle="round", zorder=2)
+            else:
+                ax.scatter([lo], [y], s=19, color=BLUE, edgecolor="white", linewidth=0.6, zorder=3)
+    ax.set_yticks([3, 2, 1, 0], names, fontsize=7.8)
+    ax.set_xlim(46, 101)
+    ax.set_ylim(-0.6, 3.6)
+    ax.set_xticks([50, 60, 70, 80, 90, 100], ["50%", "60%", "70%", "80%", "90%", "100%"])
+    ax.set_xlabel("probability that the standard requires")
+    ax.grid(axis="x", color=GRID, lw=0.7)
+    bare(ax)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    stamp(fig, "REAL DATA, ten federal judges, 1978")
+    fig.savefig("figs/judges.pdf")
+
+
 smoking()
 treatment()
 gate()
@@ -476,3 +647,9 @@ routes()
 paths()
 designs()
 markets()
+two_risks()
+in_court()
+split()
+weeks()
+claim()
+judges()

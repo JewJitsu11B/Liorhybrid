@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import operator
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from fractions import Fraction as Fr
 from itertools import product
 from pathlib import Path
@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sympy as sp
 
 import causal_core as cc
+import legal as lg
 
 PASS = FAIL = 0
 B: tuple[int, ...] = (0, 1)
@@ -818,7 +819,283 @@ def series() -> None:
             check("a rule that reads the past", read == truth)
 
 
-for section in (kernels, interventions, bow, kidney, smoking, identification, without_positivity, differences, stokes, paths, memory, treatment_over_time, mediation, sobel, designs, series, gates):
+def compositions(total: int, parts: int) -> Iterator[tuple[int, ...]]:
+    """All ways to write `total` as an ordered sum of `parts` nonnegative integers."""
+    if parts == 1:
+        yield (total,)
+        return
+    for first in range(total + 1):
+        for rest in compositions(total - first, parts - 1):
+            yield (first, *rest)
+
+
+def monotone_harms(n: int) -> list[frozenset[lg.Acts]]:
+    """Every harm on n acts in which no act protects, as the family of the sets of acts that bring it about."""
+    order = lg.subsets(range(n))
+    out: list[frozenset[lg.Acts]] = []
+
+    def extend(i: int, chosen: frozenset[lg.Acts]) -> None:
+        if i == len(order):
+            out.append(chosen)
+            return
+        if not any(order[i] - {x} in chosen for x in order[i]):
+            extend(i + 1, chosen)
+        extend(i + 1, chosen | {order[i]})
+
+    extend(0, frozenset())
+    return out
+
+
+def one_case() -> None:
+    """All laws of (outcome with the conduct, outcome without it) in twelfths, grouped by their two risks."""
+    d = 12
+    groups: dict[tuple[Fr, Fr], list[tuple[Fr, int, int]]] = {}
+    for both, only_with, only_without, _ in compositions(d, 4):
+        if both + only_with:
+            risks = (Fr(both + only_with, d), Fr(both + only_without, d))
+            groups.setdefault(risks, []).append((Fr(only_with, both + only_with), only_with, only_without))
+    standards = [Fr(0), Fr(1, 4), Fr(1, 2), Fr(3, 4), Fr(9, 10)]
+    for (p1, p0), laws in groups.items():
+        shares = [s for s, _, _ in laws]
+        check("sharp range of a but-for cause", (min(shares), max(shares)) == lg.necessity_range(p1, p0))
+        check("upper end 1 iff risks add to at most 1", (max(shares) == 1) == (p1 + p0 <= 1))
+        check("two risks fix it only at the edges", (len(set(shares)) == 1) == (p0 in (0, 1) or p1 == 1))
+        check("some case depends iff risk is raised", all(w for _, w, _ in laws) == (p1 > p0))
+        check("no case depends iff at an edge", (not any(w for _, w, _ in laws)) == (p0 == 1))
+        for t in standards:
+            v = lg.verdict(p1, p0, t)
+            check("shown", (v == "shown") == all(s > t for s in shares))
+            check("refuted", (v == "refuted") == all(s <= t for s in shares))
+            check("nobody protected", all((s > t) == (p0 < (1 - t) * p1) for s, _, w in laws if not w))
+        check("nobody protected, value", all(s == 1 - p0 / p1 for s, _, w in laws if not w))
+    # every kernel between small sets has the product law on responses
+    for _ in range(40):
+        f = kernel(3, 3, True)
+        law = {r: f[0][r[0]] * f[1][r[1]] * f[2][r[2]] for r in product(range(3), repeat=3)}
+        check("product law on responses", sum(law.values()) == 1 and all(
+            sum((p for r, p in law.items() if r[x] == y), Fr(0)) == f[x][y] for x in range(3) for y in range(3)))
+    # conduct assigned by a coin of any bias, independently of the response
+    for _ in range(40):
+        e, j = row(2), row(4)
+        world = {(x, r): e[x] * j[r] for x in B for r in range(4)}  # r: both, only with, only without, neither
+        check("random assignment", world[1, 1] / (world[1, 0] + world[1, 1]) == j[1] / (j[0] + j[1]))
+
+
+def person_and_time() -> None:
+    for _ in range(200):
+        groups = [row(4, True) for _ in range(rng.randint(1, 4))]  # both, only with, only without, neither
+        weight = row(len(groups))
+        mixed = [sum((w * g[k] for w, g in zip(weight, groups)), Fr(0)) for k in range(4)]
+        harmed = [w * (g[0] + g[1]) for w, g in zip(weight, groups)]
+        if sum(harmed):
+            inside = [g[1] / (g[0] + g[1]) if g[0] + g[1] else Fr(0) for g in groups]
+            check("evidence splits the share", mixed[1] / (mixed[0] + mixed[1]) == sum((h * s for h, s in zip(harmed, inside)), Fr(0)) / sum(harmed))
+        days = {(a, b): p for (a, b), p in zip(product(range(4), repeat=2), row(16, True))}  # dates with and without the act
+        for t in range(4):
+            found = sum((p for (a, b), p in days.items() if a <= t < b), Fr(0))
+            moved = sum((p for (a, b), p in days.items() if a <= t and a != b), Fr(0))
+            check("counting up to a date finds at most the moved ones", found <= moved)
+    half = Fr(1, 2)
+    idle, active = (Fr(1, 10), Fr(0), Fr(0), Fr(9, 10)), (Fr(1, 10), Fr(4, 10), Fr(0), Fr(5, 10))
+    whole = [half * a + half * b for a, b in zip(idle, active)]
+    check("ratio three, half untouched", (whole[0] + whole[1], whole[0] + whole[2], whole[1] / (whole[0] + whole[1]))
+          == (Fr(3, 10), Fr(1, 10), Fr(2, 3)) and active[1] / (active[0] + active[1]) == Fr(4, 5) and idle[1] == 0)
+
+
+def trial_and_records() -> None:
+    """All laws of (conduct, outcome with it, outcome without it) in eighths."""
+    d = 8
+    cells = list(product(B, repeat=3))
+    seen: dict[tuple[int, ...], set[Fr]] = {}
+    alone: dict[tuple[int, ...], set[Fr]] = {}
+    for w in compositions(d, 8):
+        m = dict(zip(cells, w))
+        records = tuple(sum(m[x, a, b] for a in B for b in B if (a if x else b) == y) for x, y in ((1, 1), (1, 0), (0, 1), (0, 0)))
+        trial = tuple(sum(v for (_, a, b), v in m.items() if (a if arm else b)) for arm in (1, 0))
+        if records[0]:
+            seen.setdefault(records + trial, set()).add(Fr(m[1, 1, 0], records[0]))
+            alone.setdefault(trial, set()).add(Fr(m[1, 1, 0], records[0]))
+    for (_, q0), shares in alone.items():
+        ends = (Fr(1), Fr(1)) if q0 == 0 else (Fr(0), Fr(0)) if q0 == d else (Fr(0), Fr(1))
+        check("the trial alone, about those who chose", (min(shares), max(shares)) == ends)
+    for p1, p0, c in product([Fr(k, 6) for k in range(1, 7)], [Fr(k, 6) for k in range(1, 6)], [Fr(k, 10) for k in range(11)]):
+        j = {(1, 1): p1 * p0, (1, 0): p1 * (1 - p0), (0, 1): (1 - p1) * p0, (0, 0): (1 - p1) * (1 - p0)}  # independent outcomes
+        few = min(j[1, 1], j[1, 0])
+        chose = {(1, 1): few * (1 - c), (1, 0): few * c, (0, 1): Fr(0), (0, 0): Fr(0)}  # who comes to the act, by response
+        check("every value is possible for those who chose", few > 0 and all(0 <= chose[r] <= j[r] for r in j)
+              and sum(j.values()) == 1 and (j[1, 1] + j[1, 0], j[1, 1] + j[0, 1]) == (p1, p0) and chose[1, 0] == c * sum(chose.values()))
+    for key, shares in seen.items():
+        a11, a10, a01, a00, q1, q0 = key
+        want = lg.records_range(Fr(a11, d), Fr(a10, d), Fr(a01, d), Fr(a00, d), Fr(q0, d))
+        check("records and trial", (min(shares), max(shares)) == want and a11 <= q1 <= d - a10)
+    for rec in compositions(d, 4):
+        for q1, q0 in product(range(d + 1), repeat=2):
+            if rec[0]:
+                possible = rec[0] <= q1 <= d - rec[1] and rec[2] <= q0 <= d - rec[3]
+                check("which trials fit which records", possible == ((*rec, q1, q0) in seen))
+    lawsuit = lg.records_range(Fr(2, 2000), Fr(998, 2000), Fr(28, 2000), Fr(972, 2000), Fr(14, 1000))
+    check("published lawsuit example", lawsuit == (Fr(1), Fr(1)))
+    check("the same trial without the records", lg.necessity_range(Fr(16, 1000), Fr(14, 1000)) == (Fr(1, 8), Fr(1)))
+
+
+def several_acts() -> None:
+    """Every way up to four acts can combine, for every set of acts done."""
+    for n, count in ((1, 3), (2, 6), (3, 20), (4, 168)):
+        families = monotone_harms(n)
+        check("number of monotone harms", len(families) == count)
+        for family in families:
+            harm: lg.Harm = family.__contains__
+            for done in lg.subsets(range(n)):
+                if not harm(done):
+                    continue
+                branches = lg.minimal_sufficient(harm, done)
+                each, some = lg.but_for(harm, done), lg.ness(harm, done)
+                check("harm is an or of ands", all(harm(s) == any(m <= s for m in branches) for s in lg.subsets(done)))
+                check("but-for: in every branch", each == frozenset(i for i in done if all(i in m for m in branches)))
+                check("necessary element: in some branch", some == frozenset(i for i in done if any(i in m for m in branches)))
+                check("but-for implies the other test", each <= some)
+                check("some act is a necessary element", bool(some) == (not harm(frozenset())))
+                check("tests agree iff one branch", (each == some) == (len(branches) == 1))
+                check("enough alone", all(i in some for i in done if harm(frozenset({i})) and not harm(frozenset())))
+    two, three = frozenset({0, 1}), frozenset({0, 1, 2})
+    check("two fires", lg.but_for(bool, two) == frozenset() and lg.ness(bool, two) == two)
+    majority: lg.Harm = lambda s: len(s) >= 2
+    check("any two of three", lg.but_for(majority, three) == frozenset() and lg.ness(majority, three) == three)
+    together: dict[lg.Acts, int] = {s: int(bool(s)) for s in lg.subsets(two)}
+    race: dict[lg.Acts, int] = {s: 1 if 0 in s else 2 * int(1 in s) for s in lg.subsets(two)}
+    check("same house, same ruin", all(bool(together[s]) == bool(race[s]) for s in together))
+    check("at time 1, arriving together", lg.ness(lambda s: together[s] == 1, two) == two)
+    check("at time 1, the second late", lg.ness(lambda s: race[s] == 1, two) == frozenset({0}))
+    for v in product(range(4), repeat=3):
+        for s in lg.subsets(range(3)):
+            part = sum(v[r] for r in s)
+            check("scope is part of the whole", part <= sum(v) and (part == sum(v)) == all(v[r] == 0 for r in range(3) if r not in s))
+    for n in (2, 3):
+        for s in lg.subsets(range(n)):
+            if 0 < len(s) < n:
+                parts = {c: {sum(v[r] for r in s) for v in compositions(c, n)} for c in range(9)}
+                check("a given total leaves every part open", all(found == set(range(c + 1)) for c, found in parts.items()))
+                by_risks: dict[tuple[int, int], set[int]] = {}
+                for both, only_with, only_without, _ in compositions(8, 4):
+                    by_risks.setdefault((both + only_with, both + only_without), set()).update(parts[only_with])
+                check("two risks bound the part from above only", all(
+                    found == set(range(min(q1, 8 - q0) + 1)) for (q1, q0), found in by_risks.items()))
+    for n in (2, 3, 4):
+        for v in compositions(12, n + 1):  # v[i]: person i alone did it; the last entry: none of them
+            check("at most one is more probable than one half", sum(2 * k > 12 for k in v[:n]) <= 1)
+    check("one of two for certain, and neither probable", [v for v in compositions(12, 2) if all(2 * k <= 12 for k in v)] == [(6, 6)])
+
+
+def law_of_claim(q: list[Fr], c: Fr) -> dict[tuple[int, ...], Fr]:
+    """A law on patterns with P(element i) = q[i] and P(all) = c, built by moving mass, one element at a time.
+
+    Start from c on "all hold" and spread the doubts of each element over [0, 1 - c], wrapping around: cut the interval at the
+    ends of the arcs on which some element fails; the arcs must cover it, which is possible exactly when the doubts add up to
+    at least 1 - c and none is larger.
+    """
+    n, rest = len(q), 1 - c
+    law: dict[tuple[int, ...], Fr] = {(1,) * n: c}
+    if rest == 0:
+        return law
+    arcs, start = [], Fr(0)
+    for x in q:
+        arcs.append((start, 1 - x))
+        start = (start + 1 - x) % rest
+    cuts = sorted({Fr(0), rest} | {a for a, _ in arcs} | {(a + d) % rest for a, d in arcs})
+    for left, right in zip(cuts, cuts[1:]):
+        mid = (left + right) / 2
+        holds = tuple(int(not (mid - a) % rest < d) for a, d in arcs)
+        law[holds] = law.get(holds, Fr(0)) + right - left
+    return law
+
+
+def readings() -> None:
+    """"Each element is more probable than the standard": nested, step by step, separately."""
+    for n, d in ((2, 12), (3, 8), (4, 6)):
+        for w in compositions(d, n + 1):  # w[k]: the first k elements hold and the next one fails
+            nested = [sum(w[k:]) for k in range(1, n + 1)]
+            for t in (Fr(1, 4), Fr(1, 2), Fr(3, 4)):
+                check("nested elements: each meets the standard iff the claim does",
+                      all(Fr(q, d) > t for q in nested) == (Fr(nested[-1], d) > t) and nested[-1] == min(nested))
+    grid = [Fr(k, 10) for k in range(11)]
+    for n in (1, 2, 3):
+        for given in product(grid, repeat=n):
+            law: dict[tuple[int, ...], Fr] = {}
+            for a in product(B, repeat=n):  # element i holds with probability given[i] if the earlier ones do, else surely
+                p = Fr(1)
+                for i, hold in enumerate(a):
+                    q = given[i] if all(a[:i]) else Fr(1)
+                    p *= q if hold else 1 - q
+                law[a] = p
+            for t in (Fr(0), Fr(1, 2), Fr(4, 5)):
+                if min(given) > t:
+                    check("step by step", sum(law.values()) == 1 and law[(1,) * n] > lg.guaranteed(n, t)[1])
+    for n in range(1, 7):
+        for t in (Fr(0), Fr(1, 2), Fr(2, 3), Fr(9, 10)):
+            near = t + (1 - t) / 10**6
+            nest, step, alone = lg.guaranteed(n, t)
+            check("no guarantee is too small", nest < near < nest + Fr(1, 10**5) and step < near**n < step + Fr(1, 10**4)
+                  and alone <= lg.claim_range([near] * n)[0] < alone + Fr(1, 10**4))
+    for n in range(1, 6):
+        for t in (Fr(0), Fr(1, 2), Fr(2, 3), Fr(9, 10)):
+            q = t + (1 - t) / 10**6
+            coins = {a: q ** sum(a) * (1 - q) ** (n - sum(a)) for a in product(B, repeat=n)}  # independent, each with probability q
+            first = [sum((p for a, p in coins.items() if all(a[:k])), Fr(0)) for k in range(n + 1)]
+            check("independent elements meet the condition and reach the bound", first == [q**k for k in range(n + 1)]
+                  and all(first[k + 1] > t * first[k] for k in range(n)) and t**n < first[n] < t**n + Fr(1, 10**4))
+    check("more likely than not, twice and five times",
+          [lg.guaranteed(n, Fr(1, 2)) for n in (2, 5)] == [(Fr(1, 2), Fr(1, 4), Fr(0)), (Fr(1, 2), Fr(1, 32), Fr(0))])
+
+
+def elements() -> None:
+    """All joint laws of up to three yes/no elements, on a grid."""
+    for n, d in ((1, 6), (2, 6), (3, 5)):
+        atoms = list(product(B, repeat=n))
+        joint: dict[tuple[int, ...], set[int]] = {}
+        for w in compositions(d, len(atoms)):
+            each = tuple(sum(v for v, a in zip(w, atoms) if a[i]) for i in range(n))
+            joint.setdefault(each, set()).add(sum(v for v, a in zip(w, atoms) if all(a)))
+        for each, whole in joint.items():
+            lo, hi = lg.claim_range([Fr(q, d) for q in each])
+            check("sharp range of a claim", (Fr(min(whole)), Fr(max(whole))) == (lo * d, hi * d))
+    for n in range(1, 9):
+        for t in (Fr(0), Fr(1, 2), Fr(2, 3), Fr(9, 10), Fr(1)):
+            q = lg.enough_each(n, t)
+            check("the standard each element needs", lg.claim_range([q] * n)[0] == t)
+            check("and no less", q == 0 or lg.claim_range([q - Fr(1, 1000)] * n)[0] < t or t == 0)
+    # unequal elements: build a law for values from one end of the range to the other
+    for n in (2, 3, 4, 5):
+        for _ in range(12):
+            odds = [Fr(rng.randint(0, 12), 12) for _ in range(n)]
+            least, most = lg.claim_range(odds)
+            for k in range(5):
+                c = least + (most - least) * Fr(k, 4)
+                found = law_of_claim(odds, c)
+                check("a law for each value in the range", sum(found.values()) == 1 and min(found.values()) >= 0
+                      and all(sum((p for a, p in found.items() if a[i]), Fr(0)) == odds[i] for i in range(n))
+                      and found.get((1,) * n, Fr(0)) == c)
+    for n in (2, 3, 5):
+        for k in range(1, 21):
+            t = Fr(k, 20)
+            check("certainty is the only standard that passes on", (lg.claim_range([t] * n)[0] >= t) == (t == 1))
+    for k in range(1, 101):
+        q = Fr(k, 100)
+        check("five equally probable elements", (lg.claim_range([q] * 5)[0] > Fr(1, 2)) == (q > Fr(9, 10)))
+    check("one of five may stay below", lg.claim_range([Fr(1)] * 4 + [Fr(3, 5)])[0] == Fr(3, 5))
+    check("two elements", lg.enough_each(2, Fr(1, 2)) == Fr(3, 4) and lg.claim_range([Fr(3, 5)] * 2) == (Fr(1, 5), Fr(3, 5)))
+    readings()
+    for _ in range(400):
+        n = rng.randint(1, 5)
+        yes = [set(rng.sample(range(12), rng.randint(9, 12))) for _ in range(n)]
+        check("nine of twelve on each question", len(set(range(12)).intersection(*yes)) >= 12 - 3 * n)
+    blocks = [{k for k in range(12) if k % 4 != i} for i in range(4)]
+    check("three or none", [len(set.intersection(*blocks[:n])) for n in (1, 2, 3, 4)] == [9, 6, 3, 0])
+    check("five elements", (lg.enough_each(5, Fr(1, 2)), lg.enough_each(5, Fr(0))) == (Fr(9, 10), Fr(4, 5)))
+    check("five independent at 3/5", Fr(3, 5) ** 5 == Fr(243, 3125) and Fr(243, 3125) < Fr(1, 12))
+    check("five at 3/5, any dependence", lg.claim_range([Fr(3, 5)] * 5) == (Fr(0), Fr(3, 5)))
+
+
+for section in (kernels, interventions, bow, kidney, smoking, identification, without_positivity, differences, stokes, paths, memory, treatment_over_time, mediation, sobel, designs, series, gates, one_case, person_and_time, trial_and_records, several_acts, elements):
     section()
 print(f"PASS={PASS} FAIL={FAIL}")
 sys.exit(int(FAIL > 0))

@@ -7,3 +7,4 @@ CalChecks/CausalBenchmark.lean
 CalChecks/CausalNoPositivity.lean
 CalChecks/CausalStokes.lean
 CalChecks/CausalDesigns.lean
+CalChecks/CausalLaw.lean

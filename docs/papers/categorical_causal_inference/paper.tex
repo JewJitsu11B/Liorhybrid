@@ -2,16 +2,19 @@
 \documentclass[11pt]{amsart}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
-\usepackage[margin=1.1in]{geometry}
+\usepackage[margin=1.1in,headheight=14pt,headsep=14pt,footskip=26pt]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs,array,tabularx,longtable,pdflscape,graphicx,microtype}
-\usepackage{cite,capt-of,needspace,afterpage}
+\usepackage{cite,capt-of,needspace,afterpage,placeins}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
 \usepackage[most]{tcolorbox}
+\usepackage{fancyhdr,etoolbox,multicol}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
 \usepackage{orcidlink}
-\hypersetup{pdftitle={Cutting Wires: Causal Inference on Finite Sets in the Language of Markov Categories},pdfauthor={Sam Leizerman}}
+\makeatletter\g@addto@macro\url@samestyle{\def\UrlBigBreaks{}\def\UrlOrds{\do\*\do\-\do\~\do\:}}\makeatother % no line break after https:
+\def\casecourt#1, #2#3#4#5{(\ifx\relax#1\relax\else#1 \fi#2#3#4#5)} % court and year (four digits) in one bracket
+\hypersetup{pdftitle={But for the Strings; Or a Categorical Restatement of Causal Inference},pdfauthor={Sam Leizerman},linktoc=all,bookmarksnumbered=true}
 
 \newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
@@ -40,18 +43,50 @@
 \newcommand{\N}{\mathbb N}
 \newtcolorbox{plain}[1]{breakable,enhanced,colback=panel,colframe=soft,boxrule=0.4pt,arc=1.5pt,left=7pt,right=7pt,top=5pt,bottom=5pt,
   fonttitle=\bfseries\small,coltitle=ink,colbacktitle=panel,titlerule=0pt,title={In plain words: #1 \normalfont\itshape(informal; no claims)},fontupper=\small,before skip=9pt,after skip=9pt}
+\newcommand{\lb}[1]{_{\textup{#1}}}
+% --- running head and the notice on page 1
+\newlength{\longside}\AtBeginDocument{\setlength{\longside}{\textheight}}% the landscape environment exchanges \textheight and \textwidth
+\newcommand{\runninghead}{\small\sffamily\bfseries BUT FOR THE STRINGS \quad draft \quad \textcolor{red}{SOFTWARE TEST, NOT LEGAL OR MEDICAL ADVICE}}
+\pagestyle{fancy}
+\fancyhf{}\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[C]{\runninghead}
+\fancyfoot[C]{\normalfont\small\thepage}
+\fancyfoot[R]{\normalfont\footnotesize\hyperref[contents]{Contents}}
+\fancypagestyle{firstpage}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\normalfont\small\thepage\global\topskip\normaltopskip}}
+\fancypagestyle{turned}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}% landscape pages: the head and the number turn with the text
+  \fancyhead[L]{\begin{picture}(0,0)\put(-26,\dimexpr-\headsep-\longside\relax){\rotatebox{90}{\vbox{\hsize\longside\hbox to\longside{\hfil\strut\runninghead\hfil}\hrule height0.4pt}}}%
+    \put(\dimexpr\textwidth+15pt\relax,\dimexpr-\headsep-\longside\relax){\rotatebox{90}{\hbox to\longside{\hfil\normalfont\small\thepage\hfil\llap{\footnotesize\hyperref[contents]{Contents}}}}}\end{picture}}}
+\newcommand{\opening}{\par\vskip9pt{\centering\normalfont\normalsize\baselineskip13pt\textit{``There are no strings on me.''}\ --- Pinocchio and/or Ultron\sourcenote\par}}
+\newcommand{\notice}{\begin{tcolorbox}[colback=red!4,colframe=red!75!black,boxrule=0.8pt,arc=1pt,left=4pt,right=4pt,top=3pt,bottom=3pt,fontupper=\normalfont\footnotesize,before skip=9pt,after skip=0pt]
+\noindent\textbf{Notice on the research software.} This paper restates known mathematics and applies it to published data and court opinions. It also tests a software pipeline, Custodiet Scientiam, built to help democratize rigor and research ethics. The pipeline's checks establish internal correctness within the formalized scope. They do not establish the data, the causal assumptions of a design or the facts and rulings of a case, which are taken as given, and recomputing a study does not confirm its conclusion. Section~\ref{sec:law} reports rules of law as its sources state them and predicts no court's decision. Nothing here is legal or medical advice. Because the pipeline is itself under test, minor errors may still slip through. No but-for test applies to them: a tag that promises more than its proof, or a number that does not match its source, is an error even if no conclusion depends on it. Human review is a continuing process, and grace is requested while the pipeline is being bootstrapped and refined. The red words at the head of the pages that follow are there so that no one mistakes this for standard research. If you find an issue, please email the author at \texttt{samleizerman@outlook.com} so that it can be addressed. The software is public at \url{https://github.com/JewJitsu11B/custodiet-scientiam}, this paper's source and scripts at \url{https://github.com/JewJitsu11B/Liorhybrid}, folder \texttt{docs/papers/categorical\_causal\_inference/}.
+\end{tcolorbox}}
 \input{diagrams.tikz}
 \emergencystretch=3em
 
 \newcommand{\kind}[1]{\textsc{[#1]}\ }
+\makeatletter
+\let\titlefnmark\@makefnmark % the title code switches footnote marks off
+\newcommand{\sourcenote}{\let\@makefnmark\titlefnmark\footnote{From ``I've Got No Strings,'' music by Leigh Harline, lyrics by Ned Washington, in \emph{Pinocchio} (1940); heard again in \emph{Avengers: Age of Ultron} (2015).}}
+\patchcmd{\@maketitle}{\global\topskip42\p@\relax}{\global\topskip12\p@\relax\hrule\@height\z@\nobreak\vskip-26\p@}{}{\errmessage{title patch failed}}
+\patchcmd{\@maketitle}{\@setabstract}{\opening\notice\kern7\p@\typeout{PAGE1 before abstract \the\pagetotal\space of \the\pagegoal, abstract \the\dimexpr\ht\abstractbox+\dp\abstractbox\relax}\@setabstract}{}{\errmessage{notice patch failed}}
+\patchcmd{\@setauthors}{\@topsep30\p@}{\@topsep20\p@}{}{\errmessage{author patch failed}}
+\patchcmd{\abstract}{\leftmargin3pc}{\leftmargin\z@}{}{\errmessage{abstract patch failed}}
+\newcommand{\contentslist}{\begingroup\small\setlength{\multicolsep}{4pt}\setlength{\columnsep}{26pt}%
+\let\quad\enspace\def\indentlabel##1{\sbox\z@{##1}\ifdim\wd\z@>\@tempdima\box\z@\else\hb@xt@\@tempdima{\unhbox\z@\hfil}\fi}% numbers in a box as wide as the hanging indent
+\def\l@section{\@tocline{1}{3pt}{0pt}{2em}{\bfseries}}\def\l@subsection{\@tocline{2}{0pt}{2em}{2.6em}{}}%
+\par\phantomsection\label{contents}{\centering\normalsize\scshape Contents\par}\nobreak
+\begin{multicols}{2}
+\@input{\jobname.toc}%
+\if@filesw\newwrite\tf@toc\immediate\openout\tf@toc\jobname.toc\relax\fi
+\global\@nobreakfalse
+\end{multicols}\endgroup}
+\makeatother
 \begin{document}
 
-\title[Cutting wires]{Cutting wires: causal inference on finite sets\\ in the language of Markov categories}
+\title[But for the Strings]{But for the Strings;\\ Or a Categorical Restatement of Causal Inference}
 \author{Sam Leizerman}
-\dedicatory{\upshape\normalsize LIOR Research Initiative\\
-\href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com}\\
-\orcidlink{0009-0000-0133-2291}\,\href{https://orcid.org/0009-0000-0133-2291}{ORCID 0009-0000-0133-2291}\\
-Draft, December 22, 2026}
+\dedicatory{\upshape\normalsize LIOR Research Initiative \textperiodcentered{} Draft, December 22, 2026\\
+\href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} \textperiodcentered{} \orcidlink{0009-0000-0133-2291}\,\href{https://orcid.org/0009-0000-0133-2291}{ORCID 0009-0000-0133-2291}}
 
 \begin{abstract}
 Let a causal model be a finite list of random mechanisms, each reading the outputs of earlier ones. Written as
@@ -62,15 +97,12 @@ otherwise the sharp answer is the image of a fiber. The double difference of two
 commutative semiring, and paths cannot cancel when the weights are nonnegative reals but can cancel over every nonzero commutative ring. A process with
 memory is a memoryless process on its histories, and eliminating the hidden variables of a linear system produces a memory kernel that is a sum over the paths through them. As a benchmark we reproduce, in exact fractions, a published
 smoking--tar--cancer example and list each disagreement with the printed numbers. Thirteen published studies are then recomputed from their data or printed tables with the same formulas and, where a curve is fitted, the source's own estimator; most printed results are recovered, and every disagreement found with a number quoted from them is reported. We apply the same calculus
-to a loop in which a statistical proposer suggests claims and a checker decides them, and we close with a dictionary between six fields and plain English. The general statements are type-checked in Lean~4 or proved in the text. The numbers are checked by exact rational computation, except for a few fitted models, which use floating point, and one rejection rate, which has certified bounds.
+to a loop in which a statistical proposer suggests claims and a checker decides them, and to the tests for causation in negligence law. When exposure is independent of how people would respond, two risks in general fix only a range for the probability that a harm would otherwise not have happened, so a risk that has more than doubled is enough for ``more likely than not'' and is not necessary; two sufficient causes are switches in parallel; the elements of a claim are switches in series, and when there are two or more, each can meet the standard of proof while the claim fails it. We close with a dictionary between seven fields and plain English. The general statements are type-checked in Lean~4 or proved in the text. The numbers are checked by exact rational computation, except for a few fitted models, which use floating point, and one rejection rate, which has certified bounds.
 \end{abstract}
 
 \maketitle
 
-\begin{flushright}
-\textit{``There are no strings on me.''}\\[2pt]
---- Pinocchio and/or Ultron\footnote{From ``I've Got No Strings,'' music by Leigh Harline, lyrics by Ned Washington, in \emph{Pinocchio} (1940); heard again in \emph{Avengers: Age of Ultron} (2015).}
-\end{flushright}
+\contentslist
 
 \section{Introduction}\label{sec:intro}
 
@@ -85,14 +117,14 @@ formulas of causal inference, to physics, computing and economics, and to ordina
 \subsection*{What is and is not new}
 No theorem here is claimed as new. Back-door and front-door adjustment are due to Pearl
 \cite{pearl1995diagrams}, the treatment of time-varying exposures to Robins \cite{robins1986new}, path tracing
-to Wright \cite{wright1934method}, and the bounds of Theorem~\ref{thm:frechet} to Fr\'echet \cite{frechet1951tableaux}; the sources of the designs in Section~\ref{sec:designs} are cited there. The categorical
+to Sewall Wright \cite{wright1934method}, and the bounds of Theorem~\ref{thm:frechet} to Fr\'echet \cite{frechet1951tableaux}; the sources of the designs in Section~\ref{sec:designs} are cited there. Epidemiologists had long estimated the probability that an exposure caused a given case \cite[pp.~293--294]{tian2000probabilities}; its bounds are due to Robins and Greenland \cite{robins1989probability}, Pearl \cite{pearl1999probabilities} and Tian and Pearl \cite{tian2000probabilities}; the test for several sufficient causes to Hart and Honor\'e and to R.~W.~Wright \cite{wright1985causation}. The legal rules of Section~\ref{sec:law} belong to the courts and to the Restatement and are cited there. The categorical
 formulation is due to Fong \cite{fong2013causal}, Cho and Jacobs \cite{cho2019disintegration}, Fritz \cite{fritz2020synthetic} and
 Jacobs, Kissinger and Zanasi \cite{jacobs2019surgery}, and is developed much further in
 \cite{yin2022markov,lorenz2023causal,fritz2023dsep,cakiqi2025algorithmic}. Formal proofs exist as well. Three Lean~4 libraries contain adjustment formulas \cite{tan2026causalsmith,sophie2026causal,causallib2026}; Sophie's library \cite{sophie2026causal} also contains the failure of identification with a hidden common cause and the formula for time-varying treatments, and Tan and Syrgkanis \cite{tan2026causalsmith} report non-identification proofs and dynamic-treatment designs; causal reasoning in a Markov
 category has been formalized in Cubical Agda \cite{sargsyan2026cubical}; and Mathlib contains the category of Markov kernels \cite{degenne2025markov} and
 processes whose kernels depend on the whole history \cite{marion2025formalization}. The dictionary format comes from Baez and Stay \cite{baez2011physics}, who related physics, topology, logic and computation.
 
-What this paper adds is the assembly: one elementary account in which interventions, partial identification, path sums, memory and checking gates are the same few operations on finite sums, with the
+What this paper adds is the assembly: one elementary account in which interventions, partial identification, path sums, memory, checking gates and the tests for legal causation are the same few operations on finite sums, with the
 positivity conditions and zero-probability cases stated; an exact replication of a published example, and recomputations of thirteen published studies, with their discrepancies; and a dictionary that says where each analogy stops.
 
 \subsection*{Relation to Custodiet}
@@ -115,23 +147,26 @@ does categorical causal inference. The claim is half right. Table~\ref{tab:statu
 \item Section~\ref{sec:memory}: processes with memory, hidden variables as a source of memory, and treatments given over time.
 \item Section~\ref{sec:designs}: mediation, Sobel's test, moderation, instruments, regression discontinuity and kink designs, interrupted series and linear time series, each separated into its operator and its causal assumption, and, for mediation, also its estimator and the sampling error.
 \item Section~\ref{sec:loop}: a propose-and-check loop as a causal diagram.
+\item Section~\ref{sec:law}: causation in negligence law: the but-for test, what two risks say about one case (Theorems~\ref{thm:pn} and~\ref{thm:standard}), several sufficient causes (Theorem~\ref{thm:acts}), and the elements of a claim (Theorem~\ref{thm:elements}).
 \item Section~\ref{sec:repl}: thirteen published studies recomputed, printed numbers beside ours. The plots stand next to the theorem or the toy example they belong to.
 \item Section~\ref{sec:rosetta}: the dictionary.
 \end{itemize}
 
 \subsection*{Structure of the paper}
-Each section states its results first and explains them afterward in shaded boxes. A reader who wants only
+Most sections state their results first and explain them afterward in shaded boxes. A reader who wants only
 the ideas can read the boxes and Section~\ref{sec:rosetta}. Appendix~\ref{app:formal} describes the formal proofs and
 computations, and Appendix~\ref{app:informal} retells the paper without symbols.
+
+The title joins the but-for test of Section~\ref{sec:law} to the strings of string diagrams. The subtitle borrows from the Restatements of the American Law Institute, which set each rule in black letter, explain and illustrate it in comments, and name its sources in reporter's notes \cite[p.~34]{ali2015voice}. Here the theorems are the black letter, the examples the illustrations, the boxes the comments, and the tags and citations the notes. \emph{Categorical} is meant as in category theory. The paper has no connection with the Institute.
 
 \subsection*{Status of statements}
 A result is either proved in the text or carries a tag. [Lean: \texttt{name}] means that the statement as written
 is a type-checked Lean~4 theorem whose axioms are among \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound};
-the prefixes \texttt{Id}, \texttt{Di}, \texttt{Pa}, \texttt{Me}, \texttt{Ga}, \texttt{Be}, \texttt{Np}, \texttt{St} and \texttt{De} name the file (Appendix~\ref{app:formal}).
+the prefixes \texttt{Id}, \texttt{Di}, \texttt{Pa}, \texttt{Me}, \texttt{Ga}, \texttt{Be}, \texttt{Np}, \texttt{St}, \texttt{De} and \texttt{La} name the file (Appendix~\ref{app:formal}).
 [Computation: \texttt{file}] means exact rational or symbolic computation or, for the size of Sobel's test in Section~\ref{sec:sobel}, interval arithmetic with certified error bounds. [Numerical: \texttt{file}] marks the likelihood fits, which are done in ordinary floating point. Every figure says in its caption what it is: a \emph{diagram} (structure only), a \emph{toy sketch} (shapes drawn by hand, no numbers), \emph{invented numbers} (exact arithmetic on a made-up table or model), an \emph{exact curve} (a formula, no data) or \emph{real data} (published data or printed results). Nothing in a figure marked \emph{real data} was invented or simulated for this paper. One source, the public death records behind Figure~\ref{fig:pain}, contains some synthetic values put there by the agency that releases it (Section~\ref{sec:pain}). Remarks make no mathematical claim beyond
 what they cite, and shaded boxes make no claims at all. The variables of a model, the matrices in a product and the entries of a history are numbered from $1$ here and from $0$ in Lean; times, treatments given over time and the points of a route are numbered from $0$ in both.
-Every probability is written as an exact fraction; decimals appear next to a fraction, as a quotation of
-a printed source, or as a rounded estimate from real data.
+Probabilities in the theorems and in the invented examples are written as exact fractions; decimals appear next to a fraction, as a quotation of
+a printed source, as a number computed from printed ones or chosen to round to them, as a rounded estimate from real data, or in the cutoff of a test.
 
 \section{Kernels and wiring}\label{sec:kernels}
 
@@ -508,6 +543,7 @@ The triangle is what trouble looks like when every pair of witnesses is consiste
 Two groups are observed in two periods. One of them is treated between the periods. Subtract the change in the untreated group from the change in the treated group. This section shows that the operation is a derivative kept
 discrete, and that the assumption behind it is a statement about the same derivative.
 
+\Needspace{8\baselineskip}
 \subsection{The operator}
 
 \begin{definition}[mixed difference]\label{def:mixed}
@@ -638,6 +674,7 @@ For the table $y(g,t)=2^{g}3^{t}$, the mixed difference of $\log y$ is $0$ and t
 Trends that are parallel in percentages need not be parallel in dollars: for $y(g,t)=u_gr_t$ with $u_g,r_t>0$ the mixed difference of $\log y$ is $0$ and that of $y$ is $(u_1-u_0)(r_1-r_0)$, which is $0$ only if the groups start at the same level or nothing changes. Roth and Sant'Anna \cite{roth2023parallel} characterize when the assumption holds on every scale. In nonlinear models the coefficient of a product term, the mixed derivative of the mean, and the treatment effect are three different quantities
 \cite{ai2003interaction,puhani2012treatment}.
 
+\Needspace{8\baselineskip}
 \subsection{Relatives}
 
 \begin{proposition}\label{prop:assoc}
@@ -1104,6 +1141,20 @@ With $\alpha=1/20$, $\beta=4/5$ and one claim in a hundred true, $99/115$ of the
 
 The inputs of $\mathrm{fs}$ are rarely known. Dreber et al.\ \cite{dreber2015using} let researchers bet on which of a set of published psychology findings would replicate, and read the price of a bet as the probability that the replication succeeds. With the power of the replication this gives the probability that the finding is true, now that the original study is in; Theorem~\ref{thm:noisy}(2), with the power of the original study, then gives $\rho$. Both steps use $\alpha=\frac1{20}$. Doing the same in fractions gives all $86$ probabilities they print for $43$ of their $44$ findings, before and after the original study (Figure~\ref{fig:markets}). The one left out had reported no effect, and the source treats it with another formula. \computed{check\us replications.py} On average the traders' prices imply that $0.435$ of these findings are false. That is an opinion passed through a correct formula; the agreement checks the formula and not the opinion.
 
+\begin{table}[t]\centering\small
+\caption{The categorical causal layer: what Custodiet proves, what its manual \cite{leizerman2026manual} proposes, and what this paper supplies over finite sets.}\label{tab:status}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.9cm}>{\raggedright\arraybackslash}X@{}}\toprule
+Statement & In Custodiet & Here\\\midrule
+Bounds at unmeasured points & proved (Kan bounds, in Lean) & Cor.~\ref{cor:tropical}: the upper bound as a $(\min,+)$ composite; the lower bound is not treated\\
+Moderated effects by stratum & proved (bounds per stratum) & Prop.~\ref{prop:moderation}: the linear case; bounds are not treated\\
+Marginal problem, Farkas witness & proved & Thm.~\ref{thm:triangle}: one instance\\
+Composition of mechanisms & proposed & Prop.~\ref{prop:cat}, Thm.~\ref{thm:paths}\\
+Interventions & not stated as theorems & Thm.~\ref{thm:do}\\
+Identification as factorization & stated in the manual, no Lean declaration & Thm.~\ref{thm:ident}\\
+Back-door, front-door, two-time formula & planned (re-checking results of a causal tool) & Thms.~\ref{thm:back}, \ref{thm:front}, \ref{thm:gformula}\\
+Transport between settings; presheaf of causal models & proposed & not treated\\\bottomrule
+\end{tabularx}\end{table}
+
 This is the first step of the argument by which Ioannidis \cite{ioannidis2005why} concluded that most published findings are false: a significance test is a noisy gate, and its error rate among published positives depends on how many of the tested hypotheses were true to begin with. He then adds bias and repeated testing by many teams, which raise the share further.
 
 \begin{theorem}[screening and replay]\label{thm:screen}
@@ -1125,23 +1176,290 @@ This is why a proof checker and a significance test differ in kind. For the chec
 
 Table~\ref{tab:status} records what is built where.
 
+\FloatBarrier
+
+\section{Legal causation}\label{sec:law}
+
+A randomized trial asks what a way of acting does to people. A lawsuit asks whether it did this to this person. The words are the same, and the data needed are not. This section writes the tests that courts in the United States use in negligence cases as operations on wires. Such drawings are no strangers there: the reference manual that the Federal Judicial Center publishes for judges calls causal diagrams ``the tool of choice to identify which factors should be addressed as potential confounders'' \cite[p.~958]{gold2025epidemiology}.
+
+The rules come from the opinions cited, and the Restatement (Third) of Torts \cite{ali2010torts} is quoted as those opinions quote it. What follows from a rule is mathematics. Which rule governs is law, and it differs between states. The rules are taken as given, and nothing here is legal advice. Some of the opinions arose outside negligence, under products liability, the vaccine statutes, employment and benefits law or criminal law; they are used here only for what they say about causation and proof. As everywhere in this paper, \emph{a law} on a set is a probability law; \emph{the law} is what courts apply.
+
+One letter stands for one kind of thing, and its subscript says which one (Table~\ref{tab:letters}); only $Y$ has two uses, the set of outcomes and, with a subscript, the outcome of one case. The letters of the table have this meaning in this section only.
+
 \begin{table}[ht]\centering\small
-\caption{The categorical causal layer: what Custodiet proves, what its manual \cite{leizerman2026manual} proposes, and what this paper supplies over finite sets.}\label{tab:status}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.9cm}>{\raggedright\arraybackslash}X@{}}\toprule
-Statement & In Custodiet & Here\\\midrule
-Bounds at unmeasured points & proved (Kan bounds, in Lean) & Cor.~\ref{cor:tropical}: the upper bound as a $(\min,+)$ composite; the lower bound is not treated\\
-Moderated effects by stratum & proved (bounds per stratum) & Prop.~\ref{prop:moderation}: the linear case; bounds are not treated\\
-Marginal problem, Farkas witness & proved & Thm.~\ref{thm:triangle}: one instance\\
-Composition of mechanisms & proposed & Prop.~\ref{prop:cat}, Thm.~\ref{thm:paths}\\
-Interventions & not stated as theorems & Thm.~\ref{thm:do}\\
-Identification as factorization & stated in the manual, no Lean declaration & Thm.~\ref{thm:ident}\\
-Back-door, front-door, two-time formula & planned (re-checking results of a causal tool) & Thms.~\ref{thm:back}, \ref{thm:front}, \ref{thm:gformula}\\
-Transport between settings; presheaf of causal models & proposed & not treated\\\bottomrule
+\caption{The letters of Section~\ref{sec:law}. The letter names the kind of thing, the subscript says which one.}\label{tab:letters}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}X@{}}\toprule
+Letter & Kind of thing & Which one\\\midrule
+$x$ & a way to act, from the set $X$ & $x\lb{done}$, what was done; $x\lb{due}$, what was due, that is, what the law required instead\\
+$Y$ & the set of outcomes; with a subscript, the outcome of one case & $Y_x$, the outcome that acting in the way $x$ would bring about; $Y\lb{done}$ and $Y\lb{due}$ for the two ways above\\
+$t$ & a date & $t\lb{done}$ and $t\lb{due}$, when the harm comes under each of the two, with a date later than all others if it never comes\\
+$P$ & a law & $P\lb{case}$, on the responses of a case\\
+$p$ & a probability & $p\lb{done}$ and $p\lb{due}$, the two risks; $p\lb{but-for}$, the share of but-for cases among all whom $x\lb{done}$ would harm; $p\lb{but-for,\,done}$, the same share among those who in fact did $x\lb{done}$ and were harmed; $p\lb{done,\,harm}$, $p\lb{done,\,safe}$, $p\lb{due,\,harm}$ and $p\lb{due,\,safe}$, that act and outcome occur together in the records; $p\lb{proof}$, what a party must exceed; $p\lb{claim}$, that a whole claim holds; $p_i$, that its $i$-th element does; $p_r$, that a case is a but-for case harmed by the route $r$\\
+$A$ & a set of acts & $A\lb{done}$, the acts that were done\\
+$S$ & a set of routes & the routes within the scope of liability\\\bottomrule
 \end{tabularx}\end{table}
+
+\subsection{One case, two worlds}\label{sec:onecase}
+
+Let $X$ be a finite set of ways to act and $Y$ a finite set of outcomes. In one case, let $Y_x\in Y$ be the outcome that acting in the way $x$ would bring about. The function $x\mapsto Y_x$ is the \emph{response} of the case. All the chance is in which case one has.
+
+\begin{definition}[response law]\label{def:response}
+A \emph{response law} for a kernel $f\colon X\to Y$ is a law $P\lb{case}$ on the finite set of functions $X\to Y$ under which the value at $x$ has the law $f(\cdot\mid x)$:
+\begin{equation}\label{eq:responses} P\lb{case}(Y_x=y)=f(y\mid x)\qquad\text{for all }x\in X,\ y\in Y. \end{equation}
+\end{definition}
+
+\begin{proposition}\label{prop:responses}
+Every kernel has a response law; for instance, let the outcomes $Y_x$ be independent. \lean{La.coupling\us exists}
+If $X=Y=\{0,1\}$, the response laws for $f$ are the laws on $\{0,1\}^2$ with margins $f(1\mid1)$ and $f(1\mid0)$, as in Theorem~\ref{thm:frechet}. \lean{La.couples\us bool}
+\end{proposition}
+
+Equation~\eqref{eq:responses} splits $f$ into a draw and a rule (Figure~\ref{fig:lift}(a)): draw the case, then read off the outcome, which takes no further chance. Fritz \cite[Ex.~11.20]{fritz2020synthetic} gives this factorization with independent outcomes and adds that ``[a]ny other joint distribution with the same marginals'' would do. For the kernel it does. A trial sees $f$ and nothing more of $P\lb{case}$.
+
+\begin{figure}[ht]\centering\resizebox{\linewidth}{!}{\figlift}
+\caption{\kind{diagram}One kernel, opened up. The dashed box draws the case. ``Read'' applies the response of the case to a way to act and takes no chance. (a) With the case out of sight this is the kernel of Equation~\eqref{eq:responses}. (b) The case is copied before it is read, which gives both outcomes of one case.}\label{fig:lift}\end{figure}
+
+Because reading has no randomness, a case and its copy give the same answer to the same question (Proposition~\ref{prop:copy}), and so one case can be read under two ways to act. Figure~\ref{fig:lift}(b) then has two outputs: $Y\lb{done}$, what happened, and $Y\lb{due}$, what would have happened. The kernel fixes the law of each by itself. A lawsuit asks about the two together, and that joint law is what $f$ leaves open (Theorem~\ref{thm:pn}(2)). Reading one case in two worlds goes back to Balke and Pearl \cite[pp.~233--234]{balke1994counterfactual} and is now called a twin network; Lorenz and Tull draw it as a string diagram \cite[p.~62]{lorenz2023causal}.
+
+\begin{definition}[but-for cause]\label{def:butfor}
+Let one of the outcomes be called \emph{harm}. In a case with $Y\lb{done}=\text{harm}$, what was done is a \emph{but-for cause} of the harm if $Y\lb{due}\ne\text{harm}$.
+\end{definition}
+
+The Restatement says it in words: ``Conduct is a factual cause of harm when the harm would not have occurred absent the conduct'' \cite[p.~343, quoting \S~26]{bostic2014georgia}. The Supreme Court describes the operation, in an employment case: the test ``directs us to change one thing at a time and see if the outcome changes. If it does, we have found a but-for cause'' \cite[p.~656]{bostock2020clayton}. The one thing is the constant attached to the cut wire (Definition~\ref{def:do}). What a lawsuit adds to Section~\ref{sec:do} is that the case stays the same. Nobody ever observes both outputs: ``we can see only one of the potential outcomes,'' as the judges' manual says \cite[p.~620]{rubinfeld2025regression}.
+
+The constant to attach is what was due, and not the absence of any act. In 1959 a freight train struck a car at a crossing in Vinton, Louisiana. It ran at 37 miles per hour, the railroad's own limit was 25, and the plaintiff conceded that 25 was safe \cite[pp.~833--834]{perkins1962texas}. The court did not ask what would have happened without a train. It asked what a train at 25 would have done. The mile-long train needed 1250 feet to stop from 37, and it was some 30 to 60 feet from the crossing when its crew saw the car, so a slower train would have run through as well. That the extra time would have let the car or its passenger escape was ``pure conjecture,'' it appeared ``almost certain'' that the accident would have happened anyway, and the judgment for the plaintiff was reversed \cite[pp.~833--839]{perkins1962texas}. If the braking force is the same at both speeds, the stopping distance grows with the square of the speed. At 25 it is $1250\,\bigl(\tfrac{25}{37}\bigr)^2=\frac{781250}{1369}\approx571$ feet, and the car gains about half a second if the train was 60 feet away and a quarter of a second if it was 30. This arithmetic is ours. \computed{check\us replications.py} One of the two dissenting justices wrote that at this crossing even 25 was too fast \cite[pp.~839--840]{perkins1962texas}. That is another $x\lb{due}$, and possibly another answer. The baseline is an input; no diagram computes it.
+
+\begin{plain}{one person, two lives}
+A trial can tell you that an icy road kills three drivers in a thousand and a salted road one. A lawsuit is about a single driver. Would this one be alive if the road had been salted? The rates do not say, because the drive is over and only one of its two versions happened.
+
+It is still a plain question. Keep everything about the case, change the one thing that should have been different, and run it again. Nobody can press that button. What can be done is to list the answers that fit everything known so far, and to ask who loses if there is more than one.
+\end{plain}
+
+\subsection{What two risks say about one case}\label{sec:tworisks}
+
+From here to Section~\ref{sec:acts} there are two ways to act, $x\lb{done}$ and $x\lb{due}$, and two outcomes, harm and no harm. The two risks are
+\[ p\lb{done}=f(\text{harm}\mid x\lb{done}),\qquad p\lb{due}=f(\text{harm}\mid x\lb{due}), \]
+and $P\lb{case}$ is any response law for $f$. When $p\lb{done}>0$, the share of but-for cases among all whom $x\lb{done}$ would harm is
+\begin{equation}\label{eq:pn} p\lb{but-for}=P\lb{case}(Y\lb{due}=\text{no harm}\mid Y\lb{done}=\text{harm}). \end{equation}
+If people come to the two ways to act independently of their response, as by a coin, and some come to $x\lb{done}$, this is also the share among those who in fact did $x\lb{done}$ and were harmed. \lean{La.random\us assignment} That second share is Pearl's \emph{probability of necessity} \cite[p.~106]{pearl1999probabilities}. Without such independence the two can differ (see after Theorem~\ref{thm:records}).
+
+\begin{theorem}[from two risks to one case]\label{thm:pn}
+Let $0<p\lb{done}\le1$ and $0\le p\lb{due}\le1$.
+\begin{enumerate}
+\item The values that $p\lb{but-for}$ takes over all response laws with these risks are exactly the numbers from $\max\bigl(0,1-\frac{p\lb{due}}{p\lb{done}}\bigr)$ to $\min\bigl(1,\frac{1-p\lb{due}}{p\lb{done}}\bigr)$. \lean{La.necessity\us iff}
+The upper end is $1$ if and only if $p\lb{done}+p\lb{due}\le1$. \lean{La.upper\us eq\us one\us iff}
+\item The two risks determine $p\lb{but-for}$ if and only if $p\lb{due}=0$, $p\lb{due}=1$ or $p\lb{done}=1$. \lean{La.necessity\us identified\us iff}
+\item If the act protects nobody, that is, if $P\lb{case}(Y\lb{done}=\text{no harm},\,Y\lb{due}=\text{harm})=0$, then $p\lb{but-for}=1-\frac{p\lb{due}}{p\lb{done}}$. \lean{La.unprotected}
+\end{enumerate}
+\end{theorem}
+
+The interval is that of Theorem~\ref{thm:frechet} for the margins $p\lb{done}$ and $1-p\lb{due}$ (harm under $x\lb{done}$, no harm under $x\lb{due}$), divided by $p\lb{done}$. The bounds are due to Robins and Greenland \cite{robins1989probability}, as Tian and Pearl say \cite[p.~299]{tian2000probabilities}; that every value between them occurs, and part (3), are in Pearl \cite[pp.~111--112]{pearl1999probabilities}.
+
+In a civil case the usual standard asks whether a fact is ``more probable than its nonexistence'' \cite[p.~622]{concrete1993pipe}, and ``if the evidence is evenly balanced, the party that bears the burden of persuasion must lose'' \cite[p.~272]{greenwich1994collieries}. Read as a number, this is a probability that has to exceed $p\lb{proof}=\frac12$. The number is a reading and not a quotation. Justice Harlan calls the phrases for such standards ``quantitatively imprecise'' \cite[p.~370, concurring]{winship1970re}, and R.~W.~Wright objects to deciding who caused an injury from bare statistics, unless they are ``so compelling'' that they preclude ``any possible alternative explanation'' \cite[pp.~1825--1826]{wright1985causation}.
+
+\begin{theorem}[a standard of proof]\label{thm:standard}
+Let the risks be as in Theorem~\ref{thm:pn}, and let $0\le p\lb{proof}<1$.
+\begin{enumerate}
+\item $p\lb{but-for}>p\lb{proof}$ under every response law if and only if $p\lb{due}<(1-p\lb{proof})\,p\lb{done}$. \lean{La.shown\us iff}
+\item $p\lb{but-for}\le p\lb{proof}$ under every response law if and only if $1-p\lb{due}\le p\lb{proof}\,p\lb{done}$. \lean{La.refuted\us iff}
+\item If the act protects nobody, then $p\lb{but-for}>p\lb{proof}$ if and only if $p\lb{due}<(1-p\lb{proof})\,p\lb{done}$. \lean{La.unprotected\us iff}
+\end{enumerate}
+\end{theorem}
+
+\emph{The doubling rule.} For $p\lb{proof}=\frac12$, part (1) says that two risks prove but-for causation, whatever the response law, exactly when $p\lb{done}>2p\lb{due}$. The Ninth Circuit, applying California tort law, asked for this in \emph{Daubert}: the drug must have ``more than doubled'' the likelihood of birth defects \cite[p.~1320]{daubert1995merrell}. The opinion adds a converse, that a relative risk of less than two ``actually tends to disprove legal causation'' \cite[p.~1321]{daubert1995merrell}. As a statement about what two risks prove, the converse is part (3), and it needs the assumption that the act protects nobody. The judges' manual lists that assumption: ``the agent does not provide a protective effect against the outcome of interest in a subpopulation of those being studied'' \cite[p.~997]{gold2025epidemiology}. Without it, part (2) says that two risks refute but-for causation only when $p\lb{done}+2p\lb{due}\ge2$. That needs $p\lb{due}\ge\frac12$, a harm that strikes at least half of the people even when what is due is done. A risk that has more than doubled is therefore enough, if people come to the two ways to act independently of their response, and it is not necessary. Tian and Pearl \cite[pp.~299--300]{tian2000probabilities} and Dawid, Musio and Fienberg \cite[p.~9]{dawid2016from} make this point, and Greenland counts the confusion among ``the most common errors committed by experts'' \cite[abstract]{greenland1999relation}. Courts disagree on whether the law has room for it \cite[pp.~993--994, n.~292]{gold2025epidemiology}. The Restatement calls a requirement of doubling ``usually inappropriate'' \cite[p.~961, n.~5, quoting \S~28 cmt.~c(4)]{roundup2019products}, and \emph{Daubert} itself lets a study with a ratio below two be combined with other evidence \cite[p.~1321, n.~16]{daubert1995merrell}. In Texas a claimant who relies on such studies has to show a statistically significant doubling, even for general causation \cite[p.~265]{garza2011merck}.
+
+\emph{Three answers, two verdicts.} Two risks can show the claim, refute it or leave it open (Figure~\ref{fig:tworisks}), and a verdict has only two values. The burden of proof closes the gap: what is open is decided against the party that must prove it. That a claim was not proved is therefore less than that it was refuted.
+
+\begin{figure}[ht]
+\begin{minipage}[t]{0.42\linewidth}\captionindent=0pt\centering\includegraphics[width=\linewidth]{figs/two_risks.pdf}
+\captionof{figure}{\kind{exact curve}What two risks say about a person whom $x\lb{done}$ would harm, at $p\lb{proof}=\frac12$ (Theorem~\ref{thm:standard}). Left of the blue line the risk has more than doubled. On the dashed line the two risks are equal, and below $\frac23$ the question is still open.}\label{fig:tworisks}\end{minipage}\hfill
+\begin{minipage}[t]{0.55\linewidth}\captionindent=0pt\centering\includegraphics[width=\linewidth]{figs/in_court.pdf}
+\captionof{figure}{\kind{real data}The counterpart of Figure~\ref{fig:tworisks}: Theorem~\ref{thm:pn}(1) for the numbers of Table~\ref{tab:court}. Dots: the least share of but-for cases that the printed rates or risk ratio allow. Pale bars: all shares allowed; they reach $1$ because the harms are rare. Thin lines: the least share at the two ends of the study's $95\%$ interval.}\label{fig:incourt}\end{minipage}
+\end{figure}
+
+\begin{table}[ht]\centering\small\renewcommand{\arraystretch}{1.15}
+\caption{Studies behind lawsuits. The least share is $1-\frac{p\lb{due}}{p\lb{done}}$, computed here from the printed numbers, with rates per person and time read as risks (where weeks are named, risks of an onset in them); it takes each study as free of confounding and leaves sampling error aside.\newline\computed{check\us replications.py}}\label{tab:court}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.95cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}X@{}}\toprule
+Dispute & Printed numbers & Least share & How it ended\\\midrule
+Swine flu vaccine of 1976 and Guillain--Barr\'e syndrome, a paralysis; first six weeks & $2.31$ against $0.36$ cases per million person-weeks in Michigan \cite{breman1984guillain} & $\frac{65}{77}\approx0.84$ & \emph{Cook} reports that the government had stipulated to liability for an onset within ten weeks \cite[pp.~307--308]{cook1982united}.\\
+\emph{Manko}, the same, paralyzed 13 weeks after the shot & $29$ cases where $7.449$ were expected, weeks 11 to 16 \cite[pp.~1436--1437]{manko1986united} & $\frac{21551}{29000}\approx0.74$ & The plaintiff won on this ground, after the judge had lowered the ratio from $3.89$ to $3.396$ for a viral illness, and on two others \cite[pp.~1433, 1437--1438]{manko1986united}. The appeal court affirmed on one of these, an onset within three weeks \cite[p.~835]{manko1987eighth}.\\
+\emph{Cook}, the same, onset around week 13 & $0.79$ cases per million a week in weeks 13 to 18, as an expert of the plaintiffs estimated after raising the rate for unreported cases, against seven baselines from $0.19$ to $0.44$ \cite[pp.~310--311, 315]{cook1982united} & from $\frac{35}{79}\approx0.44$ to $\frac{60}{79}\approx0.76$ & The government won. The judge accepted neither a single baseline nor the raised rate \cite[pp.~315--316]{cook1982united}.\\
+\emph{Allen}, fallout and childhood leukemia & risk ratio $2.44$ \cite{lyon1979childhood} & $\frac{36}{61}\approx0.59$ & The leukemia plaintiffs won, on a ``substantial factor'' test \cite[pp.~438--440]{allen1984utah}. Reversed: the government was immune \cite[pp.~1419, 1424]{allen1987tenth}.\\
+\emph{Garza}, Vioxx and a heart attack & for clotting events of all kinds, risk ratios $2.38$ against naproxen \cite{mukherjee2001risk} and $1.92$ against placebo \cite{bresalier2005cardiovascular}; for heart attacks the opinion has five against naproxen \cite[p.~266]{garza2011merck} & $\frac{69}{119}\approx0.58$, $\frac{23}{48}\approx0.48$ and $\frac45$ & The manufacturer won. Both trials had run far longer than the $25$ days of the patient, the first at twice his dose \cite[pp.~266--268]{garza2011merck}.\\
+\emph{Landrigan}, asbestos and colon cancer & risk ratio $1.55$ \cite[p.~418]{landrigan1992celotex} & $\frac{11}{31}\approx0.35$ & Sent back for a new trial \cite[p.~422]{landrigan1992celotex}.\\\bottomrule
+\end{tabularx}\end{table}
+
+Table~\ref{tab:court} and Figure~\ref{fig:incourt} put studies behind real lawsuits on this scale. The studies compare people by exposure and not by the care that was owed to them, so $x\lb{due}$ is here little or no exposure, or the other drug; in \emph{Manko}, for one, negligence did not have to be shown \cite[p.~1424]{manko1986united}. The last column of the table shows how much the numbers leave to the law. In \emph{Manko} the experts of both sides agreed on the doubling rule \cite[p.~1434]{manko1986united}. \emph{Cook} used the same rule, and the parties fought over both rates. The plaintiffs' experts had corrected the rates for cases not reported; the judge called the assumption behind this ``largely unprovable'' and noted that without it neither expert reached a likelihood of $50\%$ as late as the thirteenth week \cite[p.~316]{cook1982united}. With seven estimates of the baseline in evidence, to find a single true one ``would be wholly arbitrary,'' and the most the court could find was ``a range within which base rates may reasonably be expected to fall.'' The plaintiffs had to show more than twice its upper end \cite[pp.~315--316]{cook1982united}. That is Theorem~\ref{thm:ident}(2) with a burden of proof: report every answer that the data allow, and the claim is shown only if all of them agree. Another court met a similar range that summer. It found that the studies neither prove nor disprove such a case, and decided for the plaintiffs on the testimony of ``the treating and evaluating physicians'' \cite[pp.~427, 430--431]{sulesky1982united}. The judge in \emph{Allen} called a mechanical doubling test ``merely the refabrication of the `but-for' test of causation in mathematical form,'' found but-for tests unfit for that case, and asked instead whether the fallout was a ``substantial factor'' \cite[pp.~418--419, 428]{allen1984utah}. For the Supreme Court of Texas, allowing proof by increased risk at all ``is based on a policy determination'' \cite[p.~263]{garza2011merck}, and in New Jersey, where the question was whether an expert may testify, a ratio of two ``is not so much a password to a finding of causation as one piece of evidence, among others, for the court to consider in determining whether the expert has employed a sound methodology'' \cite[p.~419]{landrigan1992celotex}; what suffices for the finding itself was left open \cite[p.~427]{landrigan1992celotex}.
+
+\Needspace{6\baselineskip}
+\begin{proposition}[general and specific causation]\label{prop:general}
+Let $0\le p\lb{done},p\lb{due}\le1$.
+\begin{enumerate}
+\item Every response law gives but-for cases positive probability if and only if $p\lb{done}>p\lb{due}$. \lean{La.general\us iff}
+\item Every response law gives them probability $0$ if and only if $p\lb{done}=0$ or $p\lb{due}=1$. \lean{La.general\us never\us iff}
+\end{enumerate}
+\end{proposition}
+
+That an act can cause such a harm is \emph{general causation}; that it did so here is \emph{specific causation}. The manual draws the line: ``epidemiologists investigate whether an agent can cause a disease, not whether an agent did cause a specific plaintiff's disease'' \cite[p.~990]{gold2025epidemiology}. The Restatement's account of creating a risk, which serves to decide when a duty of care arises, has the form of the condition in (1) with another baseline, the absence of the conduct: conduct creates a risk when it ``results in greater risk to another than the other would have faced absent the conduct'' \cite[p.~4, quoting \S~7 cmt.~o]{lu2015star}. Equal risks strictly between $0$ and $1$ do not refute general causation in this sense, by (2): an act may hurt as many people as it saves. The manual's glossary defines the term more narrowly, as ``whether an agent increases the incidence of disease in a group'' \cite[p.~1014]{gold2025epidemiology}; that is the condition in (1), and equal risks do refute it.
+
+\begin{proposition}[evidence about the person, and time]\label{prop:evidence}\leavevmode
+\begin{enumerate}
+\item Let $p\lb{done}>0$, and let the cases fall into finitely many groups. Then $p\lb{but-for}$ is the average of its values in the groups, each weighted by the group's share of the cases harmed under $x\lb{done}$; a group without such cases has weight $0$. \lean{La.evidence\us splits}
+\item For every date $t$, the event $t\lb{done}\le t<t\lb{due}$ is at most as probable as the event that $t\lb{done}\le t$ and $t\lb{done}\ne t\lb{due}$. \lean{La.brought\us forward} The first can have probability $0$ and the second $1$. \lean{La.brought\us forward\us gap}
+\end{enumerate}
+\end{proposition}
+
+\begin{example}\label{ex:overturn}
+In one half of the cases the act does nothing, and the risk is $\frac1{10}$ either way. In the other half it raises the risk from $\frac1{10}$ to $\frac5{10}$ and protects nobody. For the whole group $p\lb{done}=\frac3{10}$ and $p\lb{due}=\frac1{10}$, a ratio of $3$, and $p\lb{but-for}=\frac23$. In the first half $p\lb{but-for}=0$, in the second $\frac45$. \lean{La.evidence\us overturns}
+\end{example}
+
+\begin{figure}[ht]
+\begin{minipage}[t]{0.42\linewidth}\captionindent=0pt\centering\includegraphics[width=\linewidth]{figs/split.pdf}
+\captionof{figure}{\kind{invented numbers}Example~\ref{ex:overturn}. Columns: the two halves, as wide as their shares of the harmed. The dashed line is the average of the columns. A study of the whole group shows only its two risks, which fix this average because the act protects nobody. Red: $\frac12$.}\label{fig:split}\end{minipage}\hfill
+\begin{minipage}[t]{0.55\linewidth}\captionindent=0pt\centering\includegraphics[width=\linewidth]{figs/weeks.pdf}
+\captionof{figure}{\kind{real data}The counterpart of Figure~\ref{fig:split}: the chance that the vaccine caused a paralysis, by the week in which it began. Dots and bar: testimony of the author of the national study \cite[p.~1218]{migliorini1981united}; for weeks 11 and 12 he saw no relation. Lines: the least chance, $1-\frac1{\text{risk ratio}}$, that the revised ratios of a plaintiff's expert allow \cite[p.~992]{varga1983united} if the vaccine delayed nobody's paralysis; the court did not accept the last one \cite[p.~996]{varga1983united}. Red: $50\%$.}\label{fig:weeks}\end{minipage}
+\end{figure}
+
+The manual lists what the step from a group to a person takes for granted \cite[pp.~994--997]{gold2025epidemiology}, and two of its warnings are parts of Proposition~\ref{prop:evidence}. The first is that a relative risk ``represents an average risk for the group'' \cite[p.~995]{gold2025epidemiology}. Evidence that tells the halves of Example~\ref{ex:overturn} apart moves a claim from $\frac23$ to $0$ or to $\frac45$. In the vaccine cases that evidence was the week in which the paralysis began (Figure~\ref{fig:weeks}): the same shot was a likely cause after two weeks and, by the study's author, none after eleven.
+
+The second is time. ``[A]n act can also be a factual cause in accelerating an outcome that otherwise would have occurred at a later time'' \cite[p.~39, n.~6, quoting \S~26 cmt.~b]{barnette2013secretary}. Then $t\lb{done}<t\lb{due}$, and by part (2) a count of the harmed up to one closing date can miss every such case, because both dates may fall before it. That a probability of causation can reach $1$ here even when the exposure helps nobody was shown by Robins and Greenland \cite[n.~2]{richardson2014causal}.
+
+\begin{theorem}[a trial and records together]\label{thm:records}
+Records show how act and outcome occurred together: harm after what was done has probability $p\lb{done,\,harm}>0$, no harm after it $p\lb{done,\,safe}$, and with the act that was due these are $p\lb{due,\,harm}$ and $p\lb{due,\,safe}$. The four sum to $1$. A trial in the same population shows $p\lb{done}$ and $p\lb{due}$. A joint law of act and response \emph{fits both} if it gives the two risks and, when the outcome on record for a case that did $x$ is its $Y_x$, the four probabilities. One that fits both, and in which the share of but-for cases among those who did $x\lb{done}$ and were harmed is $p\lb{but-for,\,done}$, exists if and only if $p\lb{done,\,harm}\le p\lb{done}\le1-p\lb{done,\,safe}$ and
+\[ \max\Bigl(0,\frac{p\lb{done,\,harm}+p\lb{due,\,harm}-p\lb{due}}{p\lb{done,\,harm}}\Bigr)\le p\lb{but-for,\,done}\le\min\Bigl(1,\frac{1-p\lb{due}-p\lb{due,\,safe}}{p\lb{done,\,harm}}\Bigr). \]
+\lean{La.records\us iff}
+\end{theorem}
+
+The bounds are Tian and Pearl's \cite[p.~298]{tian2000probabilities}. Their invented example shows what records add \cite[pp.~307--308]{tian2000probabilities}. In a trial $16$ in $1000$ die with a drug and $14$ in $1000$ without it. In the records half of the people chose the drug, $2$ in $1000$ of them died, and $28$ in $1000$ of the others. For the share \eqref{eq:pn}, taken among all whom the drug would kill, the trial alone allows every value from $\frac18$ to $1$. \computed{check\us causal.py} About those who chose the drug and died the trial alone says nothing, because the choice may depend on the response: every value from $0$ to $1$ is possible \cite[pp.~298, 306]{tian2000probabilities}. \lean{La.trial\us alone} With the records the share among these is exactly $1$: everyone who chose the drug and died would have lived without it. \lean{La.records\us unique}
+
+\subsection{Several acts}\label{sec:acts}
+
+At the end of April 1925 two forest fires joined some 940 feet north of a railroad track in Wisconsin and burned the logs, timber and poles at a landing \cite[p.~611]{kingston1927chicago}. The railroad had set one of them. Either fire, ``in the absence of the other, would have accomplished such result'' \cite[p.~613]{kingston1927chicago}. Take away the railroad's fire, and the timber still burns. By the but-for test the railroad is not a cause; nor is whoever set the other fire. The court held the railroad liable for the whole loss, since to let ``each of two wrongdoers'' plead the wrong of the other ``would permit both wrongdoers to escape'' \cite[pp.~617--618]{kingston1927chicago}. The Restatement has a section for this: ``If multiple acts occur, each of which under \S~26 alone would have been a factual cause of the physical harm at the same time in the absence of the other act(s), each act is regarded as a factual cause of the harm'' \cite[p.~346, quoting \S~27]{bostic2014georgia}.
+
+Let $A\lb{done}$ be the finite set of acts that were done. A subset $A$ of it \emph{suffices} if the harm would have occurred had the acts in $A$ been done and, in place of each of the others, what was due; taking an act away thus means here what it means in Definition~\ref{def:butfor}. Assume that $A\lb{done}$ suffices, since the harm did occur, and that \emph{no act protects}: a set that contains a sufficient set suffices. An act $a\in A\lb{done}$ is a \emph{but-for cause} if $A\lb{done}\setminus\{a\}$ does not suffice. It is a \emph{necessary element of a sufficient set}, in short a NESS cause, if some sufficient $A$ contains $a$ and $A\setminus\{a\}$ does not suffice. The second test is R.~W.~Wright's, who credits the idea to Hart and Honor\'e \cite[p.~1774]{wright1985causation}; Halpern put it into sets \cite[p.~26]{halpern2015cause}. A sufficient set is \emph{minimal} if no single act can be taken from it without losing sufficiency.
+
+\Needspace{9\baselineskip}
+\begin{theorem}[two tests, one circuit]\label{thm:acts}
+Under these assumptions:
+\begin{enumerate}
+\item A subset of $A\lb{done}$ suffices if and only if it contains a minimal sufficient set. \lean{La.harm\us iff\us branch}
+\item The but-for causes are the acts that belong to every minimal sufficient set. \lean{La.butFor\us iff}
+\item The NESS causes are the acts that belong to some minimal sufficient set. \lean{La.ness\us iff}
+\item Every but-for cause is a NESS cause \lean{La.butFor\us ness}, and if the empty set does not suffice there is at least one NESS cause \lean{La.exists\us ness}.
+\item The two tests agree on every act if and only if there is exactly one minimal sufficient set. \lean{La.tests\us agree\us iff}
+\end{enumerate}
+\end{theorem}
+
+Part (1) is a circuit (Figure~\ref{fig:circuits}). Each minimal sufficient set is a branch, its acts are switches in series, the branches are in parallel, and the lamp is the harm. An act that belongs to several minimal sufficient sets has a switch on each of those branches, and the switches of one act open together. The but-for test opens the switches of one act and looks at the lamp. The NESS test asks whether the act has a switch on some branch. Wright states part (5) in one direction: with a single sufficient set his test ``collapses into the simple, traditional but-for test'' \cite[pp.~1802--1803]{wright1985causation}. The Tenth Circuit uses the same picture. It calls the causal set ``a helpful innovation in the Restatement (Third)'' and wants the act to be a but-for component of at least one such set \cite[p.~1242]{june2009union}.
+
+\begin{figure}[ht]\centering\resizebox{\linewidth}{!}{\figcircuits}
+\caption{\kind{diagram}Acts as switches, the harm as a lamp. (a) A driver runs a red light and another turns without a signal \cite[p.~656]{bostock2020clayton}: each is a but-for cause. (b) Two fires: neither is a but-for cause, each is a NESS cause. \lean{La.two\us fires} (c) Three people lean on a car parked at the edge of a mountain, and any two of them are enough to push it over \cite[pp.~1242--1243]{june2009union}: the same answers as in (b), although nobody is enough alone. \lean{La.any\us two\us of\us three} (d) The second fire arrives when the house has already burned.}\label{fig:circuits}\end{figure}
+
+\emph{When the second cause comes late.} Suppose that the second fire reaches the house after the first has burned it down. Whether the house burns is then the same function of the two fires as before: either is enough. A diagram that records only which fires were lit cannot tell the two stories apart. Pearl makes the point with two light circuits that respond alike and are wired differently \cite[pp.~130--131]{pearl1999probabilities}. The words ``at the same time'' in \S~27 do the work. For the harm ``burned at the first date'' both fires are NESS causes when they arrive together, and only the first one is when the second is late. \lean{La.later\us fire} \emph{Dillon} is such a case with a person in it. A boy on a bridge lost his balance, took hold of a wire to keep from falling, and was electrocuted. If he would have fallen to his death anyway, the court said, the defendant took from him a life ``too short to be given pecuniary allowance'' \cite[pp.~455--456]{dillon1932twin}. Whether he would have fallen was left open as an issue of fact \cite[p.~457]{dillon1932twin}.
+
+Three inputs come from outside the circuit. What counts as one act is one of them: the Tenth Circuit, reading the approved draft, found in the Restatement ``no guidance'' on whether a causal set may contain only a part of what another person contributed \cite[p.~1239, n.~2, and p.~1243, n.~4]{june2009union}. Which causes count is another. The Wisconsin court left open whether a natural fire or a far larger one would have excused the railroad, and said that showing such a fire would have been up to the railroad \cite[pp.~615--616]{kingston1927chicago}. The third is whose job it is to prove what. That one decides the following puzzle, which looks like the two fires and is not.
+
+\begin{proposition}[one of several]\label{prop:oneof}
+Let finitely many events exclude one another, the $i$-th being that person $i$ alone did it. At most one of them is more probable than $\frac12$. \lean{La.at\us most\us one} It can be certain that one of two people did it while neither event is more probable than $\frac12$: let each of the two events have probability $\frac12$. \lean{La.one\us of\us two}
+\end{proposition}
+
+In \emph{Summers} two hunters shot at a quail in the direction of a third, who was 75 yards away, and one pellet struck his eye. Both were found negligent. The pellet ``could not have come from the gun of both'' \cite[pp.~82--84]{summers1948tice}. If the plaintiff has to prove which one, both go free. Because both had been negligent toward him, the court shifted the burden: it ``should rest with them each to absolve himself if he can'' \cite[p.~86]{summers1948tice}. No probability changed. What changed is who loses when the answer stays open.
+
+\begin{plain}{switches and lamps}
+Two switches in a row: open either one and the lamp goes out. Each switch matters, and you can tell by trying. Two switches side by side: open either one and the lamp stays lit. Try them one at a time, and it looks as if neither had anything to do with the light. That is absurd, and everyone can see why. You were asking about one switch while the other quietly did its job.
+
+The cure is to ask a better question. Instead of ``does the lamp go out without this switch?'' ask ``is this switch part of some path that is just enough?'' For two fires the answer is yes, twice.
+\end{plain}
+
+\subsection{The elements of a claim}\label{sec:elements}
+
+Conduct that caused a harm is not yet a tort. The Restatement's claim for negligence has five elements: ``(1) the existence of a duty; (2) failure to exercise reasonable care; (3) factual cause; (4) physical harm; and (5) harm within the scope of liability'' \cite[p.~99]{hill2011damm}. The first is for the court to decide, the other four are for the finder of fact \cite[p.~99]{hill2011damm}. All must hold, so they are switches in series (Figure~\ref{fig:elements}). Table~\ref{tab:elements} says what each one is in the terms of this section and names a case about it.
+
+\begin{figure}[ht]\centering\resizebox{\linewidth}{!}{\figelements}
+\caption{\kind{diagram}The five elements in series. Open any one, and there is no liability in negligence.}\label{fig:elements}\end{figure}
+
+\begin{table}[ht]\centering\small\renewcommand{\arraystretch}{1.15}
+\caption{The elements, read as parts of the diagram.}\label{tab:elements}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}X@{}}\toprule
+Element & In this section & A case about it\\\midrule
+Duty & whether care was owed at all; without it there is no $x\lb{due}$ to compare with & Plant owners owed no duty to warn the wife of a contractor's worker, who washed asbestos dust out of his clothes \cite[p.~691]{vanfossen2009midamerican}.\\
+Breach & $x\lb{done}\ne x\lb{due}$; what reasonable care required, that is, what $x\lb{due}$ was, belongs here and is as a rule for the jury \cite[pp.~628, 634, 637]{behrendt2009gulf} & A worker built a tank as a side job, others changed it, and years later it exploded. The employer had not been careless in allowing side jobs \cite[pp.~626--628, 645--646]{behrendt2009gulf}.\\
+Factual cause & $Y\lb{due}\ne\text{harm}$; with several acts, a place on a branch & In so heavy a rain the property would have been flooded whatever the city had done \cite[pp.~871--872]{garr2014ottumwa}.\\
+Scope & the harm came by one of the routes that made the conduct wrongful (Proposition~\ref{prop:scope}) & A warehouse burned after a faulty inspection, but the inspection ``did not increase the risk of loss'' \cite[p.~853]{royal2010factory}.\\
+Harm & $Y\lb{done}=\text{harm}$ & \emph{Dillon}: how much life was there left to lose? The court left it open as an issue of fact \cite[pp.~456--457]{dillon1932twin}.\\\bottomrule
+\end{tabularx}\end{table}
+
+\emph{Scope.} ``An actor's liability is limited to those harms that result from the risks that made the actor's conduct tortious'' \cite[p.~100, quoting \S~29]{hill2011damm}. In the Restatement's illustration a hunter hands his loaded shotgun to a nine-year-old, who drops it on her toe. The risk that makes this careless is that she ``might shoot someone with the gun, not that she would drop it and hurt herself'' \cite[pp.~101--102]{hill2011damm}. The broken toe has a but-for cause and is outside the scope. So a harm can come by several routes, and only some of them count.
+
+\begin{proposition}[scope is a partial sum]\label{prop:scope}
+Let a but-for case be harmed by exactly one of finitely many routes $r$, let $p_r$ be the probability of a but-for case harmed by route $r$, and let $S$ be a set of routes. Then $\sum_{r\in S}p_r\le\sum_rp_r$ \lean{La.scope\us le}, with equality if and only if $p_r=0$ for every $r\notin S$ \lean{La.scope\us eq\us iff}. If at least one route is in $S$ and at least one is not, a given total leaves every value of the part from $0$ to the total possible \lean{La.scope\us range}, and two risks leave every value from $0$ to $\min(p\lb{done},1-p\lb{due})$ possible and no other. \lean{La.scope\us trial}
+\end{proposition}
+
+A trial of the whole act therefore bounds the part within the scope from above and, when some route lies outside the scope, cannot show that it is positive, for the reason met in Theorem~\ref{thm:split}(2): a randomized treatment does not reveal the route of its effect. The set $S$ is another input. The Restatement declines to give a rule for how finely the type of harm should be described \cite[p.~101, quoting \S~29 cmt.~i]{hill2011damm}.
+
+\begin{theorem}[what a conjunction costs]\label{thm:elements}
+Let a claim have $n\ge1$ elements with probabilities $p_1,\dots,p_n\in[0,1]$, and let $p\lb{claim}$ be the probability that all of them hold.
+\begin{enumerate}
+\item The possible values of $p\lb{claim}$, over all joint laws of the elements with these probabilities, are exactly the numbers from $\max\bigl(0,\,1-\sum_i(1-p_i)\bigr)$ to $\min_ip_i$. \lean{La.claim\us iff}
+\item Let $0\le p\lb{proof}\le1$. If $p_i>1-\frac{1-p\lb{proof}}n$ for every $i$, then $p\lb{claim}>p\lb{proof}$. \lean{La.elements\us enough} If $p_i=1-\frac{1-p\lb{proof}}n$ for every $i$, then $p\lb{claim}=p\lb{proof}$ is possible. \lean{La.elements\us borderline}
+\item If $p\lb{claim}>p\lb{proof}$, then $p_i>p\lb{proof}$ for every $i$. \lean{La.whole\us each}
+\item Let $n\ge2$ and $0<p\lb{proof}\le1$. The implication ``if $p_i\ge p\lb{proof}$ for every $i$, then $p\lb{claim}\ge p\lb{proof}$'' holds for all $p_1,\dots,p_n\in[0,1]$ and all possible values of $p\lb{claim}$ if and only if $p\lb{proof}=1$. \lean{La.certainty\us only}
+\end{enumerate}
+\end{theorem}
+
+Part (1) is Fr\'echet's range for $n$ events; R\"uschendorf treats its sharpness \cite{ruschendorf1981sharpness}. Take five elements, each proved to $\frac35$. The claim can have any probability from $0$ to $\frac35$, and if the elements are independent it has $\frac{243}{3125}\approx0.08$. If the five are equally probable, the claim is sure to exceed $\frac12$ exactly when each of them exceeds $\frac9{10}$. \computed{check\us causal.py} This is the \emph{conjunction problem} of the law of evidence. By (4) only certainty would remove it, and certainty is not on offer: even the criminal standard ``can never be set at certainty or 100\% probability,'' one judge wrote, and took the reason from a casebook: ``Time is irreversible, events unique, and any reconstruction of the past at best an approximation'' \cite[p.~411, quoting Maguire et al.]{fatico1978united}. How bad it is depends on what \emph{each element} means.
+
+\begin{proposition}[three readings of ``each element'']\label{prop:readings}
+Let the claim be as in Theorem~\ref{thm:elements}, and let $0\le p\lb{proof}<1$.
+\begin{enumerate}
+\item \emph{Nested.} If one element cannot hold unless all the others do, $p\lb{claim}$ is the probability of that element, and $p\lb{claim}>p\lb{proof}$ if and only if $p_i>p\lb{proof}$ for every $i$. \lean{La.nested, nested\us iff}
+\item \emph{Step by step.} If each element, given that the earlier ones hold, is more probable than $p\lb{proof}$, then $p\lb{claim}>p\lb{proof}^{\,n}$ \lean{La.stepwise}, and no larger bound holds in general: $n$ independent elements of a common probability $q$ slightly above $p\lb{proof}$ satisfy the condition and give $p\lb{claim}=q^n$, as close to $p\lb{proof}^{\,n}$ as one likes. \lean{La.stepwise\us sharp}
+\item \emph{Separately.} If each element is judged by itself, only the range of Theorem~\ref{thm:elements}(1) is left. \lean{La.claim\us iff}
+\end{enumerate}
+\end{proposition}
+
+Some instructions to juries follow the first reading. California's asks whether the defendant ``was negligent,'' whether the plaintiff ``was harmed'' and whether the defendant's ``negligence was a substantial factor in causing'' the harm \cite[No.~400, p.~232]{caci2026}; the last contains the other two. (The definition of that factor ``subsumes the `but for' test of causation'' \cite[No.~430, p.~296]{caci2026}.) Schwartz and Sober describe the same nesting for negligence \cite[pp.~664--665]{schwartz2017conjunction}. In their survey of pattern instructions the problem appears ``in only eleven of forty-seven jurisdictions in civil cases'' \cite[p.~677]{schwartz2017conjunction}, for another reason: most instructions do not say that proving each element by itself is enough \cite[pp.~676, 681]{schwartz2017conjunction}. They also state the upper bound of Theorem~\ref{thm:elements}(1) for stories told in court: ``the entire story cannot be more probable than its least probable entailed fact'' \cite[p.~672]{schwartz2017conjunction}.
+
+\begin{figure}[ht]
+\begin{minipage}[t]{0.42\linewidth}\captionindent=0pt\centering\includegraphics[width=\linewidth]{figs/claim.pdf}
+\captionof{figure}{\kind{exact curve}Theorem~\ref{thm:elements}(1) for five elements of equal probability. Shaded: every possible probability of the claim. Dashed: independent elements. To clear $\frac12$ for certain, each element has to clear $\frac9{10}$.}\label{fig:claim}\end{minipage}\hfill
+\begin{minipage}[t]{0.55\linewidth}\captionindent=0pt\centering\includegraphics[width=\linewidth]{figs/judges.pdf}
+\captionof{figure}{\kind{real data}The counterpart of Figure~\ref{fig:claim}: how large $p\lb{proof}$ is for four standards of proof, in the answers of ten judges of one federal court in 1978 \cite[p.~410]{fatico1978united}. One dot or line is one judge; an answer printed with a plus sign (``50+'') is drawn without it, and five answers were not numbers. Read through Figure~\ref{fig:claim}, five elements at the lowest answer for reasonable doubt, $0.76$, guarantee nothing, and at the highest, $0.95$, they guarantee $\frac34$.}\label{fig:judges}\end{minipage}
+\end{figure}
+
+\begin{plain}{why five good reasons can be a bad case}
+Suppose a story has five parts, and you are fairly sure of each. How sure should you be of the story? No more than of its weakest part, and perhaps much less. Every part is one more way to be wrong. If the ways to be wrong do not overlap, they add up, and five small doubts make one large one.
+
+There are two ways out. Tell a story whose last part already contains the others, so that there is only one thing to be sure of. Or take the parts one at a time, each on the assumption that the ones before it are true, and accept that the doubts still pile up, only more slowly.
+\end{plain}
+
+\begin{proposition}[nine of twelve]\label{prop:jurors}
+Twelve jurors answer $m$ questions, and at least nine say yes to each. Then at least $12-3m$ of them say yes to all. \lean{La.jurors} With three questions it can be exactly three jurors, and with four questions none. \lean{La.jurors\us few}
+\end{proposition}
+
+This is a second conjunction, over people. In California civil cases nine of twelve suffice for each question, and ``the same 9 or more people do not have to agree on each answer'' \cite[No.~5012, p.~1469]{caci2026}.
+
+Law is the eighth language of the dictionary in Section~\ref{sec:rosetta}. Table~\ref{tab:law} gives its entries.
+
+\begin{table}[ht]\centering\small
+\caption{Law and causal inference, term by term.}\label{tab:law}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}X@{}}\toprule
+In court & In causal inference & Here\\\midrule
+But-for causation & individual counterfactual dependence & Def.~\ref{def:butfor}\\
+Multiple sufficient causes & causal overdetermination & Thm.~\ref{thm:acts}, Fig.~\ref{fig:circuits}(b)\\
+General causation & causal effect in a population, on the average or on some of its members & Prop.~\ref{prop:general}(1), (2)\\
+Specific causation & attribution in one case & Eq.~\eqref{eq:pn}, Thm.~\ref{thm:pn}\\
+Preponderance of the evidence & probability above $\frac12$ & Thm.~\ref{thm:standard}\\
+Insufficient evidence & no identification, or only a range & Thm.~\ref{thm:pn}(1), (2); Thm.~\ref{thm:ident}(2)\\
+Burden of proof & a rule for the open part of the range & Fig.~\ref{fig:tworisks}\\
+Scope of liability & effect along selected routes & Prop.~\ref{prop:scope}\\
+Elements of a claim & probability of a conjunction & Thm.~\ref{thm:elements}\\\bottomrule
+\end{tabularx}\end{table}
+
+Not treated here: how a loss is divided among several people at fault, the fault of the injured person, the ``substantial factor'' test that some states keep, lost chances, and intent.
 
 \section{Published studies recomputed}\label{sec:repl}
 
-Table~\ref{tab:repl} collects the studies met along the way. Each was recomputed from the authors' data, from a public copy of it, or from a printed table, with a formula of this paper where there is one and otherwise with the source's own estimator: polynomial regression, the ratio of two linear fits, Poisson regression, maximum likelihood. For the studies of people, firms, places and elections only totals are stored with the paper: counts, sums and sums of products, which determine every least-squares fit. The two time series and the table of the prediction markets are stored as published, without the columns that are not used. All fits are least squares in rational arithmetic \computed{check\us replications.py}, except the likelihood fits: the Poisson regression for Sicily and the two models of the Nile \numerical{check\us replications.py}.
+Table~\ref{tab:repl} collects the studies met along the way, except the kidney stones of Proposition~\ref{prop:kidney}, the fourth point of Figure~\ref{fig:paths-real} and the studies of Section~\ref{sec:law}, whose printed numbers were only quoted or inserted into Theorems~\ref{thm:pn} and~\ref{thm:elements}. Each study in the table was recomputed from the authors' data, from a public copy of it, or from a printed table, with a formula of this paper where there is one and otherwise with the source's own estimator: polynomial regression, the ratio of two linear fits, Poisson regression, maximum likelihood. For the studies of people, firms, places and elections only totals are stored with the paper: counts, sums and sums of products, which determine every least-squares fit. The two time series and the table of the prediction markets are stored as published, without the columns that are not used. All fits are least squares in rational arithmetic \computed{check\us replications.py}, except the likelihood fits: the Poisson regression for Sicily and the two models of the Nile \numerical{check\us replications.py}.
 
 \begin{table}[!ht]\centering\small\renewcommand{\arraystretch}{1.15}
 \caption{Printed results against recomputed ones.}\label{tab:repl}
@@ -1164,7 +1482,7 @@ Prediction markets \cite{dreber2015using} & prior and posterior probabilities & 
 
 Some printed values were not read in the journal article itself. Those for the House elections come from the author's manuscript of June 2005, those for the Swedish grants from the working paper of September 2010 (IZA Discussion Paper 5177), those for the plow from the working paper of October 2015 (Harvard Kennedy School, RWP15-064), and those for family size from the authors' posted output. The journal's own tables of that study were seen only in a reproduction; its entries for the same quantities differ from ours by up to $2.3$ percent, for a reason we did not find. \computed{check\us replications.py} Further down, the values of Keil et al.\ were read in the authors' manuscript at PubMed Central. The step in the Nile row is the change in mean flow between 1871--1898 and 1899--1970, with the exceptional year 1913 set apart. The year 1899 was picked by an automatic search of the same series \cite{mendelssohn2011stamp}, a change also studied by Cobb \cite{cobb1978nile}, so the step describes the data and is not evidence for a cause.
 
-\emph{How the studies were found.} Six searches on December 22, 2026, of OpenAlex, Crossref, PubMed, the general web, package archives and authors' data pages, and in part of arXiv and Europe PMC, looked for landmark or standard examples of the designs treated here, with public data or a sufficient table and a printed number to compare with. Studies known beforehand were looked up by title. They gave $42$ candidate analyses, a few of them of the same data and some of them worked examples from theory papers. The searches marked $22$ as reproduced, $15$ as reproduced in part and one as not reproduced. For three more the printed number could not be read, and for one the data could not be obtained. Read as strictly as Table~\ref{tab:repl}, the minimum wage and the multiple mediators move to the second group, which gives $20$ and $17$. Of the $17$, five are in the table, three are named in the next paragraph and nine are not used in this paper. Of the $20$, eight are in the table (two of them for the Nile), one is the fourth point of Figure~\ref{fig:paths-real}, one is the invented table of Section~\ref{sec:bench}, and ten are not used. That table and four of those ten are examples from theoretical papers, with assumed, invented or textbook numbers; none of the five is shown here as real data. The thirteen analyses in the table fill twelve of its rows and were chosen as partners for the examples in the text. The remaining row, fathers and sons, comes from a later search for a published model with a chain of mediators and is outside the count. The selection favors studies whose authors share their data, so none of these shares says anything about published work at large. The rounding that settles the Swedish grants was found after the count. The family sizes are among the $17$ because of the difference from the journal's tables. The files described in Appendix~\ref{app:formal} cover the studies of Table~\ref{tab:repl}, the fourth point of Figure~\ref{fig:paths-real} and the first two items of the next paragraph; the other recomputations are not among them.
+\emph{How the studies were found.} Six searches on December 22, 2026, of OpenAlex, Crossref, PubMed, the general web, package archives and authors' data pages, and in part of arXiv and Europe PMC, looked for landmark or standard examples of the designs treated here, with public data or a sufficient table and a printed number to compare with. Studies known beforehand were looked up by title. They gave $42$ candidate analyses, a few of them of the same data and some of them worked examples from theory papers. The searches marked $22$ as reproduced, $15$ as reproduced in part and one as not reproduced. For three more the printed number could not be read, and for one the data could not be obtained. Read as strictly as Table~\ref{tab:repl}, the minimum wage and the multiple mediators move to the second group, which gives $20$ and $17$. Of the $17$, five are in the table, three are named in the next paragraph and nine are not used in this paper. Of the $20$, eight are in the table (two of them for the Nile), one is the fourth point of Figure~\ref{fig:paths-real}, one is the invented table of Section~\ref{sec:bench}, and ten are not used. That table and four of those ten are examples from theoretical papers, with assumed, invented or textbook numbers; none of the five is shown here as real data. The thirteen analyses in the table fill twelve of its rows and were chosen as partners for the examples in the text. The remaining row, fathers and sons, comes from a later search for a published model with a chain of mediators and is outside the count. The selection favors studies whose authors share their data, so none of these shares says anything about published work at large. The rounding that settles the Swedish grants was found after the count. The family sizes are among the $17$ because of the difference from the journal's tables. The files described in Appendix~\ref{app:formal} cover the studies of Table~\ref{tab:repl}, the kidney stones, the fourth point of Figure~\ref{fig:paths-real}, the numbers computed in Section~\ref{sec:law} and the first two items of the next paragraph; the other recomputations are not among them.
 
 \emph{What did not fit.} Balke and Pearl \cite{balke1997bounds} print $0.0026$ for the fall in deaths among children offered vitamin~A and $0.0035$ for its ratio to take-up. Their own table gives $0.0026$ and $\frac{10053}{3114275}\approx0.0032$. \computed{check\us replications.py} In the second model of the Nile the source prints a noise variance of $14124.7$. We get $14400.6$ by maximum likelihood and $14845.9$ with the divisor $97$, and found no reason for the difference. Of the two coefficients of that model, the step in 1899 agrees to all five printed decimals and the pulse in 1913 to four ($-399.52109$ printed, $-\frac{28366}{71}\approx-399.52113$ here). \numerical{check\us replications.py} With the article's covariates, and missing values filled in by a model, the front-door formula gives odds ratios of about $1.08$ at three years and $1.04$ at five for the pain study, where the article prints $1.06$ and $1.03$, with intervals $1.01$ to $1.11$ and $1.01$ to $1.06$. The predictive tests of Stock and Watson \cite{stock2001vector} give the same decisions at the five-percent level but different probabilities on today's revised series. The public extract of the job-search trial in \cite{imai2010general} gives $-0.014$, not significant at five percent, for a mediated effect printed as $-0.016$ and called significant. The four hazard ratios of Keil et al.\ \cite{keil2014parametric} agree to one decimal, but for one of them we had to guess terms of the model.
 
@@ -1174,11 +1492,34 @@ Getting the printed number back shows that the formula here and the program ther
 
 \section{A Rosetta Stone}\label{sec:rosetta}
 
-Some matches between fields are exact and some are only likenesses; Table~\ref{tab:friends} says where the likenesses stop. Table~\ref{tab:rosetta} reads one idea per row. An entry is the term a practitioner of that field would recognize for the same mathematical step, on finite sets except in the rows on rectangles and on jumps and kinks. Entries in italics are likenesses.
+Some matches between fields are exact and some are only likenesses; Table~\ref{tab:friends} says where the likenesses stop. Table~\ref{tab:rosetta} reads one idea per row, in seven languages. The eighth, law, has its own list in Table~\ref{tab:law}. An entry is the term a practitioner of that field would recognize for the same mathematical step, on finite sets except in the rows on rectangles and on jumps and kinks. Entries in italics are likenesses.
 
 \newcommand{\hd}[1]{\textbf{#1}}
+
+
+\begin{table}[ht]\centering\small
+\caption{Where the likenesses stop.}\label{tab:friends}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}X@{}}\toprule
+Likeness & What goes wrong\\\midrule
+Copying and quantum signals & An unknown quantum state cannot be copied \cite{wootters1982single}. The diagrams here are for classical information only.\\
+Sum over routes and path integrals & Probabilities add; amplitudes add and are then squared, and $|z+w|^2\ne|z|^2+|w|^2$ unless $\operatorname{Re}(z\bar w)=0$.\\
+$\doo$ and policy & A cut leaves the other mechanisms alone. People who learn of a policy may change how they respond, so the other boxes move too \cite{lucas1976econometric}.\\
+Triangle and contextuality & Quantum correlations can have consistent pair laws and no joint law \cite{abramsky2011sheaf}, but the example of Theorem~\ref{thm:triangle} is a classical impossibility and is not itself a quantum prediction.\\
+Triangle and voting cycles & In a voting cycle a joint law of the voters' rankings exists; it is the majority relation that has no consistent order.\\
+Filter and gate & A physical filter may change what passes through it. The gate returns a verdict and leaves the claim as it was.\\
+Composition and supply chains & A supply chain passes on goods, which are used up. A kernel passes on a value, which can be copied, and composing averages over the middle value.\\
+Discarding and no anticipation & That a discarded later step changes nothing earlier is a theorem about diagrams. No anticipation is an assumption about people, who may act before an announced treatment starts.\\
+Inspector and gate & An inspector may know who the seller is and be influenced by it. The gate reads the claim and nothing else.\\
+``Markov'' & Four meanings (Remark~\ref{rem:markov}).\\
+``Path'' & An arrow route in a graph, or a trajectory in time.\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Conclusions and further work}\label{sec:end}
+
+Over finite sets, causal inference is the study of one operation on wiring diagrams. \emph{Proved}: the operation is well defined and leaves the past alone; two adjustment formulas and a two-time formula compute it from observed data under stated positivity conditions; with a hidden common cause and no mediator no formula in the observed law gives it; the double difference is the integral of the mixed derivative of any sufficiently smooth extension and, without anticipation or interference, equals the effect exactly when the double difference of the untreated means is zero; composite effects are sums over routes; in linear systems, eliminating hidden variables gives a memory kernel, which can be zero; two risks fix the range of the share of but-for cases among all whom an act would harm, and the share itself only at the extremes; and when a claim has two or more elements, each can meet a standard of proof short of certainty while the claim fails it. Beyond finite sets, thresholds, kinks and interrupted series apply an operator that, if the effect itself is continuous at the point in question (for a kink, differentiable), returns the effect exactly when it sends the untreated outcome to zero; a randomized treatment does not determine how much of its effect runs through a mediator; and prediction is neither necessary nor sufficient for an effect. \emph{Assumed throughout}: the diagram. Which arrows are present, and that no common cause was forgotten, are inputs. In Section~\ref{sec:law} the rules of law are inputs too, and so is what ought to have been done. Every formula returns a number whether or not they are right.
+
 \afterpage{%
-\begin{landscape}\pagestyle{plain}
+\begin{landscape}\pagestyle{turned}
 \begingroup\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.95cm}>{\raggedright\arraybackslash}p{2.75cm}>{\raggedright\arraybackslash}p{2.85cm}>{\raggedright\arraybackslash}p{2.75cm}>{\raggedright\arraybackslash}p{3.4cm}@{}}
 \caption{One idea per row, seven languages.}\label{tab:rosetta}\\\toprule
@@ -1206,29 +1547,8 @@ routes through hidden states (Thm.~\ref{thm:kernel}) & unmeasured variable that 
 no joint for given margins (Thm.~\ref{thm:triangle}) & studies that cannot share one population & marginal problem & \emph{contextuality} & locally consistent, globally inconsistent & \emph{cyclic majority preferences} & every pair fits together, the whole cannot\\
 kernel followed by a gate (Thm.~\ref{thm:screen}) & verdict screened off by the claim & conditional independence & \emph{source and filter} & generator and checker & \emph{seller and independent inspector} & whoever suggests it, the check is the same\\
 \end{longtable}\endgroup
-\end{landscape}\pagestyle{headings}}
-
-\begin{table}[ht]\centering\small
-\caption{Where the likenesses stop.}\label{tab:friends}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}X@{}}\toprule
-Likeness & What goes wrong\\\midrule
-Copying and quantum signals & An unknown quantum state cannot be copied \cite{wootters1982single}. The diagrams here are for classical information only.\\
-Sum over routes and path integrals & Probabilities add; amplitudes add and are then squared, and $|z+w|^2\ne|z|^2+|w|^2$ unless $\operatorname{Re}(z\bar w)=0$.\\
-$\doo$ and policy & A cut leaves the other mechanisms alone. People who learn of a policy may change how they respond, so the other boxes move too \cite{lucas1976econometric}.\\
-Triangle and contextuality & Quantum correlations can have consistent pair laws and no joint law \cite{abramsky2011sheaf}, but the example of Theorem~\ref{thm:triangle} is a classical impossibility and is not itself a quantum prediction.\\
-Triangle and voting cycles & In a voting cycle a joint law of the voters' rankings exists; it is the majority relation that has no consistent order.\\
-Filter and gate & A physical filter may change what passes through it. The gate returns a verdict and leaves the claim as it was.\\
-Composition and supply chains & A supply chain passes on goods, which are used up. A kernel passes on a value, which can be copied, and composing averages over the middle value.\\
-Discarding and no anticipation & That a discarded later step changes nothing earlier is a theorem about diagrams. No anticipation is an assumption about people, who may act before an announced treatment starts.\\
-Inspector and gate & An inspector may know who the seller is and be influenced by it. The gate reads the claim and nothing else.\\
-``Markov'' & Four meanings (Remark~\ref{rem:markov}).\\
-``Path'' & An arrow route in a graph, or a trajectory in time.\\\bottomrule
-\end{tabularx}\end{table}
-
-\section{Conclusions and further work}\label{sec:end}
-
-Over finite sets, causal inference is the study of one operation on wiring diagrams. \emph{Proved}: the operation is well defined and leaves the past alone; two adjustment formulas and a two-time formula compute it from observed data under stated positivity conditions; with a hidden common cause and no mediator no formula in the observed law gives it; the double difference is the integral of the mixed derivative of any sufficiently smooth extension and, without anticipation or interference, equals the effect exactly when the double difference of the untreated means is zero; composite effects are sums over routes; in linear systems, eliminating hidden variables gives a memory kernel, which can be zero. Beyond finite sets, thresholds, kinks and interrupted series apply an operator that, if the effect itself is continuous at the point in question (for a kink, differentiable), returns the effect exactly when it sends the untreated outcome to zero; a randomized treatment does not determine how much of its effect runs through a mediator; and prediction is neither necessary nor sufficient for an effect. \emph{Assumed throughout}: the diagram. Which arrows are present, and that no common cause was forgotten, are inputs. Every formula returns a number whether or not they are right.
-
+\end{landscape}\pagestyle{fancy}}
+\Needspace{8\baselineskip}
 The following question names its objects and is not answered here.
 
 \begin{question}
@@ -1247,7 +1567,7 @@ disagreeing models.
 \textbf{Protocol.} Lean~4 (v4.35.0) \cite{demoura2021lean4} with Mathlib \cite{mathlib2020}; no \texttt{sorry}, \texttt{admit}, \texttt{native\us decide} or added axioms; \texttt{\#print axioms} was run for every theorem listed in the files and returned a subset of $\{$\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}$\}$.
 Python scripts print \texttt{PASS}/\texttt{FAIL} counts. The Lean files are in \texttt{canonicalization/lean/CalChecks} and the scripts next to this paper.
 
-\begin{table}[!ht]\centering\small\caption{Files.}\label{tab:files}
+\begin{table}[!htp]\centering\small\caption{Files: the Lean proofs.}\label{tab:lean}
 \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xr@{}}\toprule
 File (prefix) & Contents & Result\\\midrule
 \texttt{CausalIdentification.lean} (\texttt{Id}) & Sections~\ref{sec:kernels}, \ref{sec:do}, \ref{sec:ident} & 41 theorems\\
@@ -1259,17 +1579,24 @@ File (prefix) & Contents & Result\\\midrule
 \texttt{CausalNoPositivity.lean} (\texttt{Np}) & Prop.~\ref{prop:nopos} & 12 theorems\\
 \texttt{CausalStokes.lean} (\texttt{St}) & Section~\ref{sec:stokes}, Theorem~\ref{thm:did} for random outcomes & 68 theorems\\
 \texttt{CausalDesigns.lean} (\texttt{De}) & Section~\ref{sec:designs}, except Theorem~\ref{thm:regime} & 37 theorems\\
-\texttt{check\us causal.py} & the numerical statements, a few of them after rounding as printed, and randomized instances of most general statements & 8577 pass, 0 fail\\
-\texttt{causal\us core.py}, \texttt{linear\us paths.py} & the finite sums of the paper as functions: kernels, adjustment formulas, path sums, memory kernels, bounds, gates & module\\
-\texttt{replications.py} & the recomputations of Section~\ref{sec:repl}, from the stored totals and from printed numbers typed in here & module\\
-\texttt{check\us replications.py} & recomputed results against printed ones, with known disagreements checked as disagreements; the values quoted in the text and drawn in the figures; the least-squares routine on made-up columns & 295 pass, 0 fail\\
-\texttt{extract\us data.py} & makes \texttt{replication\us data.json}, the stored totals, from the original files, and records their sources and SHA-256 values & no microdata stored\\
-\texttt{make\us figs.py}, \texttt{diagrams.tikz} & the charts, drawn from the files above; the plotted numbers typed in here are the laws of Table~\ref{tab:laws}, the probabilities of Example~\ref{ex:null}, the two printed tables of Figure~\ref{fig:published}, the intervals of Figure~\ref{fig:plow} and the constants of the theoretical curves (levels, powers, standard deviations and the cutoff $\kappa$); the diagrams and the toy sketch & 13 charts, 9 drawings\\
-\texttt{sage\us check.py} & both adjustment formulas as identities of rational functions & 36 pass, 0 fail\\
-\texttt{test\us causal.py} & Hypothesis, Z3 and Arb tests & 48 tests pass\\\bottomrule
+\texttt{CausalLaw.lean} (\texttt{La}) & Section~\ref{sec:law} & 59 theorems\\\bottomrule
 \end{tabularx}\end{table}
 
-\medskip\noindent\textbf{From text to Lean.} Kernels are functions $X\to Y\to\R$ with a predicate \texttt{IsStoch}. Division by zero is zero, as in the text. The namespaces are \texttt{CausalId}, \texttt{CausalDifferences}, \texttt{CausalPaths}, \texttt{CausalMemory}, \texttt{CausalGate}, \texttt{CausalBenchmark}, \texttt{CausalNoPositivity}, \texttt{CausalStokes} and \texttt{CausalDesigns}. Variables $1,\dots,n$ are \texttt{Fin n}. The matrix $B$ of Theorem~\ref{thm:wright} is \texttt{A}; the blocks
+\begin{table}[!htp]\centering\small\caption{Files: programs, data and drawings.}\label{tab:files}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xr@{}}\toprule
+File & Contents & Result\\\midrule
+\texttt{check\us causal.py} & the numerical statements, a few of them after rounding as printed, and randomized instances of most general statements; for Section~\ref{sec:law}, all cases on small grids or, for Props.~\ref{prop:responses}, \ref{prop:evidence} and~\ref{prop:jurors} and the sentence after \eqref{eq:pn}, random instances & 42422 pass, 0 fail\\
+\texttt{causal\us core.py}, \texttt{linear\us paths.py} & the finite sums of the paper as functions: kernels, adjustment formulas, path sums, memory kernels, bounds, gates & module\\
+\texttt{legal.py} & the same for Section~\ref{sec:law}: ranges, the three answers, but-for and NESS causes, elements & module\\
+\texttt{replications.py} & the recomputations of Section~\ref{sec:repl}, from the stored totals and from printed numbers typed in here; the numbers printed in opinions and in the studies behind them & module\\
+\texttt{check\us replications.py} & recomputed results against printed ones, with known disagreements checked as disagreements; the values quoted in the text and drawn in the figures; the least-squares routine on made-up columns; Table~\ref{tab:court}, the testimony of Figure~\ref{fig:weeks}, the judges of Figure~\ref{fig:judges} and the train of Section~\ref{sec:onecase} & 322 pass, 0 fail\\
+\texttt{extract\us data.py} & makes \texttt{replication\us data.json}, the stored totals, from the original files, and records their sources and SHA-256 values & no microdata stored\\
+\texttt{make\us figs.py}, \texttt{diagrams.tikz} & the charts, drawn from the files above; the plotted numbers typed in here are the laws of Table~\ref{tab:laws}, the probabilities of Example~\ref{ex:null}, the two printed tables of Figure~\ref{fig:published}, the intervals of Figure~\ref{fig:plow}, the risks of Example~\ref{ex:overturn} and the constants of the theoretical curves (levels, powers, standard deviations and the cutoff $\kappa$); the diagrams and the toy sketch & 19 charts, 12 drawings\\
+\texttt{sage\us check.py} & both adjustment formulas as identities of rational functions & 36 pass, 0 fail\\
+\texttt{test\us causal.py} & Hypothesis, Z3 and Arb tests & 67 tests pass\\\bottomrule
+\end{tabularx}\end{table}
+
+\medskip\noindent\textbf{From text to Lean.} Kernels are functions $X\to Y\to\R$ with a predicate \texttt{IsStoch}. Division by zero is zero, as in the text. The namespaces are \texttt{CausalId}, \texttt{CausalDifferences}, \texttt{CausalPaths}, \texttt{CausalMemory}, \texttt{CausalGate}, \texttt{CausalBenchmark}, \texttt{CausalNoPositivity}, \texttt{CausalStokes}, \texttt{CausalDesigns} and \texttt{CausalLaw}. Variables $1,\dots,n$ are \texttt{Fin n}. The matrix $B$ of Theorem~\ref{thm:wright} is \texttt{A}; the blocks
 $W_{xx},W_{xu},W_{ux},W_{uu}$ of Theorem~\ref{thm:kernel} are \texttt{A}, \texttt{B}, \texttt{C}, \texttt{D}. In Theorem~\ref{thm:gformula} the text's $X_0,Z,X_1$ are \texttt{A0}, \texttt{L}, \texttt{A1}, and \texttt{g} takes its arguments in the order $x_0,x_1,z,u$. In Section~\ref{sec:loop} the text's record set, $\mathcal K$, $\mathcal K_+$, $p_R$ and $q$ are \texttt{A}, \texttt{C}, $\tau$, \texttt{pa} and $\pi$. In Theorem~\ref{thm:mediation} values $1,0$ are \texttt{true}, \texttt{false}. The effects in Theorems~\ref{thm:back}, \ref{thm:front} and~\ref{thm:gformula} are defined by the explicit formulas on their left
 sides, and the lemmas named \texttt{\dots truncated} prove that these are the marginals of $Y$ after the mechanism of the treatment is replaced by a point mass. The three models are not derived from the $n$-variable model of Theorem~\ref{thm:do}. In \texttt{Be} the adjustment formulas are restated over $\mathbb Q$ for two-valued variables, and Laws~1 to~3 are the subjects of \texttt{table1}, \texttt{table2} and \texttt{table3}.
 
@@ -1277,27 +1604,31 @@ In \texttt{St} coordinates run from $0$ to $r-1$, a form is a map into Mathlib's
 
 In \texttt{De} the arguments of $S(\hat a,\hat b)$ are \texttt{a}, \texttt{b}, \texttt{s}, \texttt{r}; $J_cf=j$ and $J'_cf=j$ are the predicates \texttt{Jump f c j} and \texttt{Kink f c j}, each with a proof that $j$ is unique; least-squares fits enter through their normal equations; the covariance in Theorem~\ref{thm:sobel}(1) is an explicit finite double sum; $\zeta$ in Proposition~\ref{prop:design}, the policy $\psi$ in Theorem~\ref{thm:thresholds}(3) and the shock $\gamma$ in Theorem~\ref{thm:series} are \texttt{t}, \texttt{b} and \texttt{u}; and in Theorem~\ref{thm:regime}, which is in \texttt{Me}, the rule $\psi$ is \texttt{d}. The laws under $\doo$ in Proposition~\ref{prop:granger} are explicit finite sums in which the mechanism of $X$ is replaced by a constant; for part (2) the Lean statement is the pair of identities $-w+w=0$ for $w=\pm1$ and $\frac12(x+1)+\frac12(x-1)=x$. The left side of the equation in Theorem~\ref{thm:regime} is likewise the explicit formula, and no lemma derives it from a model with replaced mechanisms.
 
+In \texttt{La} the values \texttt{true} and \texttt{false} stand for harm and no harm, and for what was done and what was due; $p\lb{done}$, $p\lb{due}$ and $p\lb{proof}$ are \texttt{p$_1$}, \texttt{p$_0$} and \texttt{t}. A response law is a \texttt{w} with \texttt{Couples f w}. For two ways to act and two outcomes it is given by the law \texttt{j} of the pair $(Y\lb{done},Y\lb{due})$, with \texttt{IsCoupling}, and \eqref{eq:pn} is \texttt{necessity j}. The dates of Proposition~\ref{prop:evidence} are functions \texttt{T$_1$} and \texttt{T$_0$} on a finite set of cases. In Theorem~\ref{thm:records} the records are \texttt{a$_{11}$}, \texttt{a$_{10}$}, \texttt{a$_{01}$}, \texttt{a$_{00}$} in the order of the text, and the trial's risks are \texttt{q$_1$} and \texttt{q$_0$}. In Theorem~\ref{thm:acts} the set $A\lb{done}$ is \texttt{A}, \texttt{harm} says that a set of acts suffices, and \texttt{mono} that no act protects. The numbers $p_r$ of Proposition~\ref{prop:scope} are \texttt{v r}. In Theorem~\ref{thm:elements}, \texttt{Possible q c} says that some law on the truth values of the elements gives them the probabilities \texttt{q} and their conjunction the probability \texttt{c}. In Proposition~\ref{prop:readings}(2), \texttt{First E k} says that the first $k$ elements hold, and \texttt{independent n q} is the law under which $n$ elements of probability $q$ are independent.
+
 \medskip\noindent\textbf{Verification battery.} Table~\ref{tab:battery} has one row per tool. The command, run from the root of the repository, is \texttt{bash docs/\allowbreak paper\us standard/\allowbreak run\us battery.sh docs/\allowbreak papers/\allowbreak categorical\us causal\us inference -{}-full}.
 
-\begin{table}[!ht]\centering\small\caption{Verification battery.}\label{tab:battery}
+\begin{table}[!htp]\centering\small\caption{Verification battery.}\label{tab:battery}
 \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.0cm}@{}}\toprule
 Tool & What it checked & Result\\\midrule
-mypy (strict), Pyright & all Python files except \texttt{sage\us check.py}, which only Sage runs & no errors\\
-beartype, jaxtyping & run-time types; array shapes in \texttt{linear\us paths.py} & enforced in the tests\\
+mypy (strict) & all Python files except \texttt{sage\us check.py}, which only Sage runs & no errors\\
+Pyright & the same files & no errors\\
+beartype & run-time types & enforced in the tests\\
+jaxtyping & array shapes in \texttt{linear\us paths.py} & enforced in the tests\\
 SymPy & double integrals, difference quotients, Stokes on boxes of dimension 1 to 4, jumps, kinks and weak derivatives, exact-zero cases & in \texttt{check\us causal.py}\\
-Lean 4, Mathlib & the tagged statements & 281 theorems, standard axioms\\
-Hypothesis & adjustment formulas, path sums, pasting of rectangles on random exact inputs & 9 properties, 200 random inputs each, pass\\
-Z3 & refutation of the negations of: the equivalence in Theorem~\ref{thm:frechet}, the impossibility in Theorem~\ref{thm:triangle}, Theorem~\ref{thm:did}, the strict decrease in Theorem~\ref{thm:noisy}, and one direction of Theorem~\ref{thm:screen}(2) for three verdicts; consistency of the printed means in (D3) with rounding, inconsistency of (D1) & pass\\
+Lean 4, Mathlib & the tagged statements & 340 theorems, standard axioms\\
+Hypothesis & adjustment formulas, path sums, pasting of rectangles, and the ranges of Theorems~\ref{thm:pn}, \ref{thm:records} and~\ref{thm:elements}, on random exact inputs & 12 properties, 200 random inputs each, pass\\
+Z3 & refutation of the negations of: the equivalence in Theorem~\ref{thm:frechet}, the impossibility in Theorem~\ref{thm:triangle}, Theorem~\ref{thm:did}, the strict decrease in Theorem~\ref{thm:noisy}, one direction of Theorem~\ref{thm:screen}(2) for three verdicts, Theorem~\ref{thm:standard}, and Theorem~\ref{thm:elements}(2) for five elements and $p\lb{proof}=\frac12$; consistency of the printed means in (D3) with rounding, inconsistency of (D1) & pass\\
 python-flint (Arb) & $|\mathrm{fs}(\rho)-1|<17\rho$ at $\rho=10^{-1},\dots,10^{-29}$ for $\alpha=1/20$, $\beta=4/5$; interference; the size of Sobel's test & certified bounds, pass\\
 SageMath & adjustment formulas as rational identities; tables; memory kernel & 36 pass, 0 fail\\
-CrossHair & contracts of the bounds and of the share of false claims & no counterexample within 10 seconds per condition\\
-mutmut & planted errors in \texttt{causal\us core.py}, \texttt{linear\us paths.py} & 145 of 153 caught; the other 8 do not change any result\\
+CrossHair & contracts of the bounds, of the share of false claims and of six of the ten functions in \texttt{legal.py}; the four on sets of acts have none & no counterexample within 10 seconds per condition\\
+mutmut & planted errors in \texttt{causal\us core.py}, \texttt{legal.py}, \texttt{linear\us paths.py} & 213 of 219 caught; the other 6 do not change any result\\
 Cadabra & N/A: no computation with abstract tensor indices; the differential forms of Section~\ref{sec:stokes} are checked in coordinates by Lean and SymPy & N/A\\
 Pint & units of the ratio of kinks (posts per $100{,}000$ kronor), of the Sicilian admission rate and of the forecast weight for the Nile & pass\\
 PhysLean & N/A: no formalized physics is used & N/A\\
 \bottomrule\end{tabularx}\end{table}
 
-\medskip\noindent\textbf{Not formalized.} Proposition~\ref{prop:twice}(1) and (2), and (3) beyond two values; Proposition~\ref{prop:functor}(1) beyond the composition law; Proposition~\ref{prop:ch}; Theorem~\ref{thm:sobel}(4) beyond the two tagged identities; by certified interval arithmetic only: the size of Sobel's test in Section~\ref{sec:sobel}; by exact computation only: the last sentence of Example~\ref{ex:zero}, the two-step numbers for Law~1 in Section~\ref{sec:bench}, the ratio $525/148$, the seven entries of the law after the cut other than $463/1260$, and the difference $-52/1575$ in Table~\ref{tab:disc}, all recomputed results in Section~\ref{sec:repl} and in the paragraphs and figures that belong to it, the likelihood fits among them in floating point; in floating point, by programs that are not among the files of Table~\ref{tab:files}: the front-door odds ratios with covariates and the recomputations of \cite{stock2001vector,imai2010general,keil2014parametric}; by exact computation only: the numbers in the paragraph before Table~\ref{tab:disc}, the recombination and the two sums in (D1), the values from the restaurant records in (D3), the values within $Z=1$ in Example~\ref{ex:null}, and Example~\ref{ex:gate}; the untagged comments that follow the theorems, among them the reading of \eqref{eq:g} as repeated back-door adjustment and as a lift with wires cut; the statement that finite kernels form a Markov category (Lean uses Mathlib's instance for measurable spaces); the entries of Tables~\ref{tab:designs}, \ref{tab:rosetta} and~\ref{tab:friends}; all statements attributed to the literature; and the empirical
+\medskip\noindent\textbf{Not formalized.} Proposition~\ref{prop:twice}(1) and (2), and (3) beyond two values; Proposition~\ref{prop:functor}(1) beyond the composition law; Proposition~\ref{prop:ch}; Theorem~\ref{thm:sobel}(4) beyond the two tagged identities; by certified interval arithmetic only: the size of Sobel's test in Section~\ref{sec:sobel}; by exact computation only: the last sentence of Example~\ref{ex:zero}, the two-step numbers for Law~1 in Section~\ref{sec:bench}, the ratio $525/148$, the seven entries of the law after the cut other than $463/1260$, and the difference $-52/1575$ in Table~\ref{tab:disc}, all recomputed results in Section~\ref{sec:repl} and in the paragraphs and figures that belong to it, the likelihood fits among them in floating point; in floating point, by programs that are not among the files of Table~\ref{tab:files}: the front-door odds ratios with covariates and the recomputations of \cite{stock2001vector,imai2010general,keil2014parametric}; by exact computation only: the train of Section~\ref{sec:onecase}, the shares in Table~\ref{tab:court} and in Figures~\ref{fig:incourt} and~\ref{fig:weeks}, the range of \eqref{eq:pn} that the trial alone allows after Theorem~\ref{thm:records}, the numbers for five elements after Theorem~\ref{thm:elements} and in the caption of Figure~\ref{fig:judges}, the numbers in the paragraph before Table~\ref{tab:disc}, the recombination and the two sums in (D1), the values from the restaurant records in (D3), the values within $Z=1$ in Example~\ref{ex:null}, and Example~\ref{ex:gate}; the untagged comments that follow the theorems, among them the reading of \eqref{eq:g} as repeated back-door adjustment and as a lift with wires cut; the statement that finite kernels form a Markov category (Lean uses Mathlib's instance for measurable spaces); the reading of Theorem~\ref{thm:acts} as a circuit; the entries of Tables~\ref{tab:designs}, \ref{tab:elements}, \ref{tab:law}, \ref{tab:rosetta} and~\ref{tab:friends}; all statements attributed to the literature, and all rules, facts and outcomes of lawsuits in Section~\ref{sec:law}; and the empirical
 reading of any table. The battery establishes internal mathematical correctness of the formalized statements. It does not establish that any diagram describes the world.
 
 \Needspace{12\baselineskip}
@@ -1319,6 +1650,8 @@ Sometimes there is a seam. A rule switches on at a line, or on a date, and you l
 Sometimes there is a stand-in. If another group shows how things would have gone anyway, compare the two changes. That is a slope of a slope, measured at four points, and it answers the question exactly when the two groups would otherwise have moved in step.
 
 Influence travels by routes. Multiply along each and add them up. If some influences are negative, two real routes can cancel, and it will look as if nothing is there. If part of the route runs where you cannot see, the present can seem to depend on the distant past. A thing that appears to remember may be a thing with a part you are not looking at.
+
+A courtroom asks about one case that is over. Not whether the thing does harm, but whether it did this harm. Two rates leave a range of answers, and the rule about who has to prove it decides whatever the range leaves open. If either of two fires would have burned the logs, taking one away changes nothing, so ask instead whether each lies on a path that would have been just enough. And a claim made of five parts needs all five at once, which can be much less likely than any one of them.
 
 Last, the same picture describes how one ought to use a clever guesser. Let it guess as it likes. Wire its guesses into a checker that cannot see where they came from. If the checker never passes a false claim, it does not matter how wild the guesses are. If the checker makes mistakes now and then, it matters very much.
 

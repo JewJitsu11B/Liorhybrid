@@ -18,6 +18,7 @@ from hypothesis import strategies as st
 from jaxtyping import TypeCheckError
 
 import causal_core as cc
+import legal as lg
 import linear_paths as lp
 
 N = max(5, 200 // int(os.environ.get("BATTERY_HYP_DIVISOR", "1")))
@@ -178,15 +179,16 @@ def public(module: Any) -> list[Any]:
     return [f for f in vars(module).values() if inspect.isfunction(f) and f.__module__ == module.__name__]
 
 
-@pytest.mark.parametrize("function", public(cc) + public(lp), ids=lambda f: f.__name__)
+@pytest.mark.parametrize("function", public(cc) + public(lp) + public(lg), ids=lambda f: f.__name__)
 def test_types_are_enforced(function: Any) -> None:
     if function in (cc.mixed_difference, cc.observed_means, cc.fibers, cc._fold):
         first: Any = 7  # one wrong argument is enough: these accept anything elsewhere
         rest: list[Any] = [lambda *_: 0] * (len(inspect.signature(function).parameters) - 1)
     else:
         first, rest = object(), [object()] * (len(inspect.signature(function).parameters) - 1)
-    with pytest.raises((BeartypeCallHintParamViolation, TypeCheckError)):
+    with pytest.raises((BeartypeCallHintParamViolation, TypeCheckError)) as caught:
         function(first, *rest)
+    assert function.__name__ in str(caught.value)  # the function itself objects, not one that it calls
 
 
 def test_shapes_are_enforced() -> None:
@@ -206,6 +208,78 @@ def test_frechet(c: tuple[Fr, ...]) -> None:
 def test_false_share_values() -> None:
     assert cc.false_share(Fr(1, 20), Fr(4, 5), Fr(1, 100)) == Fr(99, 115)
     assert cc.false_share(Fr(1, 20), Fr(4, 5), Fr(1)) == 0
+
+
+# ---------- legal causation ----------
+@settings(max_examples=N, deadline=None)
+@given(rows(4), unit)
+def test_one_case(c: tuple[Fr, ...], t: Fr) -> None:
+    both, only_with, only_without, _ = c
+    p1, p0 = both + only_with, both + only_without
+    if p1 == 0:
+        return
+    share = only_with / p1
+    lo, hi = lg.necessity_range(p1, p0)
+    assert lo <= share <= hi
+    assert (lo, hi) == (max(Fr(0), only_with - only_without) / p1, min(p1, 1 - p0) / p1)
+    if t < 1:
+        assert lg.verdict(p1, p0, t) == ("shown" if lo > t else "refuted" if hi <= t else "open")
+
+
+def test_verdict_values() -> None:
+    half = Fr(1, 2)
+    assert [lg.verdict(Fr(a, 10), Fr(b, 10), half) for a, b in ((3, 1), (2, 1), (1, 3), (9, 6), (10, 5))] == [
+        "shown", "open", "open", "refuted", "refuted"]
+    assert lg.verdict(Fr(4, 10), Fr(1, 10), Fr(3, 4)) == "open" != lg.verdict(Fr(41, 100), Fr(1, 10), Fr(3, 4))
+
+
+@settings(max_examples=N, deadline=None)
+@given(rows(8))
+def test_trial_and_records(w: tuple[Fr, ...]) -> None:
+    cells = dict(zip(product(B, repeat=3), w))  # conduct, outcome with it, outcome without it
+    a11, a10 = cells[1, 1, 0] + cells[1, 1, 1], cells[1, 0, 0] + cells[1, 0, 1]
+    a01, a00 = cells[0, 0, 1] + cells[0, 1, 1], cells[0, 0, 0] + cells[0, 1, 0]
+    q0 = sum((p for (_, _, b), p in cells.items() if b), Fr(0))
+    if a11:
+        lo, hi = lg.records_range(a11, a10, a01, a00, q0)
+        assert lo <= cells[1, 1, 0] / a11 <= hi
+
+
+def test_trial_and_records_values() -> None:
+    assert lg.records_range(Fr(1, 1000), Fr(499, 1000), Fr(14, 1000), Fr(486, 1000), Fr(14, 1000)) == (ONE, ONE)
+    assert lg.records_range(Fr(2, 10), Fr(3, 10), Fr(1, 10), Fr(4, 10), Fr(2, 10)) == (Fr(1, 2), ONE)
+    assert lg.records_range(Fr(2, 10), Fr(3, 10), Fr(1, 10), Fr(4, 10), Fr(5, 10)) == (Fr(0), Fr(1, 2))
+
+
+def test_acts_values() -> None:
+    a, b, c = (frozenset({i}) for i in range(3))
+    all3 = a | b | c
+    assert lg.subsets((2, 0)) == [frozenset(), a, c, a | c]
+    needs_first: lg.Harm = lambda s: 0 in s and len(s) >= 2  # the first act with any other
+    assert lg.but_for(needs_first, all3) == a
+    assert lg.ness(needs_first, all3) == all3
+    assert lg.minimal_sufficient(needs_first, all3) == [a | b, a | c]
+    assert lg.but_for(needs_first, b | c) == lg.ness(needs_first, b | c) == frozenset()
+    assert lg.minimal_sufficient(lambda s: True, all3) == [frozenset()]
+
+
+@settings(max_examples=N, deadline=None)
+@given(rows(8))
+def test_elements(w: tuple[Fr, ...]) -> None:
+    cells = dict(zip(product(B, repeat=3), w))
+    each = [sum((p for a, p in cells.items() if a[i]), Fr(0)) for i in range(3)]
+    lo, hi = lg.claim_range(each)
+    assert lo <= cells[1, 1, 1] <= hi
+
+
+def test_elements_values() -> None:
+    assert lg.claim_range([Fr(9, 10), Fr(8, 10)]) == (Fr(7, 10), Fr(8, 10))
+    assert lg.claim_range([Fr(6, 10)] * 5) == (Fr(0), Fr(6, 10))
+    assert lg.enough_each(5, Fr(1, 2)) == Fr(9, 10)
+    assert lg.enough_each(4, Fr(1, 2)) == Fr(7, 8)
+    assert lg.guaranteed(5, Fr(1, 2)) == (Fr(1, 2), Fr(1, 32), Fr(0))
+    assert lg.guaranteed(2, Fr(3, 4)) == (Fr(3, 4), Fr(9, 16), Fr(1, 2))
+    assert lg.guaranteed(3, ONE) == (ONE, ONE, ONE)
 
 
 # ---------- Z3: each claim is proved by refuting its negation ----------
@@ -318,3 +392,39 @@ def test_arb_amplitudes_interfere() -> None:
     top, bottom = acb(h) * acb(h), acb(h) * acb(-h)
     assert abs(top + bottom).contains(0) and abs(top + bottom) < arb(10) ** -12
     assert (abs(top) ** 2 + abs(bottom) ** 2).contains(arb(1) / 2)
+
+
+# ---------- Z3 on legal causation ----------
+def pair_law() -> tuple[list[Any], Any, Any, Any, Any]:
+    names: Any = z3.Reals("both only_with only_without neither")
+    both, only_with, only_without, neither = names
+    law = [v >= 0 for v in names] + [both + only_with + only_without + neither == 1, both + only_with > 0]
+    return law, both + only_with, both + only_without, only_with, only_without
+
+
+def test_z3_standard_of_proof() -> None:
+    law, p1, p0, w, protected = pair_law()
+    t = z3.Real("t")
+    assert refuted(*law, t >= 0, p0 < (1 - t) * p1, w <= t * p1)
+    assert refuted(*law, t < 1, 1 - p0 <= t * p1, w > t * p1)
+    assert refuted(*law, protected == 0, w != p1 - p0)
+    assert not refuted(*law, p1 <= 2 * p0, 2 * w > p1)  # a ratio of at most two leaves room for either answer
+    assert not refuted(*law, p1 <= 2 * p0, 2 * w <= p1)
+    # and neither condition can be dropped: the extreme laws are laws
+    names: Any = z3.Reals("r1 r0")
+    r1, r0 = names
+    ends: tuple[Any, Any] = (z3.If(r1 > r0, r1 - r0, 0), z3.If(1 - r0 < r1, 1 - r0, r1))
+    low, high = ends
+    risks = [r1 > 0, r1 <= 1, r0 >= 0, r0 <= 1]
+    for share, fails in ((low, [t >= 0, r0 >= (1 - t) * r1, low > t * r1]), (high, [t < 1, 1 - r0 > t * r1, high <= t * r1])):
+        assert refuted(*risks, z3.Or(share < 0, r1 - share < 0, r0 - r1 + share < 0, 1 - r0 - share < 0))
+        assert refuted(*risks, *fails)
+
+
+def test_z3_five_elements() -> None:
+    m = [z3.Real(f"m{i}") for i in range(32)]
+    law = [v >= 0 for v in m] + [z3.Sum(m) == 1]
+    each: list[Any] = [z3.Sum([m[i] for i in range(32) if i >> k & 1]) for k in range(5)]
+    assert refuted(*law, *(q > z3.Q(9, 10) for q in each), m[31] <= z3.Q(1, 2))
+    assert not refuted(*law, *(q == z3.Q(9, 10) for q in each), m[31] == z3.Q(1, 2))
+    assert not refuted(*law, *(q == z3.Q(4, 5) for q in each), m[31] == 0)
