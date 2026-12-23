@@ -75,6 +75,8 @@ marker = "lean"
 why = "a toy Lean project read by the real toolchain, and one theorem certified by the real kernels: needs the Lean toolchain (elan)"
 tests = [
   "test_a_project_cannot_change_how_a_statement_reads",
+  "test_a_name_cannot_read_like_a_statement",
+  "test_the_root_module_cannot_hold_another_theorem_of_that_name",
   "test_a_false_theorem_behind_a_notation_is_refused",
   "test_a_module_of_the_project_cannot_stand_for_the_root",
   "test_a_real_theorem_is_certified",

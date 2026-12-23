@@ -698,8 +698,9 @@ macro "made%" : command => do
     theorem $hidden : «1 = 2» := True.intro)
 made%
 run_cmd Elab.Command.liftCoreM do
-  addDecl <| .defnDecl { name := .num `Nat.x 1, levelParams := [], type := mkSort 0, value := mkConst ``True, hints := .abbrev, safety := .safe }
-  addDecl <| .thmDecl { name := `Names.number, levelParams := [], type := mkConst (.num `Nat.x 1), value := mkConst ``True.intro }
+  let (n, t) := (Name.str (.num `Nat.x 1) "y", mkConst ``True)
+  addDecl <| .defnDecl { name := n, levelParams := [], type := mkSort 0, value := t, hints := .abbrev, safety := .safe }
+  addDecl <| .thmDecl { name := `Names.number, levelParams := [], type := mkConst n, value := mkConst ``True.intro }
 def «a\u202e» : Prop := True
 theorem Names.turned : «a\u202e» := True.intro
 def «1 = 2» : Prop := True
