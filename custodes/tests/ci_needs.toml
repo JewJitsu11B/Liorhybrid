@@ -125,6 +125,18 @@ tests = [
 ]
 
 [[file]]
+path = "test_evolution.py"
+marker = "lean"
+why = "compiles lean/Custodes/Games/{Evolution,Potential}.lean and gives the certificates of stability and exact potentials to the kernel: needs the Lean toolchain (elan) and a built Mathlib"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_other_statements_that_lean_accepts_are_caught",
+  "test_an_open_proof_is_caught",
+  "test_the_kernel_decides_every_certificate_and_fault",
+  "test_the_whole_kernel_route",
+]
+
+[[file]]
 path = "test_image_dynamics.py"
 marker = "lean"
 why = "compiles lean/Custodes/Dynamics/ImageDynamics.lean: needs the Lean toolchain (elan) and a built Mathlib"

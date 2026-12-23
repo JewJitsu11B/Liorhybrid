@@ -22,6 +22,8 @@ _NORMAL = (_OPENS, "Custodes.Games.Normal")
 _CORRELATED = (_OPENS, "Custodes.Games.Correlated")
 _INTERVAL = (_OPENS, "Custodes.Games.Interval")
 _CORE = (_OPENS, "Custodes.Games.Core")
+_EVOLUTION = (_OPENS, "Custodes.Games.Evolution")
+_POTENTIAL = (_OPENS, "Custodes.Games.Potential")
 _MODERATION = (_OPENS, "Custodes.Inference.Moderation")
 _VOTING = (_OPENS, "Custodes.Social.Voting")
 _MARGINAL = (_OPENS, "Custodes.Inference.MarginalBounds")
@@ -54,6 +56,10 @@ IMPORTS: dict[str, tuple[str, ...]] = {
     "Q.game_interval_accept": _INTERVAL,
     "Q.game_interval_reject": _INTERVAL,
     "Q.game_interval_abstain": _INTERVAL,
+    "Q.game_ess": _EVOLUTION,
+    "Q.game_not_ess": _EVOLUTION,
+    "Q.game_potential": _POTENTIAL,
+    "Q.game_no_potential": _POTENTIAL,
     "Q.coop_core_member": _CORE,
     "Q.coop_core_empty": _CORE,
     "Q.mod_conditional": _MODERATION,

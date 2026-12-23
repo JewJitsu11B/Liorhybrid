@@ -177,6 +177,24 @@ DECL = {
     "Q.mod_contrast": [c("form.tau_nonneg", FM, "tau >= 0 (the decoder refuses a negative tau)"), c("consistent", M, "both strata admit a Lawvere metric and a consistent response"),
                        c("bounds_exact", M, "L1, U1, L2, U2 are the exact bounds at x"),
                        c("verdict_matches", M, "the verdict is the contrast verdict of the four bounds and tau")],
+    "Q.game_ess": [c("x_is_dist", M, "x >= 0 and its entries add up to 1"),
+                   c("x_best_reply", M, "no strategy earns more against x than x does"),
+                   c("best_replies_listed", M, "B lists every strategy that earns as much against x as x does, and no other one"),
+                   c("ldl_product", M, "L diag(dv) L^T is minus the symmetric part of A in the directions from the first strategy of B to the others"),
+                   c("l_unit_lower", M, "L is unit lower triangular"), c("pivots_positive", M, "every dv_i > 0"),
+                   c("form.shapes", FM, "A is square with 1 to 16 strategies, x has one entry for each, L and dv have the size of B without its first, exactly the keys of the kind"),
+                   c("form.best_replies", FM, "B lists at least one strategy, strictly increasing, each in range"), c(*EXACT)],
+    "Q.game_not_ess": [c("x_is_dist", M, "x >= 0 and its entries add up to 1"), c("y_is_dist", M, "y >= 0 and its entries add up to 1"),
+                       c("y_differs", M, "y is not x"),
+                       c("y_refutes", M, "y earns more than x against x, or as much against x and at least as much as x against y"),
+                       c("form.shapes", FM, "A is square with 1 to 16 strategies, x and y have one entry for each, exactly the keys of the kind"), c(*EXACT)],
+    "Q.game_potential": [c("potential_exact", M, "for every single change of strategy, pot changes by exactly what the deviating player gains"),
+                         c("p_maximizes", M, "no entry of pot is larger than the one at p"),
+                         c("form.shapes", FM, "1 to 6 players, at most 4096 profiles, one payoff table for each player and one table pot with an entry for each profile, exactly the keys of the kind"),
+                         c("form.ranges", FM, "p names one strategy in range for each player"), c(*EXACT)],
+    "Q.game_no_potential": [c("loop_sum_nonzero", M, "the movers' gains along the loop, i to a, j to b, i back, j back, do not add up to 0"),
+                            c("form.shapes", FM, "1 to 6 players, at most 4096 profiles, one payoff table for each player with an entry for each profile, exactly the keys of the kind"),
+                            c("form.ranges", FM, "i and j are players, a and b strategies of theirs, p names one strategy in range for each player"), c(*EXACT)],
 }
 
 # ---------------------------------------------------------------- hand tags: (source, fault, spec, breaks, note)
@@ -191,6 +209,41 @@ F0 = "python/faults/f0/faults.toml"
 MG = "python/faults/marginal/faults.toml"
 AL = "python/faults/alone/faults.toml"
 MOD = "python/check_moderation.py"
+EVO = "python/faults/evolution/faults.toml"
+EVC = "python/check_evolution.py"
+# stability and potentials: (kind, certificate, corruption, the one condition it breaks). Each is a row of PLANTED in
+# check_evolution.py, <certificate>/<corruption>, and a file of python/faults/evolution, <kind without Q.game_>_<corruption>.
+EVOLUTION = [
+    ("Q.game_ess", "hawk_dove_mixed", "x_scaled", "x_is_dist"),
+    ("Q.game_ess", "hawk_dove_mixed", "x_negative", "x_is_dist"),
+    ("Q.game_ess", "dilemma_defect", "better_reply_ignored", "x_best_reply"),
+    ("Q.game_ess", "dilemma_defect", "best_reply_omitted", "best_replies_listed"),
+    ("Q.game_ess", "hawk_dove_mixed", "wrong_pivot", "ldl_product"),
+    ("Q.game_ess", "rps_win_counts_more", "factor_not_unit", "l_unit_lower"),
+    ("Q.game_ess", "tie_second_condition", "second_condition_fails", "pivots_positive"),
+    ("Q.game_ess", "rps_win_counts_more", "zero_pivot", "pivots_positive"),
+    ("Q.game_ess", "hawk_dove_mixed", "decimal", "form.exact_rationals"),
+    ("Q.game_ess", "hawk_dove_mixed", "row_missing", "form.shapes"),
+    ("Q.game_ess", "hawk_dove_mixed", "best_replies_unordered", "form.best_replies"),
+    ("Q.game_not_ess", "rps_uniform_not_stable", "x_scaled", "x_is_dist"),
+    ("Q.game_not_ess", "hawks_invaded_by_dove", "x_negative", "x_is_dist"),
+    ("Q.game_not_ess", "hawks_invaded_by_dove", "y_scaled", "y_is_dist"),
+    ("Q.game_not_ess", "hawks_invaded_by_dove", "y_negative", "y_is_dist"),
+    ("Q.game_not_ess", "hawks_invaded_by_dove", "same_strategy", "y_differs"),
+    ("Q.game_not_ess", "hawks_invaded_by_dove", "y_loses", "y_refutes"),
+    ("Q.game_not_ess", "coordination_mixed_not_stable", "not_reduced", "form.exact_rationals"),
+    ("Q.game_not_ess", "hawks_invaded_by_dove", "mixture_short", "form.shapes"),
+    ("Q.game_potential", "stag_hunt_hare", "one_payoff_changed", "potential_exact"),
+    ("Q.game_potential", "stag_hunt_hare", "not_a_maximizer", "p_maximizes"),
+    ("Q.game_potential", "stag_hunt_hare", "decimal", "form.exact_rationals"),
+    ("Q.game_potential", "stag_hunt_hare", "table_short", "form.shapes"),
+    ("Q.game_potential", "stag_hunt_hare", "strategy_out_of_range", "form.ranges"),
+    ("Q.game_no_potential", "matching_pennies", "loop_closes", "loop_sum_nonzero"),
+    ("Q.game_no_potential", "matching_pennies", "one_player", "loop_sum_nonzero"),
+    ("Q.game_no_potential", "matching_pennies", "not_reduced", "form.exact_rationals"),
+    ("Q.game_no_potential", "matching_pennies", "table_short", "form.shapes"),
+    ("Q.game_no_potential", "matching_pennies", "player_out_of_range", "form.ranges"),
+]
 HAND = [
     (COOP, "coop_cover_twice", "Q.coop_core_empty", ["balanced"]), (COOP, "coop_negative_weight", "Q.coop_core_empty", ["weights_nonneg"]),
     (COOP, "coop_tie_no_gap", "Q.coop_core_empty", ["strict_gap"]), (COOP, "coop_tie_true_claim", "Q.coop_core_empty", ["strict_gap"]),
@@ -279,6 +332,12 @@ HAND = [
     (MOD, "dose_contrast_accept/strata_swapped", "Q.mod_contrast", ["bounds_exact"]),
     (MOD, "dose_contrast_accept/triangle_broken", "Q.mod_contrast", ["consistent"]),
     (MOD, "dose_cond_accept/inconsistent_value", "Q.mod_conditional", ["consistent"]),
+    *[(EVO, f"{sid[7:]}_{fault}", sid, [cond]) for sid, _stem, fault, cond in EVOLUTION],
+    *[(EVC, f"{stem}/{fault}", sid, [cond]) for sid, stem, fault, cond in EVOLUTION],
+    (Z3, "z3_game_ess_neutral", "Q.game_ess", ["pivots_positive"]),
+    (Z3, "z3_game_not_ess_y_stays_out", "Q.game_not_ess", ["y_refutes"]),
+    (Z3, "z3_game_potential_sign_reversed", "Q.game_potential", ["potential_exact"]),
+    (Z3, "z3_game_no_potential_congestion", "Q.game_no_potential", ["loop_sum_nonzero"]),
     # s0c's 15 new Z3 faults (branch v19-gaps-z3), tags computed by tools/condition_eval.py on its HEAD files
     (Z3, "z3_inv_entry_off", "Q.inverse", ["product_identity"]),
     (Z3, "z3_inv_singular_a", "Q.inverse", ["product_identity"]),
@@ -419,6 +478,13 @@ RECHECK_HAND: list[Tag] = [
     (RS, "rup: running out of hints accepted", "B.sat_unsat", ["rup_steps"]),
     (RS, "sat: empty clause not required", "B.sat_unsat", ["derives_empty"]),
     (RS, "arrow CNF: one IIA clause direction dropped", "B.arrow_base", ["rup_steps"]),
+    (RS, "game_ess: replies not compared", "Q.game_ess", ["best_replies_listed"]),
+    (RS, "game_ess: pivots unchecked", "Q.game_ess", ["pivots_positive"]),
+    (RS, "game_ess: above the diagonal unread", "Q.game_ess", ["l_unit_lower"]),
+    (RS, "game_not_ess: second condition unchecked", "Q.game_not_ess", ["y_refutes"]),
+    (RS, "game_potential: only player 0 checked", "Q.game_potential", ["potential_exact"]),
+    (RS, "game_potential: maximum unchecked", "Q.game_potential", ["p_maximizes"]),
+    (RS, "game_no_potential: loop sum unchecked", "Q.game_no_potential", ["loop_sum_nonzero"]),
 ]
 
 ENVELOPE_WHY = ("an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before "

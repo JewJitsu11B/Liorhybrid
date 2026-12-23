@@ -338,6 +338,13 @@ def test_without_one_condition_exactly_its_faults_pass(change: tuple[str, str], 
     assert all(weak.recheck(c) is None for c in GENUINE.values())
 
 
+def test_a_part_between_minus_one_and_zero_is_no_mixture() -> None:
+    """x = (-1/2, 3/2) meets every other condition, so a script that refuses parts of at most -1 alone accepts it."""
+    cert = ess(A=[["0", "0"], ["2", "2/3"]], x=["-1/2", "3/2"], dv=["4/3"])
+    assert script.recheck(cert) == "x_is_dist: an entry is -1/2"
+    assert script_with(("any(t < 0 for t in x)", "any(t <= -1 for t in x)")).recheck(cert) is None
+
+
 def test_the_audit_reads_every_planted_row_of_the_script() -> None:
     """tools/audit/feature_audit.py takes PLANTED from the text of the script: a call inside the list would hide all rows."""
     from tools.audit import feature_audit

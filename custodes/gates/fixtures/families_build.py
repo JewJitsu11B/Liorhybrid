@@ -43,6 +43,9 @@ FAMILIES = [
     # F3b (s18c): the last hint of the last step dropped, a proof fault only the kernel and check_sat.py see
     ("sat", "check_sat.py", "", PY / "faults" / "sat" / "sat_hint_short.json",
      "FAIL bad.json: step 38: no conflict after its hints"),
+    # v0.1.9 step 4c: a mixture that ties against itself and loses in the second condition, a value fault
+    ("evolution", "check_evolution.py", "", PY / "faults" / "evolution" / "ess_second_condition_fails.json",
+     "FAIL: evolution certificate bad.json: pivots_positive: a pivot is -2"),
 ]
 # One genuine certificate per family for the pass cases (the corpus names).
 GENUINE = {"coop": ["glove_one_left_two_right", "majority_three_empty"],
@@ -50,12 +53,13 @@ GENUINE = {"coop": ["glove_one_left_two_right", "majority_three_empty"],
            "voting": ["condorcet_paradox_no_winner", "borda_manipulation"],
            "iis": ["three_rows_pairwise_feasible", "one_row_boundary"],
            "marginal": ["sixty_forty_tie", "specker_no_joint"],
-           "sat": ["poc_3var", "arrow_2x3"]}
+           "sat": ["poc_3var", "arrow_2x3"],
+           "evolution": ["hawk_dove_mixed", "two_roads"]}
 G5_REJECT = "bad.json: REJECT"
 # what each re-check reports on the two genuine certificates (its own checks plus, for check_lp.py and
 # check_core.py, the fixed examples it always runs), measured 2026-12-18
 G6_PASSED = {"coop": "14/14", "moderation": "9/9", "voting": "22/22", "iis": "34/34", "marginal": "2/2",
-             "sat": "2/2"}
+             "sat": "2/2", "evolution": "2/2"}
 
 
 # FAMCHECK (gates/famcheck_check.py): each family's shipped checker, and a planted copy with one condition removed,
@@ -96,6 +100,25 @@ def sabTieWins {n : Nat} (P : Profile n) (x : Fin n) : Bool :=
 end FamSab
 """, PY / "faults" / "voting" / "vote_condorcet_tie_claimed.json", PY / "corpus" / "voting" / "condorcet_winner_simple.json",
      "checker_tie_wins"),
+    ("evolution_ess", "Custodes.Games.checkESS", "FamSab.sabNoPivots", """namespace FamSab
+open Custodes.Games
+/-- PLANTED: checkESS without its pivot line (a mixture that another one enters gets through). -/
+def sabNoPivots {n m : ℕ} (A : Matrix (Fin n) (Fin n) ℚ) (x : Fin n → ℚ) (o : Fin n) (r : Fin m → Fin n)
+    (L : Matrix (Fin m) (Fin m) ℚ) (dv : Fin m → ℚ) : Bool :=
+  decide (IsDist x) && decide (∀ a, A.mulVec x a ≤ earn A x x) &&
+    decide (∀ a, A.mulVec x a = earn A x x ↔ a = o ∨ ∃ i, r i = a) &&
+    Custodes.Cert.checkLDL (tangent A o r) L dv
+end FamSab
+""", PY / "faults" / "evolution" / "ess_second_condition_fails.json", PY / "corpus" / "evolution" / "hawk_dove_mixed.json",
+     "checker_skips_pivots"),
+    ("evolution_potential", "Custodes.Games.checkPotential", "FamSab.sabNoMaximum", """namespace FamSab
+open Custodes.Games
+/-- PLANTED: checkPotential without its maximum line (the stated profile may be any profile). -/
+def sabNoMaximum {N : ℕ} {s : Fin N → ℕ} (u : Fin N → Profile N s → ℚ) (P : Profile N s → ℚ) (_p : Profile N s) : Bool :=
+  decide (IsExactPotential u P)
+end FamSab
+""", PY / "faults" / "evolution" / "potential_not_a_maximizer.json", PY / "corpus" / "evolution" / "stag_hunt_hare.json",
+     "checker_skips_maximum"),
 ]
 
 
@@ -306,8 +329,10 @@ def files() -> dict[Path, bytes]:
         "minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp\nmarginal_problems: 5 kinds declared\n"
         "boolean_sat: 2 kinds declared, 3 limits, Z3 sat\n"
         "rational_matrices: 4 kinds declared, 5 limits, Z3 f0\nlinear_programs: 3 kinds declared, 5 limits, Z3 lp\n"
-        "scope texts: all 46 registered kinds have one\n"
-        "rust re-check: all 46 registry specs have an entry in RECHECKED\n"
+        "evolutionary_stability: 2 kinds declared, 2 limits, Z3 games\n"
+        "exact_potential: 2 kinds declared, 2 limits, Z3 games\n"
+        "scope texts: all 50 registered kinds have one\n"
+        "rust re-check: all 50 registry specs have an entry in RECHECKED\n"
         "scope exclusions: 3, all known\n"
         "documents checked, none cites equal images as equal dynamics\n"
         "documents checked, none cites a theorem about a structure for what a sign means\n"
@@ -374,7 +399,8 @@ def files() -> dict[Path, bytes]:
     for fam, script, pre, fault, fail_text in FAMILIES:
         bad = fault.read_bytes()
         # G6: the real re-check refuses the planted tie for its named reason
-        what = "hint_short" if fam == "sat" else "tie"   # F3b's planted fault is a short hint list, not a tie
+        # the planted fault of F3b is a short hint list, that of F2-evo a negative pivot; the others are ties
+        what = {"sat": "hint_short", "evolution": "negative_pivot"}.get(fam, "tie")
         c = g6 / f"fail_{fam}_recheck_refuses_{what}"
         out[c / "expect"] = f"fail\n{fail_text}\n".encode()
         out[c / "target.toml"] = G6_TARGET.encode()

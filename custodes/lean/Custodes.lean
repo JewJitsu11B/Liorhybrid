@@ -63,3 +63,5 @@ import Custodes.Dynamics.ImageDynamics
 import Custodes.Semiotics.Readings
 import Custodes.Semiotics.Histories
 import Custodes.Games.Signaling
+import Custodes.Games.Evolution
+import Custodes.Games.Potential

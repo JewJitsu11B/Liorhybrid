@@ -29,6 +29,7 @@
   "tests/test_emit_imports.py": 3.1,
   "tests/test_errata.py": 0.2,
   "tests/test_estimates_a3.py": 0.0,
+  "tests/test_evolution.py": 7.0,
   "tests/test_f0_faults.py": 11.4,
   "tests/test_family_wiring.py": 312.3,
   "tests/test_famscope_exclusions.py": 39.2,
@@ -69,6 +70,7 @@
   "tests/test_moderation.py": 6.9,
   "tests/test_mut_coop.py": 0.3,
   "tests/test_mut_emit.py": 5.3,
+  "tests/test_mut_evolution.py": 0.7,
   "tests/test_mut_g8_gate.py": 1.1,
   "tests/test_mut_g8_scope.py": 0.4,
   "tests/test_mut_games.py": 1.4,
@@ -135,6 +137,7 @@
   "tests/test_voting.py": 32.0,
   "tests/test_workspace.py": 16.3,
   "tests/test_worktree_life.py": 36.6,
+  "tests/test_z3_evolution.py": 7.3,
   "tests/test_z3_f0_coop.py": 11.8
  }
 }

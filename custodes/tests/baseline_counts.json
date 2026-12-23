@@ -256,6 +256,14 @@
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 15,
    "wall_s": 0.31
+  },
+  "check_evolution.py": {
+   "returncode": 0,
+   "summary": "PASS=1233 FAIL=0",
+   "stdout_sha256": "6fd3222470f0ecf6ded6ef42b9437f99ad9a070805260ff376d76513c388da97",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 17,
+   "wall_s": 0.3
   }
  },
  "_about_f4_moderation": "Updated 2026-12-17 for check_kan_bounds.py: PASS=255831 -> PASS=344205, for family F4 (moderation): the contrast theorems of Moderation.lean on 150 random pairs of strata, the exact re-check of the 9 certificates in python/corpus/moderation, and 7 planted faults refused for their named reasons; recorded the same way, twice, identical. Split 2026-12-18 (v0.1.8.1, Sam: option A): the moderation checks moved to check_moderation.py (PASS=88374 FAIL=0); check_kan_bounds.py is back to its f958817 text and entry (PASS=255831), the figure the explainer states. 255831 + 88374 = 344205.",
@@ -264,5 +272,6 @@
  "_about_image_dynamics": "Added 2026-12-22 for check_image_dynamics.py (library family image_dynamics; v0.1.9 step 0d): 625 ordered pairs of curves, the 19 images, speed and acceleration for five frequencies, and four planted false claims refused by name (625 + 1 + 10 + 4 = 640); recorded the same way, twice, identical.",
  "_about_readings": "Added 2026-12-23 for check_readings.py (library family semiotics_readings; v0.1.9 step 1): the folder python/corpus/readings holds seven sidecars and nothing beside them, seven entries decided by listing, all offsets of the cyclic scales of length 1 to 6, the six relabelings, four facts about all 216 triangles, and eight planted false entries refused by name (1 + 7 + 6 + 1 + 4 + 8 = 27); recorded the same way, twice, identical.",
  "_about_histories": "Added 2026-12-23 for check_histories.py (library family semiotics_histories; v0.1.9 step 2): the folder python/corpus/histories holds three sidecars and nothing beside them, three entries decided by listing, four facts about all 1296 tables of the square, and four planted false entries refused by name (1 + 3 + 4 + 4 = 12); recorded the same way, twice, identical.",
- "_about_signaling": "Added 2026-12-23 for check_signaling.py (library family semiotics_signaling; v0.1.9 step 3): the folder python/corpus/signaling holds nine certificates with sidecars and nothing beside them, twelve entries decided from the stated game, the separating strategies, the pure equilibria of the two games, and seven planted false entries refused by name (1 + 1 + 12 + 1 + 2 + 7 = 24); recorded the same way, twice, identical."
+ "_about_signaling": "Added 2026-12-23 for check_signaling.py (library family semiotics_signaling; v0.1.9 step 3): the folder python/corpus/signaling holds nine certificates with sidecars and nothing beside them, twelve entries decided from the stated game, the separating strategies, the pure equilibria of the two games, and seven planted false entries refused by name (1 + 1 + 12 + 1 + 2 + 7 = 24); recorded the same way, twice, identical.",
+ "_about_evolution": "Added 2026-12-23 for check_evolution.py (stability and exact potentials; v0.1.9 stage 2, step 4c): the re-check of the 12 certificates in python/corpus/evolution, planted corruptions refused for their named reasons, and the exact criterion and the potential against a second way of deciding them on random games; recorded the same way, twice, identical."
 }

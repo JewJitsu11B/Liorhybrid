@@ -443,6 +443,72 @@ const PLANTED: &[(&str, &str, Mutation, &str)] = &[
         },
         "no_empty_clause",
     ),
+    // evolutionary stability and exact potentials: one row per condition on the numbers
+    ("game_ess: x sums to 3/2", "game_ess", |d| d["x"][0] = json!("1"), "x_is_dist"),
+    ("game_ess: a better reply", "game_ess", |d| d["A"][0][1] = json!("4"), "x_best_reply"),
+    (
+        "game_ess: a best reply left out",
+        "game_ess",
+        |d| {
+            d["B"] = json!([0]);
+            d["L"] = json!([]);
+            d["dv"] = json!([]);
+        },
+        "best_replies_listed",
+    ),
+    ("game_ess: pivot off", "game_ess", |d| d["dv"][0] = json!("1"), "ldl_product"),
+    (
+        "game_ess: factor not unit",
+        "game_ess",
+        |d| {
+            d["L"][0][0] = json!("2");
+            d["dv"][0] = json!("1/2");
+        },
+        "l_unit_lower",
+    ),
+    (
+        "game_ess: an entry above the diagonal",
+        "game_ess",
+        |d| {
+            d["A"] = json!([["0", "0", "0"], ["0", "-2", "-1"], ["0", "-1", "-1"]]);
+            d["x"] = json!(["1", "0", "0"]);
+            d["B"] = json!([0, 1, 2]);
+            d["L"] = json!([["1", "1"], ["0", "1"]]);
+            d["dv"] = json!(["1", "1"]);
+        },
+        "l_unit_lower",
+    ),
+    (
+        "game_ess: a mixture that others enter",
+        "game_ess",
+        |d| {
+            d["A"] = json!([["1", "0"], ["0", "1"]]);
+            d["dv"][0] = json!("-2");
+        },
+        "pivots_positive",
+    ),
+    ("game_not_ess: x sums to 4/3", "game_not_ess", |d| d["x"][0] = json!("2/3"), "x_is_dist"),
+    ("game_not_ess: y sums to 2", "game_not_ess", |d| d["y"][0] = json!("2"), "y_is_dist"),
+    ("game_not_ess: y is x", "game_not_ess", |d| d["y"] = d["x"].clone(), "y_differs"),
+    (
+        "game_not_ess: y ties and loses against itself",
+        "game_not_ess",
+        |d| {
+            d["A"] = json!([["-1", "2"], ["0", "1"]]);
+            d["x"] = json!(["1/2", "1/2"]);
+        },
+        "y_refutes",
+    ),
+    ("game_potential: one entry off", "game_potential", |d| d["pot"][0] = json!("-7"), "potential_exact"),
+    ("game_potential: off for player 1 alone", "game_potential", |d| d["u"][1][0] = json!("-5"), "potential_exact"),
+    ("game_potential: p not a maximizer", "game_potential", |d| d["p"] = json!([0, 0]), "p_maximizes"),
+    (
+        "game_no_potential: one payoff table for both",
+        "game_no_potential",
+        |d| d["u"][1] = d["u"][0].clone(),
+        "loop_sum_nonzero",
+    ),
+    ("game_no_potential: one player moves twice", "game_no_potential", |d| d["j"] = json!(0), "loop_sum_nonzero"),
 ];
 
 #[test]

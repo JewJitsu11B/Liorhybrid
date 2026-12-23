@@ -657,6 +657,37 @@ file = "marg_lower_too_low.json"
 expect = "disagree"
 why = "sixty_forty_lower with l = 0 - 1/10: no member attains it"
 
+# Stability and potentials (v0.1.9 stage 2, step 4c): four claims that no fault of python/faults/evolution makes. Those
+# faults are read in place by external_fault_items; the two whose claim is true stand in the witness-only list.
+
+[[fault]]
+id = "z3_game_ess_neutral"
+kind = "cert"
+file = "game_ess_neutral.json"
+expect = "disagree"
+why = "rock, paper, scissors with equal wins and losses, the uniform mixture claimed stable: every other mixture earns as much against it and as much against itself"
+
+[[fault]]
+id = "z3_game_not_ess_y_stays_out"
+kind = "cert"
+file = "game_not_ess_y_stays_out.json"
+expect = "disagree"
+why = "doves with a third strategy that earns nothing: hawks can enter, the stated third strategy cannot"
+
+[[fault]]
+id = "z3_game_potential_sign_reversed"
+kind = "cert"
+file = "game_potential_sign_reversed.json"
+expect = "disagree"
+why = "the potential of the three drivers with its sign reversed, costs read as payoffs, and the profile where that table is largest"
+
+[[fault]]
+id = "z3_game_no_potential_congestion"
+kind = "cert"
+file = "game_no_potential_congestion.json"
+expect = "disagree"
+why = "the two drivers claimed to have no potential: the loop from (1, 1) closes, and the game of the two roads has one"
+
 # Witness-only planted faults of python/faults/*/faults.toml (v0.1.9 step 0): the corruption touches only a
 # witness and the stated claim is true, so Z3, which never reads the witness, must CONFIRM the claim; the
 # kernel and the Python re-check refuse these. Every other entry there for an F0, coalition or Q.marg_lower
@@ -849,3 +880,13 @@ why = "true claim; only a witness is corrupted: true claim (x is the unique solu
 source = "python/faults/f0/faults.toml"
 fault = "f0_pd_ldl_mismatch"
 why = "true claim; only a witness is corrupted: true claim (A is positive definite) with L_10 raised by 1: L unit lower and every pivot > 0, but L D L^T != A"
+
+[[witness_only]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_wrong_pivot"
+why = "true claim; only a witness is corrupted: Hawk-Dove, the even mixture is stable; the pivot is 1 instead of 2, so the product is not the tangent matrix; the kernel route and check_evolution.py read it"
+
+[[witness_only]]
+source = "python/faults/evolution/faults.toml"
+fault = "no_potential_one_player"
+why = "true claim; only a witness is corrupted: matching pennies has no exact potential; the stated loop moves one player only and always closes; the kernel route and check_evolution.py read it"

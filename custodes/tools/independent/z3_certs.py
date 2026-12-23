@@ -65,7 +65,11 @@ What it decides (the CLAIM, never the witness):
 * F0 (family f0, v0.1.9 step 0): Q.inverse, Q.det, Q.nullity, Q.singular over exact rationals; QI.unitary and
   QI.spin over Gaussian rationals as pairs of reals; Fin.monoid as a finite table. Q.coop_core_member and
   Q.coop_core_empty (family lp): linear constraints, emptiness by a Farkas-style certificate that Z3 finds
-  itself. See the block "F0 and coalitions" at the end of this file for what each decides.
+  itself. See the block "F0 and coalitions" near the end of this file for what each decides.
+* Q.game_ess / Q.game_not_ess / Q.game_potential / Q.game_no_potential (family games): a mixture that enters a
+  population of x, as real variables (unsat = stable; sat, and the stated y is one = not stable); an exact potential as
+  a linear system with one equation for each single change, with the stated table and its maximum, or unsolvable.
+  The best replies, the factors and the loop are never used, their form is read.
 
 Shares no code with python/custodes_cert or rust/: certificates are read as JSON only. The G5
 generated certificates are produced by a subprocess that prints them as JSON.
@@ -2299,7 +2303,8 @@ COOP_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
 EXTERNAL_FAULT_SPECS = (frozenset(F0_DECIDERS) | frozenset(COOP_DECIDERS)
                         | {"Q.unique_solve", "Q.posdef", "QI.posdef", "Q.lp_optimal", "Q.lp_infeasible",
                            "Q.lp_unbounded", "Q.marg_upper", "Q.marg_lower", "Q.marg_verdict",
-                           "Q.marg_nonidentified", "Q.marg_no_joint"})
+                           "Q.marg_nonidentified", "Q.marg_no_joint", "Q.game_ess", "Q.game_not_ess",
+                           "Q.game_potential", "Q.game_no_potential"})
 
 
 def external_fault_items(man: dict[str, Any]) -> list[Item]:
@@ -2341,6 +2346,172 @@ FAMILY_OF.update({s: "lp" for s in COOP_DECIDERS})     # coalitions sit on F1: l
 FAMILIES = FAMILIES + ("f0",)  # type: ignore[assignment]  # the tuple above is inferred at length 8
 MARG_DECIDERS.update(F0_DECIDERS)
 MARG_DECIDERS.update(COOP_DECIDERS)
+
+
+# ---------------------------------------------------------------- stability and potentials (v0.1.9 stage 2, step 4c)
+# Q.game_ess, Q.game_not_ess, Q.game_potential, Q.game_no_potential (lean/Custodes/Games/Evolution.lean, Potential.lean),
+# family games. That x and y are mixtures is decided first, exactly.
+# * Q.game_ess (A, x): some mixture other than x earns more against x, or as much against x and at least as much against
+#   itself (QF_NRA, unsat = holds). The best replies and the factors are never used.
+# * Q.game_not_ess (A, x, y): such a mixture exists (sat), and y is one.
+# * Q.game_potential (s, u, pot, p): the values of a potential as real variables, one linear equation for every single
+#   change, solvable with the stated table (sat); no profile, chosen by Z3, has a larger entry than p (unsat).
+# * Q.game_no_potential (s, u): the same equations without a table have no solution (unsat). The loop is never used.
+# The form of every field is read, those that are never used included: exactly the keys of the kind, numbers in their one
+# canonical text, sizes, a strictly increasing list of best replies, players and strategies in range.
+
+EVO_KEYS = {"Q.game_ess": ("A", "x", "B", "L", "dv"), "Q.game_not_ess": ("A", "x", "y"),
+            "Q.game_potential": ("s", "u", "pot", "p"), "Q.game_no_potential": ("s", "u", "p", "i", "a", "j", "b")}
+
+
+def _evo_input(data: object, spec: str) -> dict[object, object]:
+    obj = _obj(data)
+    if set(obj) != set(EVO_KEYS[spec]):
+        raise Refused(f"malformed_evolution: the keys must be {', '.join(EVO_KEYS[spec])}")
+    return obj
+
+
+def _evo_vec(v: object, what: str, n: int) -> list[Fraction]:
+    row = as_list(v)
+    if row is None or len(row) != n:
+        raise Refused(f"malformed_evolution: {what} must have {n} entries")
+    out = [q(e) for e in row]
+    if row != [str(e) for e in out]:
+        raise Refused(f"malformed_evolution: {what} has a number that is not a reduced fraction")
+    return out
+
+
+def _evo_mat(v: object, what: str, rows: int, cols: int) -> list[list[Fraction]]:
+    M = json_rows(v)
+    if len(M) != rows:
+        raise Refused(f"malformed_evolution: {what} must have {rows} rows")
+    return [_evo_vec(r, what, cols) for r in M]
+
+
+def _evo_index(v: object, what: str, n: int) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v < n:
+        raise Refused(f"malformed_evolution: {what} must be one of 0 to {n - 1}")
+    return v
+
+
+def _evo_table(obj: dict[object, object]) -> tuple[list[list[Fraction]], list[Fraction]]:
+    """The payoff table and the mixture x."""
+    n = len(json_rows(obj["A"]))
+    if n == 0:
+        raise Refused("malformed_evolution: no strategy")
+    return _evo_mat(obj["A"], "A", n, n), _evo_vec(obj["x"], "x", n)
+
+
+def _is_mixture(v: list[Fraction]) -> bool:
+    return min(v) >= 0 and sum(v) == 1
+
+
+def _enters(A: list[list[Fraction]], x: list[Fraction], y: list[Z3Arith], ctx: Z3Context) -> Z3Bool:
+    """y is a mixture other than x that earns more against x, or as much against x and at least as much against y."""
+    n = len(x)
+    gain = [sum((A[i][j] * x[j] for j in range(n)), Fraction(0)) for i in range(n)]                 # each strategy against x
+    own = sum((a * b for a, b in zip(x, gain)), Fraction(0))
+    first = zsum([rv(g - own, ctx) * t for g, t in zip(gain, y)], ctx)                               # the sum of y is 1
+    second = zsum([(y[i] - rv(x[i], ctx)) * rv(A[i][j], ctx) * y[j] for i in range(n) for j in range(n)], ctx)
+    return zand([*[t >= 0 for t in y], zeq(zsum(y, ctx), 1), zor([zne(t, rv(c, ctx)) for t, c in zip(y, x)], ctx),
+                 zor([first > 0, zand([zeq(first, 0), second >= 0], ctx)], ctx)], ctx)
+
+
+def _entrant(A: list[list[Fraction]], x: list[Fraction], ctx: Z3Context) -> list[str] | None:
+    """A mixture that enters a population of x, or None when there is none."""
+    y = [z3.Real(f"y{i}", ctx) for i in range(len(x))]
+    sv = _solver(ctx, _enters(A, x, y, ctx), "QF_NRA")
+    if check(sv) == z3.unsat:
+        return None
+    mdl = sv.model()
+    return [mval(mdl, t) for t in y]
+
+
+def decide_game_ess(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _evo_input(data, "Q.game_ess")
+    A, x = _evo_table(obj)
+    B = [_evo_index(v, "a strategy of B", len(x)) for v in as_list(obj["B"]) or []]
+    if not B or B != sorted(set(B)):
+        raise Refused("malformed_evolution: B must list at least one strategy, strictly increasing")
+    _evo_mat(obj["L"], "L", len(B) - 1, len(B) - 1)
+    _evo_vec(obj["dv"], "dv", len(B) - 1)
+    if not _is_mixture(x):
+        return False, "x is not a mixture"
+    found = _entrant(A, x, ctx)
+    if found is not None:
+        return False, f"sat: the mixture {', '.join(found)} enters"
+    return True, f"unsat: no other mixture of the {len(x)} strategies enters"
+
+
+def decide_game_not_ess(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _evo_input(data, "Q.game_not_ess")
+    A, x = _evo_table(obj)
+    y = _evo_vec(obj["y"], "y", len(x))
+    if not _is_mixture(x):
+        return False, "x is not a mixture"
+    if not _is_mixture(y):
+        return False, "y is not a mixture"
+    found = _entrant(A, x, ctx)
+    if found is None:
+        return False, "unsat: no other mixture enters, x is stable"
+    if not _is_sat(ctx, _enters(A, x, [rv(t, ctx) for t in y], ctx)):
+        return False, f"x is not stable, but the stated y does not enter; {', '.join(found)} does"
+    return True, "sat: a mixture other than x enters, and the stated y is one"
+
+
+def _evo_game(obj: dict[object, object]) -> tuple[list[int], list[tuple[int, ...]], list[list[Fraction]], tuple[int, ...]]:
+    _, s, profs, _ = _game_input(obj)
+    return s, profs, _evo_mat(obj["u"], "u", len(s), len(profs)), _pure(obj, "p", s)
+
+
+def _potential_system(s: list[int], profs: list[tuple[int, ...]], u: list[list[Fraction]],
+                      ctx: Z3Context) -> tuple[list[Z3Arith], list[Z3Bool]]:
+    """One real variable for each profile, one equation for each single change."""
+    P = [z3.Real(f"P{k}", ctx) for k in range(len(profs))]
+    at = {p: k for k, p in enumerate(profs)}
+    out: list[Z3Bool] = []
+    for k, p in enumerate(profs):
+        for i in range(len(s)):
+            for a in range(p[i]):
+                t = at[p[:i] + (a,) + p[i + 1:]]
+                out.append(zeq(P[t] - P[k], rv(u[i][t] - u[i][k], ctx)))
+    return P, out
+
+
+def decide_game_potential(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _evo_input(data, "Q.game_potential")
+    s, profs, u, p = _evo_game(obj)
+    pot = _evo_vec(obj["pot"], "pot", len(profs))
+    P, changes = _potential_system(s, profs, u, ctx)
+    if not _is_sat(ctx, zand([*changes, *[zeq(v, rv(t, ctx)) for v, t in zip(P, pot)]], ctx), "QF_LRA"):
+        return False, "unsat: the stated table does not change by what the deviating player gains"
+    here = pot[profs.index(p)]
+    c, one = _onehot("best", len(profs), ctx)
+    more = zsum([z3.If(b, rv(t - here, ctx), rv(Fraction(0), ctx)) for b, t in zip(c, pot)], ctx) > 0
+    if _is_sat(ctx, zand([one, more], ctx)):
+        return False, f"sat: a profile has a larger potential than {list(p)}"
+    if not decide_game_pure({"s": s, "u": obj["u"], "p": list(p)}, ctx)[0]:
+        raise Internal("a maximizer of an exact potential that is no equilibrium")
+    return True, f"the table solves the {len(changes)} equations, {list(p)} maximizes it and is an equilibrium"
+
+
+def decide_game_no_potential(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _evo_input(data, "Q.game_no_potential")
+    s, profs, u, _ = _evo_game(obj)
+    for who, what in (("i", "a"), ("j", "b")):
+        _evo_index(obj[what], what, s[_evo_index(obj[who], who, len(s))])
+    _, changes = _potential_system(s, profs, u, ctx)
+    if _is_sat(ctx, zand(changes, ctx), "QF_LRA"):
+        return False, "sat: the game has an exact potential"
+    return True, f"unsat: no function solves the {len(changes)} equations of the single changes"
+
+
+EVO_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
+    "Q.game_ess": decide_game_ess, "Q.game_not_ess": decide_game_not_ess,
+    "Q.game_potential": decide_game_potential, "Q.game_no_potential": decide_game_no_potential}
+CERT_DIRS.append(ROOT / "python" / "corpus" / "evolution")
+FAMILY_OF.update({s: "games" for s in EVO_DECIDERS})
+MARG_DECIDERS.update(EVO_DECIDERS)
 
 
 if __name__ == "__main__":

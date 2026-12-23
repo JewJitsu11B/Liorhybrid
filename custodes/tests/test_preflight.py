@@ -104,6 +104,8 @@ def test_every_reason_has_a_planted_case() -> None:
 RELABELINGS = ("This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it "
                "so, or why.")
 GAME = "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why."
+PAYOFFS = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic."
+TABLE = {"readings": RELABELINGS, "histories": RELABELINGS, "signaling": GAME, "evolution": PAYOFFS}
 
 
 def side(scope: object) -> str:
@@ -154,7 +156,7 @@ SCOPE_REFUSED: dict[str, tuple[dict[str, object], str]] = {
 
 
 def test_the_table_of_scope_sentences_is_as_agreed() -> None:
-    assert pf.SCOPE_SENTENCES == {"readings": RELABELINGS, "histories": RELABELINGS, "signaling": GAME}
+    assert pf.SCOPE_SENTENCES == TABLE
     decl = toml_loads((REPO / "gates" / "g8_family_scope.toml").read_text(encoding="utf-8"))["library_family"]
     about_meaning = {f["recheck"] for f in decl if f.get("scope_rule") == "structure-not-meaning"}
     assert about_meaning <= {f"python/check_{folder}.py" for folder in pf.SCOPE_SENTENCES}, "a family about signs has no row in the table"
@@ -162,12 +164,27 @@ def test_the_table_of_scope_sentences_is_as_agreed() -> None:
 
 def test_a_corpus_in_order_passes_and_this_checkout_too(tmp_path: Path) -> None:
     c = sidecar_check(tmp_path, {})
-    assert c.ok and c.notes == ["3 sidecars in 3 folders read for their scope sentence"], c
+    assert c.ok and c.notes == ["4 sidecars in 4 folders read for their scope sentence"], c
     c = sidecar_check(tmp_path, {"files": {G: side(RELABELINGS)}})      # the sentence alone
     assert c.ok, c.findings
     c = sidecar_check(tmp_path, {"real": True})
     n = sum(len(list((REPO / "python" / "corpus" / f).glob("*.meta.toml"))) for f in pf.SCOPE_SENTENCES)
-    assert c.ok and n >= 22 and c.notes == [f"{n} sidecars in 3 folders read for their scope sentence"], c
+    assert c.ok and n >= 34 and c.notes == [f"{n} sidecars in 4 folders read for their scope sentence"], c
+
+
+@pytest.mark.parametrize("folder", TABLE)
+def test_a_changed_first_sentence_is_refused_in_every_folder(folder: str, tmp_path: Path) -> None:
+    """On a copy of this checkout's corpus: one letter of the sentence changed in one sidecar, and nothing else is reported."""
+    for name in TABLE:
+        shutil.copytree(REPO / "python" / "corpus" / name, tmp_path / name)
+    target = min((tmp_path / folder).glob("*.meta.toml"))
+    text = target.read_text(encoding="utf-8")
+    assert text.count("This is about the stated") == 1
+    target.write_text(text.replace("This is about the stated", "This is about a stated"), encoding="utf-8")
+    c = pf.Check("sidecar-scope")
+    pf.check_sidecar_scope(c, tmp_path)
+    assert len(c.findings) == 1, c.findings
+    assert c.findings[0].startswith(f"{pf.R_SCOPE_SENTENCE}: {folder}/{target.name} has a `scope` that does not begin with"), c.findings
 
 
 @pytest.mark.parametrize("what", SCOPE_REFUSED)
@@ -193,7 +210,7 @@ def test_a_sidecar_that_is_no_utf8_or_no_file_is_refused(tmp_path: Path) -> None
 
 def test_a_linked_folder_is_read_where_it_leads(tmp_path: Path) -> None:
     corpus, away = tmp_path / "corpus", tmp_path / "away"
-    for base, folders in ((corpus, ("histories", "signaling")), (away, ("readings", "more"))):
+    for base, folders in ((corpus, tuple(f for f in TABLE if f != "readings")), (away, ("readings", "more"))):
         for folder in folders:
             (base / folder).mkdir(parents=True)
             (base / folder / "a.meta.toml").write_text(side(pf.SCOPE_SENTENCES.get(folder, RELABELINGS)), encoding="utf-8")

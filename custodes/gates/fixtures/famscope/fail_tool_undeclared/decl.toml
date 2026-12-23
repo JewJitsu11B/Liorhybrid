@@ -242,6 +242,30 @@ limits = [
   "IIA is encoded over every pair of profiles only (decision 1); the CNF's meaning is certified by arrowCNF_sound in Lean, never by a Python encoder (decision 2)",
 ]
 
+# ---- Evolutionary stability and exact potentials (v0.1.9 stage 2, step 4c). Wording: BRIEF_4c of the plan, from
+# Evolution.lean and Potential.lean. No prefix: Q.game_ess is none of Q.game_not_ess, Q.game_potential none of
+# Q.game_no_potential.
+
+[[family]]
+id = "evolutionary_stability"
+specs = ["Q.game_ess", "Q.game_not_ess"]
+z3 = "games"
+claims = "The stated mixture of the stated symmetric game is, or is not, evolutionarily stable: every other mixture earns less against it, or the same against it and less against itself."
+limits = [
+  "a missing certificate does not mean that the mixture is not stable",
+  "two players drawn from one large population; nothing about dynamics, about several populations or about how payoffs were found",
+]
+
+[[family]]
+id = "exact_potential"
+specs = ["Q.game_potential", "Q.game_no_potential"]
+z3 = "games"
+claims = "The stated game has the stated exact potential, whose stated maximizer is a pure equilibrium; or it has no exact potential."
+limits = [
+  "exact potentials only, not weighted or ordinal ones",
+  "the maximizer need not be the best equilibrium for the players",
+]
+
 # ---- Library families (v0.1.9 step 0d): theorems of the Lean library with a scope rule and no registry spec, since no
 # finite certificate states them. famscope_check.py (check_library_families) holds each declared theorem to the text of
 # the module (it checks no proof), the planted faults to the re-check script and the rule to
