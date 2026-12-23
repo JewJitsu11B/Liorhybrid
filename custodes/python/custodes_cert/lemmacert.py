@@ -1,20 +1,28 @@
 """Cert Library of Alexandria, phase 3b (second half): lemma certificates, schema custodes.lemmacert/1.
 
 A lemma certificate records that one declaration (a Custodes, Mathlib or Physlib lemma) was certified on first use:
-its statement fingerprint (`Expr.hash` of its type and sha256 of the pretty-printed type), its `#print axioms`,
+its statement fingerprint (`Expr.hash` of its type and sha256 of the pretty-printed type), the axioms of its closure,
 the pins it was checked under (Lean toolchain, the Mathlib and Physlib commits from lake-manifest.json, the G3
 binary pins, and the sha256 of the exported closure) and the replay verdicts (Lean's kernel on the export,
 nanoda on the export, leanchecker on the .olean). The reuse key is the sha256 of the canonical JSON of the
-declaration, the statement fingerprint and every pin: any change voids it.
+declaration, the statement fingerprint and every pin: any change voids it. `record_sha256` is the hash of everything
+else in the certificate: it shows an edit, not a forger who computes it again.
 
     python -m custodes_cert.lemmacert certify DECL [--import MOD ...] [--physcheck DIR]
 
 `certify` uses the G3 machinery (gates/g3_replay.py: check_pins, export_modules, olean_digests, check_export with its
 comparison of the export and the .olean environment, check_olean) with an empty store and no signing key, so nothing is
 reused and nothing is signed, on a one-theorem module `AlexLemma` whose only root is
-`AlexRoot : type_of% @DECL := @DECL`, so the export is DECL's closure. It writes the lemma certificate (unsigned) to `lemmas/<reuse key>.json` and the G3 run record to
-`g3_runs/<closure sha256>.json` in the Alexandria store ($CUSTODES_ALEXANDRIA, never the checkout). If that fails, the
-verdict and the exit code stand, stderr says so, and `certstore missing` names the theorem until it is stored.
+`AlexRoot : type_of% @DECL := @DECL`, so the export is DECL's closure. It writes the lemma certificate (unsigned) to
+`lemmas/<reuse key>.json` and the G3 run record to `g3_runs/<closure sha256>.json` in the Alexandria store
+($CUSTODES_ALEXANDRIA, never the checkout). If that fails, the verdict and the exit code stand, stderr says so, and
+`certstore missing` names the theorem until it is stored.
+
+A notation or a macro of the project can make `@DECL`, or a printed type, stand for something else. So DECL itself has
+to be in the export that the kernels read, the axioms are those of that export, and STATEMENT, a program that runs no
+code of the project, reads the statement from the .olean files. It prints with the notations of Init, Std and Lean
+only; a sum of Mathlib is printed as `s.sum fun x => f x`. As always in Lean, `statement_pp` leaves out instances and
+implicit arguments, and `2 + 2 = 5` is true with a suitable instance: `statement_full` is the text with everything shown.
 
 Exit codes: 0 both kernels accept, 1 refused, 2 no verdict.
 
@@ -33,7 +41,7 @@ import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Generator
+from collections.abc import Generator, Iterable, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -87,6 +95,12 @@ def make(decl: str, module: str, statement: dict[str, str], axioms: list[str], p
             else "unchecked"}
 
 
+def sealed(doc: Mapping[str, Any]) -> dict[str, Any]:
+    """The record with the hash of everything else in it."""
+    d = {k: v for k, v in doc.items() if k != "record_sha256"}
+    return d | {"record_sha256": hashlib.sha256(schema.canonical(d).encode()).hexdigest()}
+
+
 def cert_path(store: Path, key: str) -> Path:
     if not re.fullmatch(r"[0-9a-f]{64}", key):
         raise ValueError(f"not a reuse key: {key!r}")
@@ -128,6 +142,13 @@ def audit(cert: object, current_pins: dict[str, str] | None = None,
     st: dict[str, str] = {str(k): str(v) for k, v in raws.items()}
     if reuse_key(str(c["decl"]), st, pins) != c.get("reuse_key"):
         out.append("reuse key mismatch: the recorded key is not the sha256 of the recorded decl, statement and pins")
+    try:                    # fields that older certificates and the fixtures do not have
+        if "record_sha256" in c and c["record_sha256"] != sealed(c)["record_sha256"]:
+            out.append("the certificate was edited: record_sha256 is not the hash of its content")
+        if "statement_pp" in c and hashlib.sha256(str(c["statement_pp"]).encode()).hexdigest() != st.get("pp_sha256"):
+            out.append("the statement was edited: pp_sha256 is not the hash of statement_pp")
+    except UnicodeError as e:
+        out.append(f"malformed lemma certificate: {e}")
     rp: object = c.get("replay")
     if not (schema.is_obj(rp) and rp.get("leanchecker") == "PASS" and rp.get("nanoda") == "PASS"):
         out.append("not replayed: both kernels' PASS is required")
@@ -188,35 +209,112 @@ def _root_src(decl: str, imports: list[str], levels: list[str]) -> str:
             f"\ntheorem AlexRoot{u} : type_of% @{decl}{u} := @{decl}{u}\n")
 
 
-def _info_src(decl: str, imports: list[str]) -> str:
-    return ("".join(f"import {m}\n" for m in ["Lean", *imports]) +
-            f"""
-open Lean Elab Command Meta in
-#eval show CommandElabM Unit from do
-  let env ← getEnv
-  let n := "{decl}".toName
-  match env.find? n with
-  | none => IO.println "ALEX\\tmissing"
-  | some ci =>
-    let pp ← liftTermElabM (ppExpr ci.type)
-    let kind := match ci with
-      | .thmInfo _ => "theorem" | .defnInfo _ => "def" | _ => "other"
-    let m := match env.getModuleIdxFor? n with
-      | some i => (env.header.moduleNames[i.toNat]!).toString
-      | none => "_main"
-    IO.println s!"ALEX\\t{{(Json.mkObj [("hash", toJson (toString ci.type.hash)), ("pp", toJson (toString pp)), ("kind", toJson kind), ("module", toJson m), ("levels", toJson (ci.levelParams.map toString))]).compress}}"
+STATEMENT = r'''import Lean
+open Lean
 
-#print axioms {decl}
-""")
+def ofToolchain (module : Name) : Bool := [`Init, `Std, `Lean].contains module.getRoot
+
+/-- The environment as the printer sees it: every constant, and of the notations, aliases and other data beside them
+those of the toolchain's own modules. No code of another module runs. -/
+def forPrinting (env : Environment) : IO Environment := do
+  let own := env.header.moduleNames.map ofToolchain
+  let mut env := env
+  for x in ← persistentEnvExtensionsRef.get do
+    let s := x.toEnvExtension.getState (asyncMode := .sync) env
+    let entries := s.importedEntries.mapIdx fun i es => if own[i]! then es else #[]
+    let state ← x.addImportedFn entries { env, opts := {} }
+    env := x.toEnvExtension.setState (asyncMode := .sync) env { s with importedEntries := entries, state }
+  return env
+
+/-- The type as the kernels read it: the export has no metadata either, and a mark in it can hide half of a type. -/
+partial def bare (e : Expr) : Expr := e.replace fun | .mdata _ b => some (bare b) | _ => none
+
+def main (args : List String) : IO UInt32 := do
+  let out :: path :: decl :: mods := args | IO.eprintln "usage: OUT LEAN_PATH DECL MODULE..."; return 2
+  searchPathRef.set ((← getLibDir (← getBuildDir)) :: System.SearchPath.parse path)
+  let env ← importModules ((`Lean :: mods.map String.toName).toArray.map ({ module := · })) {}
+  let name := (decl.splitOn ".").foldl Name.str .anonymous
+  let some ci := env.find? name | IO.eprintln s!"{decl} is not in the environment"; return 1
+  let module := (env.getModuleIdxFor? name).elim .anonymous fun i => env.header.moduleNames[i.toNat]!
+  let kind := match ci with
+    | .thmInfo _ => "theorem" | .defnInfo _ => "def" | _ => "other"
+  let env ← forPrinting env
+  let text (options : Options) : IO String := do
+    let (pp, _) ← (Meta.ppExpr (bare ci.type)).toIO { fileName := "<statement>", fileMap := default, options } { env }
+    return toString pp
+  IO.FS.writeFile out (Json.mkObj [("hash", toString ci.type.hash), ("pp", ← text {}), ("full", ← text (pp.all.set {} true)),
+    ("kind", kind), ("module", module.toString), ("levels", toJson (ci.levelParams.map toString))]).compress
+  return 0
+'''
+
+
+def imitated(axioms: Iterable[tuple[str | int, ...]]) -> list[str]:
+    """Axioms that are only written like a permitted one: `axiom «Quot.sound» : False` has a name of one part. Gate G3
+    compares the text, and its companions G1 and G2, which refuse every `axiom` of a project, do not run here."""
+    own = {tuple(a.split(".")) for a in ALLOWED_AXIOMS}
+    return sorted(".".join(f"«{x}»" if "." in str(x) else str(x) for x in n) for n in axioms
+                  if n not in own and ".".join(map(str, n)) in ALLOWED_AXIOMS)
+
+
+def refuse_doubles(host: Path, path: str, lean: str, *also: str) -> None:
+    """Lean takes the first folder of its path that has the first part of a module's name, and the project's folders
+    come before the toolchain's. With an Init of its own there, a project could give `1 = 2` another meaning."""
+    from gates.common import GateError
+    core = Path(lean).resolve().parents[1] / "lib" / "lean"
+    own = {p.name.split(".")[0] for p in core.iterdir()} | set(also)        # Init, Std, Lean, Lake and others
+    for d in (host / p for p in path.split(":") if p):
+        same = [m for m in sorted(own) if (d / m).is_dir() or (d / f"{m}.olean").exists()]
+        if same and d.resolve() != core:
+            raise GateError(f"{d} holds modules named like those of the toolchain or of this check: {', '.join(same)}")
+
+
+def _statement(decl: str, imports: list[str], host: Path, td: Path) -> dict[str, Any]:
+    """What STATEMENT reads of DECL. The pinned lean compiles and runs it without the project's LEAN_PATH, which is an
+    argument of it. It has the toolchain's folder first and the export has it last, hence refuse_doubles. `td` comes
+    after all of them, so a module AlexLemma of the project would be exported in place of the root."""
+    from gates import g3_replay as g3
+    from gates.common import GateError, run as grun
+    lean, path = g3.tool(host, "lean"), g3.lean_path(host, None)
+    refuse_doubles(host, path, lean, "AlexLemma")
+    src, out = td / "AlexInfo.lean", td / "x.statement"
+    src.write_text(STATEMENT, encoding="utf-8")
+    out.unlink(missing_ok=True)
+    r = grun(["env", "-u", "LEAN_PATH", lean, "--run", str(src), str(out), path, decl, *imports], host, 7200)
+    if r.returncode != 0 or not out.is_file():
+        raise GateError(f"reading {decl} failed (rc {r.returncode}): {(r.stdout + r.stderr)[-1500:]}")
+    info: dict[str, Any] = json.loads(out.read_text(encoding="utf-8"))
+    return info
+
+
+def _load(cp: Path, key: str) -> dict[str, Any] | None:
+    """The certificate in the file if it has this key and is whole, else None. Without record_sha256, as before v0.1.9,
+    an edit could not be seen, so it does not count; `certify` writes it again under the same key."""
+    try:
+        c: object = json.loads(cp.read_text(encoding="utf-8"))
+        if schema.is_obj(c) and c.get("reuse_key") == key and "record_sha256" in c and not audit(c):
+            return c
+    except (OSError, ValueError, RecursionError):
+        pass
+    return None
 
 
 def holds(cp: Path, key: str) -> bool:
-    """Whether the file is a certificate with this key that audits clean."""
-    try:
-        c: object = json.loads(cp.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return schema.is_obj(c) and c.get("reuse_key") == key and not audit(c)
+    """Whether the file is a whole certificate with this key that audits clean."""
+    return _load(cp, key) is not None
+
+
+def _says(c: Mapping[str, Any]) -> dict[str, Any]:
+    """A certificate without its own hash and without the time and the notes of its run."""
+    r: object = c.get("replay")
+    said = {k: v for k, v in c.items() if k not in ("at", "record_sha256", "replay")}
+    return said | {"replay": {k: v for k, v in r.items() if k != "notes"} if schema.is_obj(r) else r}
+
+
+def _kept(cp: Path, cert: dict[str, Any]) -> bool:
+    """Whether the file is whole and says what this run found. The key alone does not show it: module and axioms, among
+    others, are not in it."""
+    old = _load(cp, str(cert["reuse_key"]))
+    return old is not None and _says(old) == _says(cert)
 
 
 def _write(p: Path, doc: dict[str, Any], ascii_only: bool = False) -> None:
@@ -231,9 +329,8 @@ def _write(p: Path, doc: dict[str, Any], ascii_only: bool = False) -> None:
 
 
 def _store(cp: Path, cert: dict[str, Any]) -> None:
-    """A certificate that is there and audits clean stays as it is, with its signature; the key covers the
-    declaration, statement and pins, so it says the same."""
-    if not holds(cp, str(cert["reuse_key"])):
+    """A whole certificate that says the same stays as it is, with its signature."""
+    if not _kept(cp, cert):
         _write(cp, cert)
 
 
@@ -274,7 +371,7 @@ def _certify(decl: str, imports: list[str], store: Path, physcheck: Path | None)
     if not re.fullmatch(r"[A-Za-z_][\w.'₀-₉]*", decl) or not all(re.fullmatch(r"[A-Za-z_][\w.]*", m) for m in imports):
         return {"verdict": "ERROR", "reasons": [f"refusing an unusual declaration or module name: {decl!r}"]}
     from gates import g3_replay as g3
-    from gates.common import Report, run as grun
+    from gates.common import GateError, Report, run as grun
     host = physcheck or (api.root() / "lean")
     rep = Report("ALEXANDRIA")
     t0 = time.monotonic()
@@ -283,18 +380,7 @@ def _certify(decl: str, imports: list[str], store: Path, physcheck: Path | None)
         return {"verdict": "ERROR", "reasons": rep.findings}
     with tempfile.TemporaryDirectory(prefix="alex-lemma-") as tds:
         td = Path(tds)
-        info_f = td / "AlexInfo.lean"
-        info_f.write_text(_info_src(decl, imports), encoding="utf-8")
-        r = grun(["lake", "env", "lean", str(info_f)], host, 7200)
-        out = r.stdout + r.stderr
-        m = re.search(r"^ALEX\t(.*)$", out, re.M)
-        if r.returncode != 0 or not m or m.group(1) == "missing":
-            return {"verdict": "ERROR", "reasons": [f"reading {decl} failed (rc {r.returncode}): {out[-1500:]}"]}
-        info: dict[str, Any] = json.loads(m.group(1))
-        am = re.search(r"'" + re.escape(decl) + r"' depends on axioms: \[([^\]]*)\]", out)
-        axioms = [a.strip() for a in am.group(1).split(",") if a.strip()] if am else []
-        if not am and f"'{decl}' does not depend on any axioms" not in out:
-            return {"verdict": "ERROR", "reasons": ["#print axioms output missing"]}
+        info = _statement(decl, imports, host, td)
         if info.get("kind") != "theorem":
             return {"verdict": "ERROR", "reasons": [f"{decl} is a {info.get('kind')}, not a theorem; lemma "
                                                     "certificates are for theorems"]}
@@ -308,9 +394,16 @@ def _certify(decl: str, imports: list[str], store: Path, physcheck: Path | None)
         with _alone(td / "alone"):
             g3.export_modules(host, ["AlexLemma"], td, exp, roots)
             closure_sha = hashlib.sha256(exp.read_bytes()).hexdigest()
-            names = [g3.dotted(n) for n in g3.scan_export(exp)["decls"]]
+            found = g3.scan_export(exp)
+            names, axioms = [g3.dotted(n) for n in found["decls"]], sorted({g3.dotted(n) for n in found["axioms"]})
+            if tuple(decl.split(".")) not in {tuple(n) for n in found["decls"]}:    # not `names`: «a.b» is another name
+                rep.fail(f"lemma {decl}: the export that the kernels read does not hold this declaration")
+            for a in imitated(found["axioms"]):
+                rep.fail(f"lemma {decl}: the axiom {a} is only written like a permitted one")
             # check_export compares the export with the .olean environment and refuses to run without this list (PR 63)
             g3.olean_digests(host, ["AlexLemma"], td, dg, td)
+            if _statement(decl, imports, host, td) != info:     # the project was built again meanwhile
+                raise GateError(f"changed while the check ran: the statement of {decl}")
             g3.check_export(f"lemma {decl}", exp, roots, rep, td, None, host, time.monotonic() - t0, dg)
             exp.unlink()
             g3.check_olean(f"lemma {decl}", host, ["AlexLemma"], td, False, rep, td)
@@ -336,8 +429,8 @@ def _certify(decl: str, imports: list[str], store: Path, physcheck: Path | None)
            "decls": names, "at": when, "host": str(host),
            "producer": "custodes_cert.lemmacert.certify (gates/g3_replay.py check_pins, export_modules, "
                        "olean_digests, check_export, check_olean)"}
-    cert = make(decl, str(info["module"]), statement, axioms, pins, replay) | {"at": when, "kind": info["kind"],
-                                                                             "statement_pp": str(info["pp"])}
+    cert = sealed(make(decl, str(info["module"]), statement, axioms, pins, replay) | {
+        "at": when, "kind": info["kind"], "statement_pp": str(info["pp"]), "statement_full": str(info["full"])})
     rp, cp, error = store / "g3_runs" / f"{closure_sha}.json", cert_path(store, cert["reuse_key"]), ""
     try:
         _write(rp, rec, ascii_only=True)
@@ -345,7 +438,7 @@ def _certify(decl: str, imports: list[str], store: Path, physcheck: Path | None)
             _store(cp, cert)
     except Exception as e:  # noqa: BLE001 - the verdict stands whatever the store does; the failure is named
         error = f"{type(e).__name__}: {e}"
-    kept = passed and holds(cp, cert["reuse_key"])      # read back: nothing else is called stored
+    kept = passed and _kept(cp, cert)       # read back: nothing else is called stored
     if passed:
         from . import certstore     # not at the top: certstore imports this module
         command = certstore.theorem_command(decl, imports, physcheck)

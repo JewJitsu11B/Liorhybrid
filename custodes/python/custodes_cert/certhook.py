@@ -3,10 +3,12 @@ accepted tool certificate is stored by the command that accepts it, a Lean modul
 
     python -m custodes_cert.certhook start | post | stop [--root DIR]... [--state DIR]      (hook input on stdin)
 
-start  SessionStart: notes what is already missing, so that only later work counts as made in the session.
+start  SessionStart: notes what is already missing, so that only later work counts as new.
 post   PostToolUse and PostToolUseFailure of Bash and PowerShell. The command only decides whether to look; what is said
        comes from certstore.missing. Text in quotes that no shell runs is not a command.
-stop   Stop: blocks once per item made in this session and not stored; then the turn may end.
+stop   Stop: blocks once per new item that is not stored, and never twice in one turn: a turn that a Stop hook already
+       continues may end, the user is told, and the end of the next turn asks. What another session builds in the same
+       checkout counts as new too; no build says whose it is.
 
 No hook starts Lean or a kernel, stores anything or signs anything. A hook that cannot decide says so in one line and
 lets the work go on. The session's notes lie in `sessions/` of the Alexandria store, or in --state. Hooks do not run
@@ -14,6 +16,7 @@ outside Claude Code, nor in every cloud session; `certstore missing` is the chec
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -25,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import certstore, schema
+from . import api, certstore, schema
 
 LEAN = frozenset({"lake", "lean", "leanc"})
 SHELLS = frozenset({"bash", "sh", "zsh", "dash", "powershell", "pwsh", "cmd"})
@@ -196,7 +199,7 @@ def makes(command: str, cwd: Path, depth: int = 0) -> bool:
 def state_file(session: str, state: Path | None) -> Path:
     d = state if state is not None else certstore.folder().parent / "sessions"
     d = d.expanduser().resolve()
-    if os.name == "nt" and d.drive.upper() == "C:":
+    if api.WINDOWS and d.drive.upper() == "C:":
         raise certstore.StoreError(f"the session notes would lie on drive C ({d}); set CUSTODES_ALEXANDRIA")
     return d / f"{hashlib.sha256(session.encode()).hexdigest()[:32]}.json"
 
@@ -236,7 +239,7 @@ def session_began(data: Doc) -> float | None:
 
 
 def new_items(items: list[certstore.Item], root: Path, st: Doc, data: Doc) -> list[certstore.Item]:
-    """The items made in this session. A folder first seen now gets its baseline here: what is older than the
+    """The items made since this session began. A folder first seen now gets its baseline here: what is older than the
     session, or everything if the session's start is not known."""
     base: Doc = st["baseline"]
     if str(root) not in base:
@@ -249,7 +252,7 @@ def new_items(items: list[certstore.Item], root: Path, st: Doc, data: Doc) -> li
 # ------------------------------------------------------------------ the three hooks
 
 def look(roots: list[Path], st: Doc, data: Doc) -> tuple[list[certstore.Item], list[certstore.Item]]:
-    """(made in this session, older) of what is missing in `roots`, each item once."""
+    """(made since this session began, older) of what is missing in `roots`, each item once."""
     cloud = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
     new: dict[str, certstore.Item] = {}
     old: dict[str, certstore.Item] = {}
@@ -262,6 +265,11 @@ def look(roots: list[Path], st: Doc, data: Doc) -> tuple[list[certstore.Item], l
 
 
 def answer(mode: str, data: Doc, roots: list[Path], state: Path | None) -> Doc | None:
+    if mode == "post":          # most commands end here, before the notes are touched
+        ti: object = data.get("tool_input")
+        command = str(ti.get("command", "")) if schema.is_obj(ti) else ""
+        if not makes(command, local_path(str(data.get("cwd") or "."))):
+            return None
     sf = state_file(str(data.get("session_id", "unknown")), state)
     st = load(sf)
     if mode == "start":
@@ -271,11 +279,6 @@ def answer(mode: str, data: Doc, roots: list[Path], state: Path | None) -> Doc |
         save(sf, st)
         return None
     if mode == "post":
-        ti: object = data.get("tool_input")
-        command = str(ti.get("command", "")) if schema.is_obj(ti) else ""
-        cwd = local_path(str(data.get("cwd") or "."))
-        if not makes(command, cwd):
-            return None
         new, old = look(roots, st, data)
         lines = certstore.report(new, LIMIT)
         untold = [i for i in old if i.state == "not stored" and i.id not in st["told"]]
@@ -283,7 +286,8 @@ def answer(mode: str, data: Doc, roots: list[Path], state: Path | None) -> Doc |
             st["told"] += [i.id for i in untold]
             lines.append(f"Also not stored, and older than this session or of unknown age: {len(untold)} item(s), e.g. "
                          f"{untold[0].kind} {untold[0].name}\n    {untold[0].command}")
-        save(sf, st)
+        with contextlib.suppress(OSError):      # without notes the older ones are named again
+            save(sf, st)
         if not lines:
             return None
         text = "CERTIFICATES (R040): made and not stored. Stored certificates are unsigned.\n" + "\n".join(lines)
@@ -291,16 +295,21 @@ def answer(mode: str, data: Doc, roots: list[Path], state: Path | None) -> Doc |
                                        "additionalContext": text}}
     new, _ = look(roots, st, data)
     due = [i for i in new if i.state in ("not stored", certstore.LOCAL) and i.id not in st["blocked"]]
-    st["blocked"] += [i.id for i in due]
+    again = bool(data.get("stop_hook_active"))      # a Stop hook has already continued this turn
+    if not again:
+        st["blocked"] += [i.id for i in due]
+    asked = "once per item"
     try:
         save(sf, st)
-    except OSError as e:
-        if data.get("stop_hook_active"):        # without notes this is the only guard against blocking forever
-            return {"systemMessage": f"certificate hook: its notes cannot be written ({e}); not blocking again"}
+    except OSError as e:    # nothing is remembered then
+        asked = f"at the end of each turn, because the notes of this hook cannot be written ({e})"
     if not due:
         return None
-    return {"decision": "block", "reason": "CERTIFICATES (R040): made in this session and not stored, or not kept. Store "
-            "them, or say why not; this is asked once per item.\n" + "\n".join(certstore.report(due, LIMIT))}
+    if again:               # each file of a build that goes on is a new item, so blocking here could hold the turn for ever
+        return {"systemMessage": f"certificate hook: {len(due)} more item(s) not stored, or not kept, e.g. {due[0].kind} "
+                                 f"{due[0].name}; asked for at the end of the next turn"}
+    return {"decision": "block", "reason": "CERTIFICATES (R040): new since this session began and not stored, or not kept. "
+            f"Store them, or say why not; this is asked {asked}.\n" + "\n".join(certstore.report(due, LIMIT))}
 
 
 def main(argv: list[str] | None = None) -> int:

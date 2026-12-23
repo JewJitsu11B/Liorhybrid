@@ -46,8 +46,8 @@ unpacks anything, and refuses the whole archive on one failure.
 ## Certificates stored as they are made
 
 What the kernels accept is written to the local store (`~/.cache/custodes/alexandria`, or `CUSTODES_ALEXANDRIA`)
-at once, under `accepted/` (ruling R040). A store inside the checkout is refused. This folder of the repository is
-not touched.
+at once, under `accepted/` (ruling R040). A store inside the checkout is refused. On native Windows there is no default,
+since it would lie on the system drive: set `CUSTODES_ALEXANDRIA`. This folder of the repository is not touched.
 
 ```
 accepted/
@@ -74,7 +74,8 @@ python3 -m custodes_cert.certstore missing
 - `module` needs a built module. It exports the module with its closure and both kernels check all of it, in a
   child process that reuses nothing and has no signing key. The source it records must be the text that lake's build
   trace (the `.trace` file beside the `.olean`) says was built; a file named with `--source` is held to the same. The
-  `.olean` files must be those the trace says the build left: lake does not notice a replaced one.
+  `.olean` files must be those the trace says the build left: lake does not notice a replaced one. They must also be
+  the ones that Lean loads: a package that has a module of the same name comes first, and the check is refused then.
 - `check` runs no Lean. It recomputes every key and source hash and refuses a changed statement, name, kind,
   dependency, pin or source, a theorem of the source that is not in the file (compared by full name), and a duplicate
   or dropped line. Each record holds the hash of all of itself, so any edited field is refused; a forger who computes
@@ -89,14 +90,29 @@ python3 -m custodes_cert.certstore missing
   checked with `lake env lean FILE` leaves no `.olean` file, so it cannot be listed.
 
 In a Claude Code session the hooks of `.claude/settings.json` (`custodes_cert.certhook`) do the same after each
-command that builds Lean or runs a certificate, and hold the end of a turn once per item made in that session and
-not stored. They never start a kernel. A cloud machine is not kept: there a stored module is listed as `not kept`,
-and named once at the end of a turn, until a copy is committed and pushed. The command it gives copies the stored file;
-no kernel runs again.
+command that builds Lean or runs a certificate. At the end of a turn they ask, once per item, for what is new since the
+session began and not stored; that includes what another session builds in the same checkout. They never hold a turn
+twice: what appears after that is asked for at the end of the next one. They never start a kernel. A cloud machine is
+not kept: there a stored module is listed as `not kept`, and named once at the end of a turn, until a copy is committed
+and pushed. The command it gives copies the stored file; no kernel runs again.
 
 A theorem certificate (`python3 -m custodes_cert.lemmacert certify DECL`) goes to `lemmas/`, unsigned. It passes the
 same checks as a unit of gate G3, the comparison of the export with the `.olean` environment included, and it reuses
 nothing. If it cannot be stored, the same is said as for a tool certificate, and `missing` names it until it is stored.
+
+- DECL itself must be among the declarations that the kernels read, and `axioms` are those of that export.
+- The statement is read from the `.olean` files by a program that runs no code of the project. It uses the notations of
+  Lean itself only, because a project's notation can print `True` as `False`; a sum of Mathlib reads
+  `s.sum fun x => f x`.
+- `statement_pp` leaves out instances and implicit arguments, as always in Lean, and with a suitable instance `2 + 2 = 5`
+  is true. `statement_full` is the same statement with everything shown.
+- The file holds the hash of all of itself. An edited one does not count as stored, and the next `certify` writes it
+  again.
+
+Both commands refuse a project or package that has modules named like the toolchain's (`Init`, `Std`, `Lean`, `Lake` and
+others), because Lean would load those instead, and an axiom that is only written like a permitted one, such as
+`axiom «Quot.sound» : False`. `module` also refuses a module that begins with `prelude`: without Lean's own `Init` it can
+have a `propext` and an `=` of its own.
 
 ## Choosing whether to use it
 

@@ -7,13 +7,14 @@ import errno
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PosixPath
 from types import SimpleNamespace
 from typing import Any
 
@@ -134,6 +135,10 @@ def test_only_an_accept_is_stored(tree: SimpleNamespace, monkeypatch: pytest.Mon
     assert files(tree.store) == []
     (i,) = cs.missing([tree.root])
     assert (i.kind, i.state) == ("certificate", "unknown")          # a check began: never "accepted", never absent
+    assert cs.missing([tree.top]) == [i]                            # also when the repository is named
+    note = run.WORK / f"{i.name}{cs.UNSTORED}"
+    note.write_text(json.dumps({"lean_sha256": "0" * 64, "reason": "of another check"}))
+    assert [x.state for x in cs.missing([tree.root])] == ["unknown"]
 
 
 def test_a_timeout_is_not_stored(tree: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -181,6 +186,7 @@ def test_a_store_inside_the_checkout_is_refused(tree: SimpleNamespace, monkeypat
     monkeypatch.setenv("CUSTODES_ALEXANDRIA", str(tree.top / where))
     assert run.main([str(tree.cert)]) == 0
     assert "inside the checkout" in capsys.readouterr().err
+    assert cs.main(["missing"]) == 2                        # not 0: no list is not an empty list
     assert not (tree.top / where).exists()
 
 
@@ -476,6 +482,39 @@ def test_an_edited_input_or_certificate_is_refused(tree: SimpleNamespace) -> Non
     assert cs.check_verdict(p)
 
 
+def test_a_verdict_counts_under_its_own_key_and_for_its_own_certificate(tree: SimpleNamespace) -> None:
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    other = p.rename(p.with_name("0" * 64 + ".json"))
+    assert cs.check_verdict(other) == ["filed under another key"] and [i.state for i in cs.missing([tree.root])] == ["unknown"]
+    rec = json.loads(other.read_text())
+    rec["inputs"]["cert_sha256"] = "0" * 64
+    rec["key"] = cs.record_key(rec["inputs"], rec["pins"])
+    forged = p.with_name(f"{rec['key']}.json")
+    forged.write_text(json.dumps(cs.sealed(rec)))
+    assert cs.check_verdict(forged) == ["the inputs name another certificate"]
+    p = other.rename(p)
+    (c,) = (tree.store / "accepted" / "certificates").iterdir()
+    doc = json.loads(c.read_text())                         # another certificate of the same kind, whole in itself
+    doc["data"] = json.loads((REPO / "python" / "examples" / "det_pivot.json").read_text())["data"]
+    c.write_text(json.dumps(doc | {"sha256": schema.digest(doc)}))
+    assert cs.check_verdict(p) == [f"the certificate {c.name} holds another certificate"]
+
+
+@pytest.mark.parametrize("by", ["run", "api"])
+def test_a_declared_limit_is_in_the_record(tree: SimpleNamespace, by: str) -> None:
+    (tree.root / "gates" / "heartbeat_policy.toml").write_bytes((REPO / "gates" / "heartbeat_policy.toml").read_bytes())
+    tree.cert.with_name("det 1.meta.toml").write_text("max_heartbeats = 400000\n")
+    if by == "run":
+        run.main([str(tree.cert)])
+    else:
+        api.check(json.loads(tree.cert.read_text()), cert_path=tree.cert)
+    p = verdict_file(tree.store)
+    rec = json.loads(p.read_text())
+    assert rec["inputs"]["max_heartbeats"] == "400000" and "set_option maxHeartbeats 400000" in rec["lean_source"]
+    assert cs.examine(p) == ([], cs.SAME)
+
+
 def test_a_verdict_about_another_source_is_not_stored(tree: SimpleNamespace) -> None:
     c = json.loads(tree.cert.read_text())
     v = run.run_cert(c)
@@ -670,6 +709,7 @@ def _facts() -> dict[declcert.Name, declcert.Facts]:
 
 
 OWN: list[declcert.Name] = [("twice_zero",), ("N", "twice_one"), ("N", "twice_two")]
+LIB = Path(".lake") / "build" / "lib" / "lean"
 
 
 def _answer(own: list[declcert.Name], root: Path = REPO) -> dict[str, Any]:
@@ -710,7 +750,7 @@ def module(tree: SimpleNamespace) -> SimpleNamespace:
                    "".join(f"theorem {declcert.dotted(n)} : True := trivial\n" for n in own))
     for m in ("Base", "Main"):
         built(proj, f"Paper.{m}", proj / "Paper" / f"{m}.lean")
-    a = _answer(own)
+    a = _answer(own) | {"lean_path": [str(proj / LIB)]}
     tree.__dict__.update(proj=proj, src=src, own=own, answer=a, checker=always(a))
     return tree
 
@@ -758,6 +798,29 @@ def test_lake_text_hash() -> None:
 
 
 @pytest.mark.parametrize("name", ["Main", "Base"])
+def test_a_module_that_lean_loads_from_a_package_is_refused(module: SimpleNamespace, tmp_path: Path, name: str) -> None:
+    """The folders of the packages come first on Lean's path. With a module of the same name there, the kernels read that
+    one, and the certificate would name the source of the project's, a false theorem for example."""
+    own, theirs = module.proj / LIB, tmp_path / "package" / LIB
+    shutil.copytree(own, theirs)
+
+    def on(*path: Path) -> dict[str, Any]:
+        return certify(module, checker=always(module.answer | {"lean_path": [str(p) for p in path]}))
+    (theirs / "Paper" / f"{name}.olean").write_bytes(b"another module")
+    for r in (on(theirs, own), on(tmp_path, theirs, own), on()):
+        assert r["verdict"] == "ERROR" and "the kernels read another module of that name" in r["reasons"][0], r
+    assert f"Paper.{name}: " in on(theirs, own)["reasons"][0] and files(module.store) == []
+    shutil.rmtree(theirs / "Paper")
+    for first in (theirs / "Paper.olean", theirs / "Paper" / "Else.olean"):     # the first part of the name decides the folder
+        first.parent.mkdir(exist_ok=True)
+        first.write_bytes(b"x")
+        assert on(theirs, own)["verdict"] == "ERROR" and on(own, theirs)["verdict"] == "ACCEPT"
+        first.unlink()
+    shutil.copytree(own, theirs, dirs_exist_ok=True)        # the same files: nothing else was read
+    assert on(theirs, own)["verdict"] == "ACCEPT"
+
+
+@pytest.mark.parametrize("name", ["Main", "Base"])
 @pytest.mark.parametrize("change", ["other bytes", "one more part", "outputs: null", "outputs: 1"])
 def test_an_olean_file_that_the_build_did_not_leave_is_refused(module: SimpleNamespace, name: str, change: str) -> None:
     """The kernels read the .olean file, the certificate names the source: the trace must tie both. Lake does not compare."""
@@ -770,7 +833,7 @@ def test_an_olean_file_that_the_build_did_not_leave_is_refused(module: SimpleNam
     else:
         t.write_text(json.dumps(json.loads(t.read_text()) | {"outputs": None if change.endswith("null") else {"o": 1}}))
     r = certify(module)
-    assert r["verdict"] == "ERROR" and f"Paper.{name}" in r["reasons"][0] and "build it again" in r["reasons"][0], r
+    assert r["verdict"] == "ERROR" and f"build it again: lake build +Paper.{name}" in r["reasons"][0], r
     assert files(module.store) == []
 
 
@@ -956,8 +1019,33 @@ def test_a_stale_certificate_is_refused(module: SimpleNamespace) -> None:
     assert "packages" in after(module.proj / "lake-manifest.json", '{"packages": []}')[0]
     assert "toolchain" in after(module.proj / "lean-toolchain", "leanprover/lean4:v4.0.0\n")[0]
     pins = module.root / "gates" / "replay" / "binaries.toml"
+    assert "this checkout pins no binaries for" in after(pins, "")[0]
     assert "pin of nanoda_bin differs" in after(pins, pins.read_text().replace(module.answer["pins"]["nanoda_bin"], "0" * 64))[0]
     assert cs.check_module(p, module.proj) == []
+
+
+def test_a_module_certificate_counts_under_its_own_key_and_with_its_project(module: SimpleNamespace, tmp_path: Path) -> None:
+    p = Path(certify(module)["stored"])
+    other = p.rename(p.with_name("0" * 64 + ".jsonl"))
+    assert cs.check_module(other, module.proj) == ["filed under another key"]
+    assert [i.name for i in cs.missing([module.root])] == ["Paper.Base", "Paper.Main"]
+    h, rows = cs.read_module(other.read_bytes())
+    h |= {"project": "nowhere"}
+    h["key"] = cs.content_key(h, rows)
+    f = tmp_path / "x.modulecert.jsonl"
+    f.write_bytes(cs.encode(cs.sealed(h), rows))
+    assert cs.check_module(f) == ["the Lean project 'nowhere' was not found; name it with --project"]
+
+
+def test_the_rows_of_one_key_have_the_same_dependencies(module: SimpleNamespace) -> None:
+    """The declarations of an inductive type share one key, made from the dependencies of one of their rows."""
+    r = certify(module, checker=always(module.answer | _answer([("Nat",), *module.own])))
+    h, rows = cs.read_module(Path(r["stored"]).read_bytes())
+    nat = [x for x in rows if x["key"] == next(y["key"] for y in rows if y["name"] == ["Nat"])]
+    assert len(nat) > 1 and cs.module_problems(h, rows) == []
+    nat[-1]["deps"] = ["0" * 64]
+    why = cs.module_problems(h, rows)
+    assert any("the declarations of one key differ in their dependencies" in x for x in why), why
 
 
 def test_a_theorem_of_the_source_must_be_in_the_certificate(module: SimpleNamespace, tmp_path: Path) -> None:
@@ -992,14 +1080,44 @@ def test_a_source_changed_during_the_check_is_not_stored(module: SimpleNamespace
     assert r["verdict"] == "ERROR" and "changed while the check ran" in r["reasons"][0] and files(module.store) == []
 
 
+def test_a_package_changed_during_the_check_is_not_stored(module: SimpleNamespace) -> None:
+    def updates(p: Path, m: str) -> dict[str, Any]:
+        (p / "lake-manifest.json").write_text((p / "lake-manifest.json").read_text().replace(
+            "[{", '[{"name": "batteries", "type": "git", "rev": "bbb"}, {'))
+        a: dict[str, Any] = module.answer
+        return a
+    r = certify(module, checker=updates)
+    assert r["verdict"] == "ERROR" and "changed while the check ran" in r["reasons"][0] and files(module.store) == [], r
+
+
+def test_an_import_that_cannot_be_read_is_refused(module: SimpleNamespace) -> None:
+    base = module.proj / "Paper" / "Base.lean"
+    base.write_text("import «Mathlib.Logic.Basic\ndef base := 1\n")
+    built(module.proj, "Paper.Base", base)
+    r = certify(module)
+    assert r["verdict"] == "ERROR" and "an import of" in r["reasons"][0] and "cannot be read" in r["reasons"][0], r
+
+
+def test_the_command_for_modules(module: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cs.certify_module("../Main", module.proj, checker=module.checker)["reasons"] == ["not a module name"]
+
+    def answers(name: str, *_: Any) -> dict[str, Any]:
+        return {"verdict": {"A": "ACCEPT", "R": "REJECT", "E": "ERROR"}[name]}
+    monkeypatch.setattr(cs, "certify_module", answers)
+    assert [cs.main(["module", *names]) for names in ("A", "AR", "RA", "AE", "RE", "EA")] == [0, 1, 1, 2, 2, 2]
+    capsys.readouterr()
+    assert cs.main(["module", "A", "A", "--source", "x.lean"]) == 2 and "--source names the source of one module" in capsys.readouterr().err
+
+
 def test_a_pin_changed_during_the_check_of_a_module_is_not_stored(module: SimpleNamespace) -> None:
     """The child read the pins late: it names pins under which nothing was checked."""
     def during(p: Path, m: str) -> dict[str, Any]:
         _other_pin(module)
-        return _answer(module.own, module.root)
+        a: dict[str, Any] = module.answer | _answer(module.own, module.root)
+        return a
     r = certify(module, checker=during)
     assert r["verdict"] == "ERROR" and "changed while the check ran" in r["reasons"][0] and files(module.store) == [], r
-    module.answer = _answer(module.own, module.root)
+    module.answer |= _answer(module.own, module.root)
     assert certify(module, checker=always(module.answer))["verdict"] == "ACCEPT"         # the same pins, before and after
 
 
@@ -1012,15 +1130,20 @@ def test_a_child_that_dies_is_an_error(module: SimpleNamespace, monkeypatch: pyt
 class _G3:
     """The Lean side of _replay, without Lean: the export is the fixture, the kernels say what `kernels` says."""
 
-    def __init__(self, mp: pytest.MonkeyPatch, own: list[declcert.Name], built: int = 0, kernels: str = "") -> None:
+    def __init__(self, mp: pytest.MonkeyPatch, own: list[declcert.Name], top: Path, built: int = 0, kernels: str = "",
+                 data: bytes = EXPORT.read_bytes()) -> None:
         self.calls: list[str] = []
+        self.package, core = top / "a package", top / "toolchain" / "lib" / "lean"
+        for d in (self.package, core / "Init"):
+            d.mkdir(parents=True)
 
         def grun(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess[str]:
             self.calls.append(" ".join(cmd))
             return subprocess.CompletedProcess(cmd, built, "", "")
 
         def export(host: Path, mods: list[str], extra: Path | None, out: Path, roots: Path) -> None:
-            out.write_bytes(EXPORT.read_bytes())
+            self.calls.append("export")
+            out.write_bytes(data)
             roots.write_text("".join(json.dumps(list(n)) + "\n" for n in own))
             Path(f"{roots}.skipped").write_text("")
 
@@ -1037,6 +1160,8 @@ class _G3:
         mp.setattr(g3, "check_pins", always(True))
         mp.setattr(g3, "export_modules", export)
         mp.setattr(g3, "olean_digests", always(None))
+        mp.setattr(g3, "tool", always(str(top / "toolchain" / "bin" / "lean")))
+        mp.setattr(g3, "lean_path", always(f"{self.package}:{LIB}:{core}"))
         mp.setattr(g3, "declcert_facts", always(_facts()))
         mp.setattr(g3, "check_export", check)
         mp.setattr(g3, "check_olean", olean)
@@ -1044,19 +1169,138 @@ class _G3:
 
 def test_the_replay_answers_with_the_rows_of_the_module(module: SimpleNamespace, tmp_path: Path,
                                                         monkeypatch: pytest.MonkeyPatch) -> None:
-    f = _G3(monkeypatch, module.own)
+    f = _G3(monkeypatch, module.own, tmp_path)
     a = cs._replay(module.proj, "Paper.Main", tmp_path)  # pyright: ignore[reportPrivateUsage]
-    assert a["findings"] == [] and f.calls == ["lake build --no-build Paper.Main", "olean"]
+    assert a["findings"] == [] and f.calls == ["lake build --no-build +Paper.Main", "export", "olean"]
     assert a["rows"] == module.answer["rows"] and a["imported"] == module.answer["imported"]
+    assert a["lean_path"] == [str(p) for p in (f.package, module.proj / LIB, tmp_path / "toolchain" / "lib" / "lean")]
     assert certify(module, checker=always(a))["verdict"] == "ACCEPT"
 
 
-@pytest.mark.parametrize("k, why", [({"built": 3}, "lake build Paper.Main"), ({"kernels": "nanoda rejects (rc 1)"}, "rejects")])
+@pytest.mark.parametrize("k, why", [({"built": 3}, "lake build +Paper.Main"), ({"kernels": "nanoda rejects (rc 1)"}, "rejects")])
 def test_the_replay_reports_a_refusal(module: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                       k: dict[str, Any], why: str) -> None:
-    f = _G3(monkeypatch, module.own, **k)
+    f = _G3(monkeypatch, module.own, tmp_path, **k)
     a = cs._replay(module.proj, "Paper.Main", tmp_path)  # pyright: ignore[reportPrivateUsage]
     assert why in a["findings"][0] and a["rows"] == [] and "olean" not in f.calls
+
+
+def test_a_project_with_an_init_of_its_own_is_refused(module: SimpleNamespace, tmp_path: Path,
+                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    """Lean would take it before the toolchain's: `1 = 2` in the source could then mean something true."""
+    f = _G3(monkeypatch, module.own, tmp_path)
+    (f.package / "Init.olean").write_bytes(b"x")
+    a = cs._replay(module.proj, "Paper.Main", tmp_path)  # pyright: ignore[reportPrivateUsage]
+    assert "modules named like those of the toolchain" in a["findings"][0] and a["findings"][0].endswith(": Init")
+    assert a["rows"] == [] and "export" not in f.calls and certify(module, checker=always(a))["verdict"] == "ERROR"
+
+
+@pytest.mark.parametrize("name, verdict", [(b'{"pre":0,"str":"Quot.sound"}', "REJECT"), (b'{"pre":114,"str":"sound"}', "ACCEPT")])
+def test_an_axiom_that_is_only_written_like_a_permitted_one_is_refused(module: SimpleNamespace, tmp_path: Path, name: bytes,
+                                                                       monkeypatch: pytest.MonkeyPatch, verdict: str) -> None:
+    """axiom «Quot.sound» : False. Its name has one part; gate G3 compares the text of the names."""
+    parent = b'{"in":114,"str":{"pre":0,"str":"Quot"}}\n'
+    _G3(monkeypatch, module.own, tmp_path, data=EXPORT.read_bytes() + parent + b'{"in":115,"str":' + name + b"}\n"
+        b'{"axiom":{"isUnsafe":false,"levelParams":[],"name":115,"type":482}}\n')
+    a = cs._replay(module.proj, "Paper.Main", tmp_path)  # pyright: ignore[reportPrivateUsage]
+    r = certify(module, checker=always(a))
+    assert a["axioms"] == ["Quot.sound"] and r["verdict"] == verdict, r
+    if verdict == "REJECT":
+        assert "the axiom «Quot.sound», which is only written like a permitted one" in r["reasons"][0] and files(module.store) == []
+
+
+@pytest.mark.parametrize("kind", ["thm", "axiom"])
+def test_a_module_that_declares_an_axiom_is_refused(module: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
+    more = _facts() | {("N", "more"): declcert.Facts(kind, "c" * 64, "-", frozenset({("N", "more")}), frozenset({("Nat",)}))}
+    monkeypatch.setitem(globals(), "_facts", always(more))
+    r = certify(module, checker=always(module.answer | _answer([*module.own, ("N", "more")])))
+    if kind == "thm":
+        assert r["verdict"] == "ACCEPT", r
+    else:
+        assert r["verdict"] == "ERROR" and r["reasons"] == ["the module declares an axiom: N.more"] and files(module.store) == []
+
+
+OWN_INIT = "begins with `prelude`"
+
+
+@pytest.mark.parametrize("head, why", [
+    ("prelude\n", OWN_INIT), ("module\nprelude\n", OWN_INIT), ("/- x -/ -- y\nmodule prelude ", OWN_INIT),
+    ("moduleprelude\n", "cannot be read"), ("preludeimport Paper.Base\n", "cannot be read"),
+    ("-- prelude\n", ""), ("/- prelude -/\n", ""), ("module\n", ""), ("module /- prelude -/\n", ""), ("def prelude := 1\n", "")])
+def test_a_module_that_does_not_import_init_is_refused(module: SimpleNamespace, head: str, why: str) -> None:
+    """With `prelude` a source can have a propext, an `=` and a Nat of its own."""
+    module.src.write_text(head + module.src.read_text())
+    built(module.proj, "Paper.Main", module.src)
+    r = certify(module)
+    assert r["verdict"] == ("ERROR" if why else "ACCEPT") and why in "".join(r.get("reasons", [])), r
+
+
+def test_the_commands_start_where_there_is_no_resource_module(tmp_path: Path) -> None:
+    """Windows has none, and `run`, `api`, `workspace` and the hooks import certstore there before Lean starts."""
+    code = ("import sys; sys.modules['resource'] = None\n"
+            "import custodes_cert.run, custodes_cert.api, custodes_cert.workspace, custodes_cert.certstore, custodes_cert.certhook")
+    env = {**os.environ, "PYTHONPATH": str(REPO / "python"), "PYTHONDONTWRITEBYTECODE": "1"}
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, cwd=tmp_path, timeout=120)
+    assert r.returncode == 0, r.stderr
+
+
+class _OnC(PosixPath):
+    """A path on drive C, as Windows sees it."""
+    @property
+    def drive(self) -> str:
+        return "C:"
+
+    def expanduser(self) -> _OnC:
+        return self
+
+    def resolve(self, strict: bool = False) -> _OnC:
+        return self
+
+
+def test_on_windows_the_notes_of_a_session_never_lie_on_drive_c(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert certhook.state_file("s", _OnC("/notes")).parent == _OnC("/notes")
+    monkeypatch.setattr(api, "WINDOWS", True)
+    with pytest.raises(cs.StoreError, match="would lie on drive C"):
+        certhook.state_file("s", _OnC("/notes"))
+
+
+def test_on_windows_the_store_has_to_be_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The default lies in the user's profile, on the system drive."""
+    monkeypatch.setattr(api, "WINDOWS", True)
+    monkeypatch.delenv("CUSTODES_ALEXANDRIA", raising=False)
+    with pytest.raises(cs.StoreError, match="set CUSTODES_ALEXANDRIA to a folder"):
+        cs.folder()
+    with pytest.raises(cs.StoreError, match="set CUSTODES_ALEXANDRIA to a folder"):
+        certhook.state_file("s", None)
+    assert certhook.answer("post", {"tool_input": {"command": "ls"}}, [tmp_path], None) is None      # not said after each command
+    assert cs.folder(tmp_path) == tmp_path / "accepted"
+    monkeypatch.setenv("CUSTODES_ALEXANDRIA", str(tmp_path / "s"))
+    assert cs.folder() == tmp_path / "s" / "accepted"
+    monkeypatch.setattr(api, "WINDOWS", False)
+    monkeypatch.delenv("CUSTODES_ALEXANDRIA")
+    assert cs.folder() == Path.home() / ".cache" / "custodes" / "alexandria" / "accepted"
+
+
+@pytest.mark.parametrize("why", ["no store on Windows without a choice", "lies inside the checkout"])
+def test_api_check_needs_no_store_and_names_the_one_it_cannot_use(tree: SimpleNamespace, tmp_path: Path,
+                                                                  monkeypatch: pytest.MonkeyPatch, why: str) -> None:
+    """`run` says the same. The reuse record of `api check` is refused with the certificate: it is written to the store too."""
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    if "Windows" in why:
+        monkeypatch.setattr(api, "WINDOWS", True)
+        monkeypatch.delenv("CUSTODES_ALEXANDRIA")
+    else:
+        monkeypatch.setenv("CUSTODES_ALEXANDRIA", str(tree.root / "store"))
+    for reuse in (False, True):
+        r = api.check(json.loads(tree.cert.read_text()), cert_path=tree.cert, reuse=reuse)
+        p = r["provenance"]
+        assert r["verdict"] == "PASS" and "stored" not in p and "certificate_stored" not in p, r
+        assert why in p["store_error"] and why in p["certificate_store_error"], p
+    assert not home.exists() and not (tree.root / "store").exists() and not tree.store.exists()
+    monkeypatch.setenv("CUSTODES_ALEXANDRIA", str(tree.store))
+    assert "certificate_stored" in api.check(json.loads(tree.cert.read_text()), cert_path=tree.cert)["provenance"]
+    assert cs.missing([tree.root]) == []
 
 
 def test_the_note_that_both_kernels_accept_is_still_g3s() -> None:
@@ -1130,8 +1374,20 @@ def test_missing_names_modules_by_content(module: SimpleNamespace) -> None:
     p.write_text(good.replace('"nanoda":"PASS"', '"nanoda":"FAIL"'))
     assert names() == ["Paper.Base", "Paper.Main"]          # a record that does not hold is not a stored one
     p.write_text(good)
+    tc = module.proj / "lean-toolchain"
+    held_tc = tc.read_text()
+    tc.write_text("leanprover/lean4:v4.0.0\n")
+    assert names() == ["Paper.Base", "Paper.Main"]          # checked by the kernels of another toolchain
+    tc.write_text(held_tc)
     main = next(i for i in cs.missing([module.root]) if i.name == "Paper.Base")
     assert "certstore module Paper.Base --project" in main.command and "'" in main.command     # quoted: spaces
+
+
+def test_the_command_for_a_theorem_names_all_it_needs(tmp_path: Path) -> None:
+    c = cs.theorem_command("A.b", ["M.N", "O"], tmp_path / "a project")
+    assert shlex.split(c)[-8:] == ["certify", "A.b", "--import", "M.N", "--import", "O", "--physcheck",
+                                   str(tmp_path / "a project")]
+    assert "--physcheck" not in cs.theorem_command("A.b", [], None)
 
 
 def test_a_copy_in_the_repository_counts_as_stored(module: SimpleNamespace) -> None:

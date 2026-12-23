@@ -52,6 +52,17 @@ tests = [
 ]
 
 [[file]]
+path = "test_lemma_certify.py"
+marker = "lean"
+why = "a toy Lean project read by the real toolchain, and one theorem certified by the real kernels: needs the Lean toolchain (elan)"
+tests = [
+  "test_a_project_cannot_change_how_a_statement_reads",
+  "test_a_false_theorem_behind_a_notation_is_refused",
+  "test_a_module_of_the_project_cannot_stand_for_the_root",
+  "test_a_real_theorem_is_certified",
+]
+
+[[file]]
 path = "test_membudget.py"
 marker = "lean"
 why = "compares with the Lean executable custodes-budget (lake build)"

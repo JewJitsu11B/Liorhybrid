@@ -30,7 +30,6 @@ import json
 import math
 import os
 import re
-import resource
 import shutil
 import sys
 import tempfile
@@ -363,6 +362,7 @@ def certify_batch(mods: list[str], run_id: str, known: Known | None = None) -> J
         bundle = None
     signed = bundle is not None and Path(str(bundle) + ".sig").is_file()
     decls = sum(1 for _ in open(bundle, encoding="utf-8")) - 1 if bundle is not None else 0
+    import resource     # not at the top: Windows has no such module, and certstore and the hooks import this file there
     rec |= {"verdict": "PASS" if not rep.findings and bundle is not None else "FAIL",
             "findings": rep.findings[:20], "bundle": str(bundle) if bundle else None, "signed": signed,
             "declarations": decls, "library_matched": skipped, "seconds": round(time.monotonic() - t0, 1),

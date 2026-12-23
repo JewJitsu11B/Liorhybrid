@@ -90,10 +90,44 @@ def test_stop_blocks_once_per_item(box: SimpleNamespace) -> None:
     assert first["decision"] == "block" and "module Paper" in first["reason"]
     assert box.hook("stop") == {} and box.hook("stop", stop_hook_active=True) == {}
     box.build("Second")
-    second = box.hook("stop", stop_hook_active=True)        # another hook continued the turn: a new item still counts
+    later = box.hook("stop", stop_hook_active=True)         # a hook has continued this turn: the user is told, no more
+    assert "decision" not in later and "module Second" in later["systemMessage"] and "module Paper" not in later["systemMessage"]
+    second = box.hook("stop")                               # the end of the next turn
     assert second["decision"] == "block" and "Second" in second["reason"] and "module Paper" not in second["reason"]
     box.build("Paper", "other content")
     assert "module Paper" in box.hook("stop")["reason"]     # made again with other content
+
+
+@pytest.mark.parametrize("same", [False, True])
+def test_a_build_that_goes_on_holds_a_turn_once(box: SimpleNamespace, same: bool) -> None:
+    """Another session, or a build in the background, makes something new before every Stop (B2 of the check of 27f55e2)."""
+    box.hook("start")
+    held: list[object] = []
+    for n in range(6):
+        box.build("Other" if same else f"Other{n}", str(n))
+        held.append(box.hook("stop", stop_hook_active=n > 0).get("decision"))
+    assert held == ["block"] + [None] * 5
+    last = box.hook("stop")                                 # nothing is forgotten: the next turn asks for the rest
+    assert "Other" in last["reason"] and last["reason"].count("NOT STORED") == (1 if same else 5)
+    assert "new since this session began" in last["reason"] and "asked once per item" in last["reason"]
+    assert box.hook("stop") == {}
+
+
+def test_a_second_start_keeps_the_first_baseline(box: SimpleNamespace) -> None:
+    """SessionStart comes again after a resume and a compaction; what was made before it is still new."""
+    box.hook("start")
+    box.build("Paper")
+    box.hook("start")
+    assert "module Paper" in box.hook("stop")["reason"]
+
+
+def test_a_check_with_no_recorded_end_never_blocks(box: SimpleNamespace) -> None:
+    """A source of a check without a verdict is `unknown`: refused, stopped or still running."""
+    box.hook("start")
+    work = box.top / ".work" / "certs"
+    work.mkdir(parents=True)
+    (work / "0123.lean").write_text("theorem t : True := trivial\n")
+    assert "UNKNOWN: 1" in said(box.hook("post", BUILD)) and box.hook("stop") == {}
 
 
 def test_what_is_older_than_the_session_is_named_once_and_never_blocks(box: SimpleNamespace) -> None:
@@ -132,8 +166,11 @@ def test_notes_that_cannot_be_written_do_not_block_forever(box: SimpleNamespace)
     box.store.mkdir()
     box.store.chmod(0o555)
     try:
-        assert box.hook("stop", transcript_path=str(t))["decision"] == "block"
-        assert "decision" not in box.hook("stop", transcript_path=str(t), stop_hook_active=True)
+        assert "module Paper" in said(box.hook("post", BUILD, transcript_path=str(t)))
+        for _turn in range(2):
+            held = box.hook("stop", transcript_path=str(t))
+            assert held["decision"] == "block" and "at the end of each turn, because the notes" in held["reason"]
+            assert "decision" not in box.hook("stop", transcript_path=str(t), stop_hook_active=True)
     finally:
         box.store.chmod(0o755)
 

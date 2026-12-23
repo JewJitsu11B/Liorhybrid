@@ -168,10 +168,7 @@ def _content(doc: Mapping[str, Any]) -> Doc:
     return {k: v for k, v in doc.items() if k not in ("run", "key", "record_sha256")}
 
 
-def sealed(doc: Mapping[str, Any]) -> Doc:
-    """The record with the hash of everything else in it."""
-    d = {k: v for k, v in doc.items() if k != "record_sha256"}
-    return d | {"record_sha256": _sha(schema.canonical(d).encode())}
+sealed = lemmacert.sealed       # the record with the hash of everything else in it
 
 
 def _seal_problems(doc: Mapping[str, Any]) -> list[str]:
@@ -527,6 +524,14 @@ def olean_sha(olean: Path) -> str:
     return _sha(schema.canonical([[p.name[len(olean.stem):], _sha(p.read_bytes())] for p in sorted(parts)]).encode())
 
 
+def loaded(module: str, path: Iterable[str]) -> str:
+    """olean_sha of the file that Lean loads for a module, "" for none: it takes the first folder of its path that has
+    the first part of the name (Lean.SearchPath.findWithExt), and those of the packages come before the project's."""
+    top, rel = module.split(".")[0], module.replace(".", "/") + ".olean"
+    first = next((d for d in map(Path, path) if (d / top).is_dir() or (d / f"{top}.olean").exists()), None)
+    return "" if first is None else olean_sha(first / rel)
+
+
 def lake_hash(b: bytes) -> str:
     """Lake's hash of a file as its build traces hold it (Lake.computeBinFileHash: Lean's hash of the bytes, which is
     MurmurHash64A with seed 11, mixed into Hash.nil). It says which file lake read or left; it does not resist a
@@ -563,12 +568,12 @@ def built_from(package: Path, module: str) -> tuple[Path, str]:
         here = sorted(lake_hash(p.read_bytes()) + p.name[len(o.stem):] for p in parts)
     except (OSError, ValueError) as e:
         raise StoreError(f"{module}: no readable build trace {t} ({type(e).__name__}), so nothing shows which source "
-                         f"was built; run: lake build {module}") from e
+                         f"was built; run: lake build +{module}") from e
     left: object = doc.get("outputs") if schema.is_obj(doc) else None
     named: object = left.get("o") if schema.is_obj(left) else None
     if not schema.is_list(named) or sorted(str(x) for x in named) != here:
         raise StoreError(f"{module}: {o} is not what the build in its trace left, so nothing shows which source it was made "
-                         f"from; delete it and build it again: lake build {module}")
+                         f"from; delete it and build it again: lake build +{module}")
     inputs: object = doc.get("inputs") if schema.is_obj(doc) else None
     found = [(Path(str(x[0])), str(x[1])) for x in (inputs if schema.is_list(inputs) else [])
              if schema.is_list(x) and len(x) == 2 and isinstance(x[1], str) and ("/" + str(x[0])).endswith(rel)]
@@ -588,7 +593,13 @@ def find_source(package: Path, module: str, source: Path | None = None) -> Path:
         if lake_text_hash(p.read_bytes()) == want:
             return p
     raise StoreError(f"{module}: {tried[0] if tried else 'no source file found'} is not the text the module was built "
-                     f"from (its build trace names {there}); build it again: lake build {module}")
+                     f"from (its build trace names {there}); build it again: lake build +{module}")
+
+
+def without_init(text: str) -> bool:
+    """Whether a source begins with `prelude`: then it does not import Init, and `=`, Nat or propext can be its own."""
+    first = [w for _, (_, w) in zip(range(2), certbatch.header_tokens(text))]
+    return first[:1] == ["prelude"] or first == ["module", "prelude"]
 
 
 def local_modules(project: Path, module: str, source: Path | None = None) -> dict[str, dict[str, str]]:
@@ -613,7 +624,7 @@ def local_modules(project: Path, module: str, source: Path | None = None) -> dic
                 todo += imports
                 break
             if m == module:
-                raise StoreError(f"{m}: no .olean file in {project}; build it: lake build {m}")
+                raise StoreError(f"{m}: no .olean file in {project}; build it: lake build +{m}")
     return out
 
 
@@ -795,6 +806,9 @@ def _module_problems(h: Doc, rows: list[Doc]) -> list[str]:
     ax: object = h.get("axioms")
     if not schema.is_list(ax) or not {str(a) for a in ax} <= run.ALLOWED:
         out.append("axioms missing or not permitted")
+    mine_too = [declcert.dotted(tuple(r["name"])) for r in rows if r.get("kind") == "axiom"]
+    if mine_too:            # the permitted ones are the toolchain's
+        out.append(f"the module declares an axiom: {mine_too[0]}")
     src: object = h.get("sources")
     mine: object = src.get(h.get("module")) if schema.is_obj(src) else None
     if not schema.is_obj(mine) or mine.get("sha256") != h.get("source_sha256"):
@@ -873,13 +887,15 @@ def _replay(project: Path, module: str, work: Path) -> Doc:
     out: Doc = {"rows": [], "imported": []}
     ud = work / "unit"
     ud.mkdir()
-    exp, roots, dg = ud / "x.ndjson", ud / "x.roots", ud / "x.digest"
+    exp, roots, dg, path = ud / "x.ndjson", ud / "x.roots", ud / "x.digest", ""
     t0 = time.monotonic()
     try:
-        r = grun(["lake", "build", "--no-build", module], project, 1800)
+        r = grun(["lake", "build", "--no-build", f"+{module}"], project, 1800)     # +: the module, not a package of that name
         if r.returncode != 0:
-            raise GateError(f"{module} is not built from its current source; first run: lake build {module}")
+            raise GateError(f"{module} is not built from its current source; first run: lake build +{module}")
         if g3.check_pins(project, g3.PINS, rep):
+            path = g3.lean_path(project, None)
+            lemmacert.refuse_doubles(project, path, g3.tool(project, "lean"))
             g3.export_modules(project, [module], None, exp, roots)
             g3.olean_digests(project, [module], None, dg, work)
             g3.check_export(label, exp, roots, rep, ud, None, project, time.monotonic() - t0, dg, "modulecert",
@@ -888,6 +904,9 @@ def _replay(project: Path, module: str, work: Path) -> Doc:
                 g3.check_olean(label, project, [module], None, False, rep, ud)
         if not rep.findings and not rep.reused:
             read = ud / "kernel-export.ndjson"      # the private copy both kernels read
+            axioms = g3.scan_export(read)["axioms"]
+            for x in lemmacert.imitated(axioms):
+                rep.fail(f"{label}: rejects the axiom {x}, which is only written like a permitted one")
             facts = g3.declcert_facts(read)
             tc = (project / "lean-toolchain").read_text(encoding="utf-8").strip()
             pins = {p: g3._pins(tc)[p] for p in declcert.PIN_NAMES}  # pyright: ignore[reportPrivateUsage]
@@ -897,7 +916,8 @@ def _replay(project: Path, module: str, work: Path) -> Doc:
             skipped = Path(f"{roots}.skipped").read_text().splitlines()
             out |= {"rows": rows, "imported": imported, "toolchain": tc, "pins": pins, "closure_declarations": len(facts),
                     "closure_sha256": g3._sha256_file(read),  # pyright: ignore[reportPrivateUsage]
-                    "axioms": sorted(declcert.dotted(a) for a in g3.scan_export(read)["axioms"]),
+                    "axioms": sorted(declcert.dotted(a) for a in axioms),
+                    "lean_path": [str(project / d) for d in path.split(":") if d],
                     "skipped": [declcert.dotted(tuple(json.loads(x))) for x in skipped if x.strip()]}
     except (GateError, declcert.DeclCertError, OSError, KeyError, ValueError) as e:
         rep.fail(f"{label}: {type(e).__name__}: {e}")
@@ -940,6 +960,9 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
     try:
         d = folder(store)
         before = local_modules(project, module, source)
+        text = (source or project / before[module]["path"]).read_text(encoding="utf-8", errors="replace")
+        if without_init(text):
+            raise StoreError(f"{module} begins with `prelude`: without Lean's own Init its axioms and notions can be others")
         packages, pins = _packages(project)[0], lemmacert.env_pins(project)
         t0 = time.monotonic()
         a = checker(project, module)
@@ -955,9 +978,12 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
             after = {}
         if after != before or _packages(project)[0] != packages or lemmacert.env_pins(project) != pins:
             raise StoreError("a source, an .olean file, lake-manifest.json or a pin changed while the check ran")
+        other = [m for m, s in before.items() if loaded(m, a["lean_path"]) != s["olean_sha256"]]
+        if other:
+            raise StoreError(f"{other[0]}: the kernels read another module of that name, not the one built from {project}: "
+                             "a package has it too, and Lean looks there first")
         rows: list[Doc] = a["rows"]
         thms = sorted(declcert.dotted(tuple(r["name"])) for r in rows if r["kind"] == "thm")
-        src = source.resolve() if source is not None else project / before[module]["path"]
         top = _git_top(project)
         h: Doc = {"schema": MODULE_SCHEMA, "signed": False, "notice": NOTICE, "module": module,
                   "project": Path(os.path.relpath(project, top)).as_posix() if top else str(project),
@@ -966,7 +992,7 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
                   "closure_declarations": a["closure_declarations"], "leanchecker": "PASS", "nanoda": "PASS",
                   "axioms": a["axioms"], "declarations": len(rows), "theorems": thms, "imported": a["imported"],
                   "not_replayed": a["skipped"],
-                  "text_unmatched": unmatched(src.read_text(encoding="utf-8", errors="replace"), thms)}
+                  "text_unmatched": unmatched(text, thms)}
         h["key"] = content_key(h, rows)
         h["run"] = {"at": _now(), "host": socket.gethostname(), "seconds": round(time.monotonic() - t0, 1),
                     "gate_commit": run._git_head()}  # pyright: ignore[reportPrivateUsage]
