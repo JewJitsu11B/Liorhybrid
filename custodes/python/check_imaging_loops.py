@@ -85,7 +85,7 @@ def same(f: Move, g: Move) -> bool:
 
 def flat(f: Move) -> bool:
     """Whether the map brings the whole plane onto a line or a point, so that it has no inverse."""
-    (ax, ay), (bx, by), (cx, cy) = (f(p) for p in ((F(0), F(0)), (F(1), F(0)), (F(0), F(1))))
+    (ax, ay), (bx, by), (cx, cy) = map(f, POINTS)
     return (bx - ax) * (cy - ay) == (by - ay) * (cx - ax)
 
 
@@ -286,23 +286,30 @@ def altered(claim: Claim, changes: Claim) -> Claim:
     return out
 
 
-# The false claims: (name, what is wrong, named reason, (the claim it is made from, what is changed in it)). The first three
-# fields are read by tools/audit/feature_audit.py.
-PLANTED: list[tuple[str, str, str, tuple[str, Claim]]] = [
-    ("swapped_steps_as_closing", "open_loop_offered_as_closing", "loop_mismatch", ("closing_loop", {"registrations": {(0, 2): SWAPPED}})),
-    ("open_loop_backward", "shift_of_the_loop_run_backward", "loop_mismatch",
-     ("open_loop", {"loop": rows(1, 0, "2/5", 0, 1, "-4/5", 0, 0, 1)})),
-    ("mirror_as_closing", "loop_that_keeps_a_line_offered_as_closing", "loop_mismatch",
-     ("closing_loop", {"registrations": {(0, 1): MIRROR, (0, 2): SHIFT}})),
-    ("turn_with_old_inverse", "entry_changed_and_inverse_kept", "inverse_wrong",
-     ("closing_loop", {"registrations": {(0, 1): (rows("3/5", "-4/5", 0, "4/5", "4/5", 0, 0, 0, 1), TURN[1])}})),
-    ("path_as_a_loop", "path_0_1_2_offered_as_a_loop", "not_a_loop", ("closing_loop", {"path": (0, 1, 2)})),
-    ("frames_the_other_way", "inverses_of_the_frames_offered", "frames_miss_pair", ("closing_loop", {"frames": (ONE, TURN[0], DIRECT[0])})),
-    ("sections_as_closing", "offsets_1_half_0_offered_as_closing", "misclosure",
-     ("serial_sections_close", {"offsets": fr(1, "1/2", 0)})),
-    ("routes_as_agreeing", "routes_111_and_2_offered_as_agreeing", "misclosure", ("routes_agree", {"offsets": fr(1, 1, 1, 2)})),
-    ("weights_without_a_sign", "weights_111_offered_as_a_loop", "dual_not_closed", ("serial_sections_do_not_close", {"weights": fr(1, 1, 1)})),
-    ("quarter_pixel", "every_pair_within_a_quarter_offered", "misclosure_above_bound", ("serial_sections_best", {"bound": F(1, 4)}))]
+# The false claims: (name, what is wrong, named reason, the true claim it is made from). tools/audit/feature_audit.py and
+# gates/famscope_check.py read this list without running the script, so it holds texts only; what is changed stands in CHANGES.
+PLANTED: list[tuple[str, str, str, str]] = [
+    ("swapped_steps_as_closing", "open_loop_offered_as_closing", "loop_mismatch", "closing_loop"),
+    ("open_loop_backward", "shift_of_the_loop_run_backward", "loop_mismatch", "open_loop"),
+    ("mirror_as_closing", "loop_that_keeps_a_line_offered_as_closing", "loop_mismatch", "closing_loop"),
+    ("turn_with_old_inverse", "entry_changed_and_inverse_kept", "inverse_wrong", "closing_loop"),
+    ("path_as_a_loop", "path_0_1_2_offered_as_a_loop", "not_a_loop", "closing_loop"),
+    ("frames_the_other_way", "inverses_of_the_frames_offered", "frames_miss_pair", "closing_loop"),
+    ("sections_as_closing", "offsets_1_half_0_offered_as_closing", "misclosure", "serial_sections_close"),
+    ("routes_as_agreeing", "routes_111_and_2_offered_as_agreeing", "misclosure", "routes_agree"),
+    ("weights_without_a_sign", "weights_111_offered_as_a_loop", "dual_not_closed", "serial_sections_do_not_close"),
+    ("quarter_pixel", "every_pair_within_a_quarter_offered", "misclosure_above_bound", "serial_sections_best")]
+CHANGES: dict[str, Claim] = {
+    "swapped_steps_as_closing": {"registrations": {(0, 2): SWAPPED}},
+    "open_loop_backward": {"loop": rows(1, 0, "2/5", 0, 1, "-4/5", 0, 0, 1)},
+    "mirror_as_closing": {"registrations": {(0, 1): MIRROR, (0, 2): SHIFT}},
+    "turn_with_old_inverse": {"registrations": {(0, 1): (rows("3/5", "-4/5", 0, "4/5", "4/5", 0, 0, 0, 1), TURN[1])}},
+    "path_as_a_loop": {"path": (0, 1, 2)},
+    "frames_the_other_way": {"frames": (ONE, TURN[0], DIRECT[0])},
+    "sections_as_closing": {"offsets": fr(1, "1/2", 0)},
+    "routes_as_agreeing": {"offsets": fr(1, 1, 1, 2)},
+    "weights_without_a_sign": {"weights": fr(1, 1, 1)},
+    "quarter_pixel": {"bound": F(1, 4)}}
 
 
 # ------------------------------------------------------------------------------------------- the general statements
@@ -360,8 +367,8 @@ def main() -> None:
         why = recheck(claim)
         ok(why is None, f"{name}: {why}")
     check_general()
-    for name, how, want, (base, changes) in PLANTED:
-        why = recheck(altered(CLAIMS[base], changes))
+    for name, how, want, base in PLANTED:
+        why = recheck(altered(CLAIMS[base], CHANGES[name]))
         ok(why is not None and why.startswith(want + ":"), f"planted {name}/{how}: expected {want}, got {why}")
     print(f"PASS={npass} FAIL={nfail}")
     sys.exit(0 if nfail == 0 and npass else 1)

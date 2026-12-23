@@ -8,6 +8,7 @@ path. A change of a statement or a definition changes both pin files in the same
 the text pin differs, a proof changed: read the diff of the module before the new hash goes into the pin."""
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib.util
 import json
@@ -80,9 +81,17 @@ def test_every_planted_claim_is_refused_for_its_named_reason() -> None:
         ("turn_with_old_inverse", "inverse_wrong"), ("path_as_a_loop", "not_a_loop"), ("frames_the_other_way", "frames_miss_pair"),
         ("sections_as_closing", "misclosure"), ("routes_as_agreeing", "misclosure"), ("weights_without_a_sign", "dual_not_closed"),
         ("quarter_pixel", "misclosure_above_bound")]
-    for name, _how, want, (base, changes) in CHK.PLANTED:
-        assert reason(base, changes) == want, name
+    for name, _how, want, base in CHK.PLANTED:
+        assert reason(base, CHK.CHANGES[name]) == want, name
+    assert list(CHK.CHANGES) == [p[0] for p in CHK.PLANTED]
     assert not {p[0] for p in CHK.PLANTED} & {p.stem for p in CORPUS.glob("*.json")}       # the audit asks tags of such names
+
+
+def test_the_planted_claims_can_be_read_without_running_the_script() -> None:
+    """The audit takes a list that is no literal for none at all, and says nothing."""
+    found = [n.value for n in ast.parse(SCRIPT.read_text(encoding="utf-8")).body if isinstance(n, ast.AnnAssign) and n.value is not None
+             and isinstance(n.target, ast.Name) and n.target.id == "PLANTED"]
+    assert [ast.literal_eval(x) for x in found] == [CHK.PLANTED]
 
 
 ONE, TURN, SHIFT, SWAPPED = CHK.ONE, CHK.TURN, CHK.SHIFT, CHK.SWAPPED
@@ -607,6 +616,7 @@ def test_weaker_statements_that_lean_accepts_are_caught(tmp_path: Path) -> None:
 # What the statements mean, that their hypotheses can be met, and that they are needed.
 CASES = """
 namespace Custodes.Imaging.Loop
+open Matrix Custodes.NonAbelian
 
 /-- What common frames are, written out: the three equations and nothing more. -/
 theorem frames_written_out {G : Type*} [Group G] (x y z : G) : IsTrivial sections (pairs x y z) ↔
@@ -619,15 +629,18 @@ theorem origin_carried : (shift 1 0).val *ᵥ ![0, 0, 1] = ![1, 0, 1] ∧ rot.va
 
 /-- `no_common_frame` is met: the open loop has no common frames in any larger field either. -/
 theorem open_in_a_larger_field (K : Type*) [Field K] [Algebra ℚ K] : ¬ IsTrivial sections (fun i j =>
-    Units.map ((algebraMap ℚ K).mapMatrix : Matrix (Fin 3) (Fin 3) ℚ →* Matrix (Fin 3) (Fin 3) K)
-      (pairs rot (shift 1 0) swapped i j)) :=
+    Units.map ((algebraMap ℚ K).mapMatrix (m := Fin 3)).toMonoidHom (pairs rot (shift 1 0) swapped i j)) :=
   no_common_frame (a := 0) (p := around) (by decide) (by decide)
     (by rw [open_loop.2.1]; exact fun h => absurd (congrArg Units.val h) (by decide +kernel)) _
-    (Units.map_injective (Matrix.map_injective (algebraMap ℚ K).injective))
+    (Units.map_injective fun _ _ h => Matrix.map_injective (algebraMap ℚ K).injective h)
 
 /-- An injective map is needed: the map to 1 gives every loop common frames. -/
 theorem injective_is_needed : IsTrivial sections (fun i j => (1 : Registration →* Registration) (pairs rot (shift 1 0) swapped i j)) :=
   ⟨fun _ => 1, fun _ _ => by simp⟩
+
+/-- The composed registration is not the product in the other order; the last line of this text claims that it is. -/
+theorem composed_in_one_order_only : direct ≠ shift 1 0 * rot := fun h =>
+  absurd (congrArg Units.val h) (by decide +kernel)
 
 /-- The order matters exactly when the two registrations do not commute. -/
 theorem other_order {G : Type*} [Group G] (x y : G) : IsTrivial sections (pairs x y (y * x)) ↔ y * x = x * y :=
@@ -650,7 +663,7 @@ WRONG = f"open {SPACE} in\nexample : direct = shift 1 0 * rot := Units.ext (by d
 @pytest.mark.lean_kernel
 @needs_mathlib
 def test_the_statements_mean_what_they_say_and_need_their_hypotheses(tmp_path: Path) -> None:
-    """The kernel refuses the last line only: the composed registration is not the product in the other order."""
+    """The last line, whose opposite is proved above it, is the only one refused."""
     cases = re.findall(r"^theorem (\w+)", CASES, re.M)
     text = PIN.lean_text() + CASES + "".join(f"#print axioms {SPACE}.{n}\n" for n in cases)
     r = lean("Cases.lean", text + WRONG, tmp_path)
