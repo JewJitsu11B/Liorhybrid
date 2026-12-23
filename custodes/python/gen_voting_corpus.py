@@ -277,6 +277,18 @@ def faults() -> list[Fault]:
          ["schema", "recheck"], {"schema": "the key dictator must be present exactly when rule is dictator",
                                  "recheck": "a dictator index is given exactly for the dictator rule"},
          "rule dictator without the dictator's index"),
+        ("vote_no_voters", "Q.vote_no_condorcet",
+         {"n": 3, "ballots": PARADOX, "counts": [0, 0, 0], "defeaters": PARADOX_D},
+         ["schema", "recheck"], {"schema": "counts expand to 0 voters; at least 1 is needed",
+                                 "recheck": "the profile has at least one voter"},
+         "every ballot counted 0 times: all margins are 0, so the kernel alone would accept the claim about an "
+         "election in which nobody voted"),
+        ("vote_dictator_not_a_voter", "Q.vote_not_manipulable",
+         {**BURY_D, "rule": "dictator", "dictator": 3, "voter": 0},
+         ["schema", "recheck"], {"schema": "dictator must be an integer in [0, 2]",
+                                 "recheck": "the dictator is an index of the profile"},
+         "dictator 3 of a three-voter profile: every score is 0 and the tie-break order alone decides, so the "
+         "kernel alone would accept the claim about a rule with no dictator"),
     ]
 
 

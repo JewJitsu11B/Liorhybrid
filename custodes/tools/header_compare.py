@@ -258,8 +258,10 @@ def lean(*args: str) -> tuple[int, str]:
 
 def outcome(rc: int, log: str) -> tuple[str, str]:
     """What must be equal under both headers: the verdict and all that Lean says. The headers differ in length, so the
-    line number of a message is left out."""
-    return "ACCEPT" if rc == 0 else run.classify_failure(log, rc)[0], re.sub(r"(\.lean):\d+:(?=\d+: )", r"\1:", log)
+    line number of a message is left out. A refusal whose text leaves the value of the check open is a REJECT here:
+    the two answers are compared, no verdict is given (run.settle_failure asks the kernel again for that)."""
+    verdict = "ACCEPT" if rc == 0 else run.classify_failure(log, rc)[0]
+    return "REJECT" if verdict == run.UNSETTLED else verdict, re.sub(r"(\.lean):\d+:(?=\d+: )", r"\1:", log)
 
 
 def compare(pairs: Mapping[str, tuple[str, str]], work: Path, plan: Sequence[Sequence[str]] | None = None,

@@ -143,7 +143,9 @@ def _kernel_one(path: Path, kroot: Path) -> tuple[str, str]:
 def check(root: Path, layer: str) -> int:
     """Every certificate under targets/ through one layer. Exit 0 no refusal and at least one PASS, 1 one was
     refused, 2 an error, nothing to check, or no certificate got a verdict (never PASS on nothing). The re-check
-    layer covers few specs: a certificate no re-check covers is NO VERDICT, listed, neither passed nor failed."""
+    layer covers every certificate kind through the `custodiet` program of this version. A certificate that the
+    program does not decide (for example because it is missing or older) and that no re-check script covers is
+    NO VERDICT, listed, neither passed nor failed."""
     from . import api
     exe = custodiet_exe()
     if exe and not os.environ.get("CUSTODIET_EXE"):
