@@ -77,28 +77,28 @@ def refused(call: Callable[[], object]) -> str:
     return ""
 
 
-# (label, stages, what the chain states, the reason, its number)
-FAULTS: list[tuple[str, list[Plan], Plan, str, str]] = [
-    ("three rounded shifts", [SHIFT] * 3, {}, "rounded_more_than_once", "3 stages"),
-    ("three rounded shifts, bound 1/2", [SHIFT] * 3, {"bound": H}, "bound_understated", "needed 3/2"),
-    ("chained levels", [HALVE] * 3, {"level_source": "previous_level"}, "chained_level_without_bound", ""),
-    ("chained levels, bound 1", [HALVE] * 3, {"level_source": "previous_level", "bound": F(1)}, "bound_understated", "needed 3/2"),
-    ("chained level, rounded once", [{**HALVE, **EXACT}, HALVE], {"level_source": "previous_level"}, "chained_level_without_bound", ""),
-    ("two lossy stages", [JPEG, JPEG], {}, "second_lossy_encode", "2 stages"),
-    ("two lossy stages, bound 5", [JPEG, JPEG], {"bound": F(5)}, "bound_understated", "needed 6"),
-    ("a lossy stage without e", [JPEG, {**JPEG, "e": None}], {"bound": F(9)}, "own_error_missing", "stage 1"),
-    ("one lossy stage without e", [{**JPEG, "e": None}], {}, "own_error_missing", "stage 0"),
-    ("a bound beside a stage without e", [{**BLUR, **EXACT, "e": None}], {"bound": F(9)}, "own_error_missing", "stage 0"),
-    ("sharpen without factor", [DECODE, {**SHARPEN, "factor": None}], {}, "factor_missing", "stage 1"),
-    ("other stage without factor", [{**DECODE, "factor": None}], {"bound": F(9)}, "factor_missing", "stage 0"),
-    ("sharpen with factor 1", [DECODE, {**SHARPEN, "factor": F(1)}], {}, "factor_understated", "computed 3"),
-    ("table with factor 3", [{**TABLE, "factor": F(3)}], {}, "factor_understated", "computed 4"),
-    ("falling table with factor 3", [{**TABLE, "table": (9, 5, 2, 0), "factor": F(3)}], {}, "factor_understated", "computed 4"),
-    ("blocks with factor 1/2", [{**HALVE, "factor": H}], {}, "factor_understated", "computed 1"),
-    ("rounded with declared e 1/3", [{**SHIFT, "e": F(1, 3), "e_source": "declared"}], {}, "rounding_error_understated", "stated 1/3"),
-    ("rounded with proved e 0", [{**SHIFT, "e": F(0)}], {}, "rounding_error_understated", "stated 0"),
-    ("rounded, source not stated", [{**SHIFT, "e": F(0), "e_source": None}], {}, "rounding_error_understated", "stated 0"),
-    ("understated though rounded once", [DECODE, {**SHARPEN, **EXACT}, BLUR], {"bound": F(1)}, "bound_understated", "needed 2"),
+# (label, stages, what the chain states, the rule, the stage or None for the whole chain, the reason, a number in the text)
+FAULTS: list[tuple[str, list[Plan], Plan, int, int | None, str, str]] = [
+    ("three rounded shifts", [SHIFT] * 3, {}, 1, None, "rounded_more_than_once", "3 stages"),
+    ("three rounded shifts, bound 1/2", [SHIFT] * 3, {"bound": H}, 1, None, "bound_understated", "needed 3/2"),
+    ("chained levels", [HALVE] * 3, {"level_source": "previous_level"}, 2, None, "chained_level_without_bound", ""),
+    ("chained levels, bound 1", [HALVE] * 3, {"level_source": "previous_level", "bound": F(1)}, 2, None, "bound_understated", "needed 3/2"),
+    ("chained level, rounded once", [{**HALVE, **EXACT}, HALVE], {"level_source": "previous_level"}, 2, None, "chained_level_without_bound", ""),
+    ("two lossy stages", [JPEG, JPEG], {}, 3, None, "second_lossy_encode", "2 stages"),
+    ("two lossy stages, bound 5", [JPEG, JPEG], {"bound": F(5)}, 3, None, "bound_understated", "needed 6"),
+    ("a lossy stage without e", [JPEG, {**JPEG, "e": None}], {"bound": F(9)}, 3, 1, "own_error_missing", "stage 1"),
+    ("one lossy stage without e", [{**JPEG, "e": None}], {}, 3, 0, "own_error_missing", "stage 0"),
+    ("a bound beside a stage without e", [{**BLUR, **EXACT, "e": None}], {"bound": F(9)}, 1, 0, "own_error_missing", "stage 0"),
+    ("sharpen without factor", [DECODE, {**SHARPEN, "factor": None}], {}, 4, 1, "factor_missing", "stage 1"),
+    ("other stage without factor", [{**DECODE, "factor": None}], {"bound": F(9)}, 4, 0, "factor_missing", "stage 0"),
+    ("sharpen with factor 1", [DECODE, {**SHARPEN, "factor": F(1)}], {}, 4, 1, "factor_understated", "computed 3"),
+    ("table with factor 3", [{**TABLE, "factor": F(3)}], {}, 4, 0, "factor_understated", "computed 4"),
+    ("falling table with factor 3", [{**TABLE, "table": (9, 5, 2, 0), "factor": F(3)}], {}, 4, 0, "factor_understated", "computed 4"),
+    ("blocks with factor 1/2", [{**HALVE, "factor": H}], {}, 4, 0, "factor_understated", "computed 1"),
+    ("rounded with declared e 49/100", [{**SHIFT, "e": F(49, 100), "e_source": "declared"}], {}, 1, 0, "rounding_error_understated", "stated 49/100"),
+    ("rounded with proved e 0", [{**SHIFT, "e": F(0)}], {}, 1, 0, "rounding_error_understated", "stated 0"),
+    ("rounded, source not stated", [{**SHIFT, "e": F(0), "e_source": None}], {}, 1, 0, "rounding_error_understated", "stated 0"),
+    ("understated though rounded once", [DECODE, {**SHARPEN, **EXACT}, BLUR], {"bound": F(1)}, 1, None, "bound_understated", "needed 2"),
 ]
 MAIN = [DECODE, SHARPEN, BLUR]
 GENUINE: list[tuple[str, list[Plan], Plan]] = [
@@ -127,9 +127,9 @@ MISMATCHES: list[tuple[str, list[Plan], Plan, F, F]] = [
 
 
 def the_faults(mod: ModuleType) -> None:
-    for label, stages, more, reason, number in FAULTS:
+    for label, stages, more, rule, stage, reason, number in FAULTS:
         found = mod.violations(chain(mod, stages, **more))
-        assert [v.reason for v in found] == [reason], (label, found)
+        assert [(v.rule, v.stage, v.reason) for v in found] == [(rule, stage, reason)], (label, found)
         assert re.search(rf"{number}(?![\d/])", found[0].text), (label, found)
 
 
@@ -165,18 +165,17 @@ def product(a: Rows, b: Rows) -> Rows:
     return [[sum((x * y for x, y in zip(r, c)), F(0)) for c in zip(*b)] for r in a]
 
 
-def reached(maps: list[Rows]) -> tuple[F, list[int], int]:
-    """The factor of the maps, first to last: a row of signs, the sample where it arrives, and how large it is there."""
+def reached(maps: list[Rows]) -> F:
+    """The factor of the maps, first to last: a row of signs is sent through them and arrives with this size."""
     m = maps[0]
     for a in maps[1:]:
         m = product(a, m)
     p = max(range(len(m)), key=lambda i: sum(abs(x) for x in m[i]))
-    signs = [1 if x >= 0 else -1 for x in m[p]]
-    v = [F(s) for s in signs]
+    v = [F(1 if x >= 0 else -1) for x in m[p]]
     for a in maps:                                                  # sent through the stages one by one
         v = [sum((x * y for x, y in zip(r, v)), F(0)) for r in a]
-    assert max(map(abs, v)) == abs(v[p])
-    return abs(v[p]), signs, p
+    assert max(map(abs, v)) == v[p]
+    return v[p]
 
 
 def factor_again(stages: list[Plan], start: int, width: int | None) -> F:
@@ -186,7 +185,7 @@ def factor_again(stages: list[Plan], start: int, width: int | None) -> F:
         nonlocal out
         if group:
             lengths = [width or 40] if group[0]["at"] == "stated" else range(1, (width or 40) + 1) if group[0]["at"] == "shorter" else range(1, 16)
-            out *= max(reached([matrix(g["kernel"], n, g["border"]) for g in group])[0] for n in lengths)
+            out *= max(reached([matrix(g["kernel"], n, g["border"]) for g in group]) for n in lengths)
             group.clear()
 
     shorter = any(s["kind"] == "blocks" for s in stages[:start])
@@ -386,6 +385,7 @@ SABOTAGES = [
     ("blocks keep the length", 'shorter = any(x.kind == "blocks" for x in chain.stages[:first])', "shorter = False"),
     ("columns as long as rows", 'if s.axis == "x" and not shorter:', "if not shorter:"),
     ("too few samples", "longest = 4 * sum(len(k) // 2 for k in kernels) + 3", "longest = sum(len(k) // 2 for k in kernels) + 1"),
+    ("one sample short", "longest // 2) + 1))", "longest // 2)))"),
     ("own factor counted", "s.e * _later(chain, i + 1)", "s.e * _later(chain, i)"),
     ("start error left out", "total = F(chain.d0) * _later(chain, 0)", "total = F(0)"),
     ("signs kept", "sum(map(abs, row.values()))", "sum(row.values())"),
@@ -400,6 +400,7 @@ SABOTAGES = [
     ("rule 4 off, understated", "elif s.factor < (true := _factor(chain, i, i)):", "elif s.factor < (true := F(0)):"),
     ("own error not asked for", 's.e is None and (s.encode == "lossy" or chain.bound is not None)', "False"),
     ("own error asked for beside loss only", '(s.encode == "lossy" or chain.bound is not None)', 's.encode == "lossy"'),
+    ("a smaller limit for rounding", "HALF = F(1, 2)", "HALF = F(12, 25)"),
     ("rounding not checked", "s.e < HALF", "s.e < 0"),
     ("a proved error below 1/2", 's.e_source != "measured"', 's.e_source == "declared"'),
     ("bound not checked", "if chain.bound < true:", "if chain.bound < 0:"),
@@ -459,7 +460,8 @@ def test_the_two_pins_name_the_same_declarations() -> None:
     text = stated_names(PIN.pinned(SOURCE_PIN))
     lines = [x.replace("Custodes.Imaging.", "", 1).split()[:2] for x in PIN.pinned(ELABORATED_PIN)]
     lean = {name for kind, name in lines if kind not in ("part", "explicit", "equation")}
-    assert lean == set(text) and len(text) == len(set(text)) == 38
+    assert lean == {*text, "blurR.congr_simp", "ringIx.congr_simp", "sharpenR.congr_simp"}      # the simplifier of Lean makes these three
+    assert len(text) == len(set(text)) == 39
     assert lean <= {name for kind, name in lines if kind == "explicit"}
 
 

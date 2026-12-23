@@ -12,9 +12,9 @@ composed map. Two things forbid that: a clamp between the stages, and a border t
     a run is a maximal row of `stencil` stages along one axis, with one border rule and no clamp between them;
     the factor is composed inside a run and multiplied across runs.
 
-What a plan does not state is read as the worse case. No word about a clamp counts as a clamp. Without a border rule or
-without the row length nothing is composed, and the factor of a stencil is the sum of its absolute weights, which holds
-for every border and length.
+What a plan does not state about these is read as the worse case. No word about a clamp counts as a clamp. Without a border
+rule or without the row length nothing is composed, and the factor of a stencil is the sum of its absolute weights, which
+holds for every border and length. The other words have a default: the axis is x, and a stage neither rounds nor encodes.
 
 The row length `width` counts the samples along axis x. It is not the length along y, and `blocks` make rows shorter. The
 factor is then the largest over all lengths that remain possible: with a repeated border a short row can have a larger
