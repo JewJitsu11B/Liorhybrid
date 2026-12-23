@@ -1,0 +1,48 @@
+import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Algebra.BigOperators.Intervals
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.Order.Group.MinMax
+import Mathlib.Algebra.Order.Round
+import Mathlib.Data.Fin.VecNotation
+import Mathlib.Data.Matrix.Mul
+import Mathlib.Data.Rat.BigOperators
+import Mathlib.Data.Rat.Cast.Order
+import Mathlib.Algebra.Order.Archimedean.Real.Basic
+import Mathlib.Topology.MetricSpace.Pseudo.Pi
+import Mathlib.Topology.MetricSpace.Pseudo.Real
+import Mathlib.Analysis.Normed.Group.Real
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
+namespace Custodes.Imaging
+open Finset
+open scoped Matrix
+theorem closed_form_succ {R : Type*} [CommRing R] (d₀ : R) (e L : ℕ → R) (k : ℕ) : d₀ * ∏ j ∈ range (k + 1), L j + ∑ i ∈ range (k + 1), e i * ∏ j ∈ Ico (i + 1) (k + 1), L j = L k * (d₀ * ∏ j ∈ range k, L j + ∑ i ∈ range k, e i * ∏ j ∈ Ico (i + 1) k, L j) + e k
+theorem stack_bound {X : ℕ → Type*} [∀ i, PseudoMetricSpace (X i)] (n : ℕ) (f g : ∀ i, X i → X (i + 1)) (x y : ∀ i, X i) (e L : ℕ → ℝ) (d₀ : ℝ) (hx : ∀ i < n, x (i + 1) = f i (x i)) (hy : ∀ i < n, y (i + 1) = g i (y i)) (h0 : dist (y 0) (x 0) ≤ d₀) (hL0 : ∀ i < n, 0 ≤ L i) (hL : ∀ i < n, dist (f i (y i)) (f i (x i)) ≤ L i * dist (y i) (x i)) (he : ∀ i < n, dist (g i (y i)) (f i (y i)) ≤ e i) : dist (y n) (x n) ≤ d₀ * ∏ j ∈ range n, L j + ∑ i ∈ range n, e i * ∏ j ∈ Ico (i + 1) n, L j
+theorem stack_bound_on {X : ℕ → Type*} [∀ i, PseudoMetricSpace (X i)] (n : ℕ) (f g : ∀ i, X i → X (i + 1)) (x y : ∀ i, X i) (e L : ℕ → ℝ) (d₀ : ℝ) (S : ∀ i, Set (X i)) (hx : ∀ i < n, x (i + 1) = f i (x i)) (hy : ∀ i < n, y (i + 1) = g i (y i)) (h0 : dist (y 0) (x 0) ≤ d₀) (hL0 : ∀ i < n, 0 ≤ L i) (hxS : ∀ i < n, x i ∈ S i) (hyS : ∀ i < n, y i ∈ S i) (hL : ∀ i < n, ∀ u ∈ S i, ∀ v ∈ S i, dist (f i u) (f i v) ≤ L i * dist u v) (he : ∀ i < n, ∀ v ∈ S i, dist (g i v) (f i v) ≤ e i) : dist (y n) (x n) ≤ d₀ * ∏ j ∈ range n, L j + ∑ i ∈ range n, e i * ∏ j ∈ Ico (i + 1) n, L j
+theorem stack_bound_attained (n : ℕ) (e L : ℕ → ℝ) (d₀ : ℝ) (hd : 0 ≤ d₀) (he : ∀ i, 0 ≤ e i) (hL : ∀ i, 0 ≤ L i) : ∃ (f g : ℕ → ℝ → ℝ) (x y : ℕ → ℝ), (∀ i, x (i + 1) = f i (x i)) ∧ (∀ i, y (i + 1) = g i (y i)) ∧ dist (y 0) (x 0) = d₀ ∧ (∀ i u v, dist (f i u) (f i v) = L i * dist u v) ∧ (∀ i v, dist (g i v) (f i v) = e i) ∧ dist (y n) (x n) = d₀ * ∏ j ∈ range n, L j + ∑ i ∈ range n, e i * ∏ j ∈ Ico (i + 1) n, L j
+def boundQ (d₀ : ℚ) (e L : ℕ → ℚ) : ℕ → ℚ | 0 => d₀ | k + 1 => L k * boundQ d₀ e L k + e k
+theorem boundQ_cast (d₀ : ℚ) (e L : ℕ → ℚ) (n : ℕ) : ((boundQ d₀ e L n : ℚ) : ℝ) = (d₀ : ℝ) * ∏ j ∈ range n, (L j : ℝ) + ∑ i ∈ range n, (e i : ℝ) * ∏ j ∈ Ico (i + 1) n, (L j : ℝ)
+def checkBound (d₀ : ℚ) (es Ls : List ℚ) (U : ℚ) : Bool := decide (es.length = Ls.length) && decide (0 ≤ d₀) && es.all (fun a => decide (0 ≤ a)) && Ls.all (fun a => decide (0 ≤ a)) && decide (boundQ d₀ (fun i => es.getD i 0) (fun i => Ls.getD i 0) es.length = U)
+theorem checkBound_sound {d₀ U : ℚ} {es Ls : List ℚ} (h : checkBound d₀ es Ls U = true) {X : ℕ → Type*} [∀ i, PseudoMetricSpace (X i)] (f g : ∀ i, X i → X (i + 1)) (x y : ∀ i, X i) (hx : ∀ i < es.length, x (i + 1) = f i (x i)) (hy : ∀ i < es.length, y (i + 1) = g i (y i)) (h0 : dist (y 0) (x 0) ≤ (d₀ : ℝ)) (hL : ∀ i < es.length, dist (f i (y i)) (f i (x i)) ≤ ((Ls.getD i 0 : ℚ) : ℝ) * dist (y i) (x i)) (he : ∀ i < es.length, dist (g i (y i)) (f i (y i)) ≤ ((es.getD i 0 : ℚ) : ℝ)) : dist (y es.length) (x es.length) ≤ (U : ℝ)
+def stencil {a b w : ℕ} (k : Fin w → ℝ) (σ : Fin b → Fin w → Fin a) (c : Fin b → ℝ) (v : Fin a → ℝ) : Fin b → ℝ := fun p => ∑ j, k j * v (σ p j) + c p
+theorem stencil_dist_le {a b w : ℕ} (k : Fin w → ℝ) (σ : Fin b → Fin w → Fin a) (c : Fin b → ℝ) (u v : Fin a → ℝ) : dist (stencil k σ c u) (stencil k σ c v) ≤ (∑ j, |k j|) * dist u v
+def checkFactor (k : List ℚ) (L : ℚ) : Bool := decide ((k.map (fun a => |a|)).sum ≤ L)
+theorem checkFactor_sound {k : List ℚ} {L : ℚ} (h : checkFactor k L = true) {a b : ℕ} (σ : Fin b → Fin k.length → Fin a) (c : Fin b → ℝ) (u v : Fin a → ℝ) : dist (stencil (fun j => ((k.get j : ℚ) : ℝ)) σ c u) (stencil (fun j => ((k.get j : ℚ) : ℝ)) σ c v) ≤ (L : ℝ) * dist u v
+theorem affine_dist_le {m k : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) (c : Fin m → ℝ) {L : ℝ} (hL : 0 ≤ L) (hA : ∀ i, ∑ j, |A i j| ≤ L) (u v : Fin k → ℝ) : dist (A *ᵥ u + c) (A *ᵥ v + c) ≤ L * dist u v
+theorem round_dist_le {m : ℕ} (v : Fin m → ℝ) : dist (fun p => ((round (v p) : ℤ) : ℝ)) v ≤ 1 / 2
+theorem round_jump : dist ((round (51 / 100 : ℝ) : ℤ) : ℝ) ((round (49 / 100 : ℝ) : ℤ) : ℝ) = 1 ∧ dist (51 / 100 : ℝ) (49 / 100) = 1 / 50
+theorem postcomp_dist_le {m : ℕ} (φ : ℝ → ℝ) (hφ : ∀ r q, |φ r - φ q| ≤ |r - q|) (u v : Fin m → ℝ) : dist (fun p => φ (u p)) (fun p => φ (v p)) ≤ dist u v
+theorem clamp_nonexpansive (lo hi r q : ℝ) : |max lo (min hi r) - max lo (min hi q)| ≤ |r - q|
+theorem stack_instance : checkBound 0 [1, 1/2, 1/2] [1, 3, 1] 4 = true
+theorem stack_swapped_refused : checkBound 0 [1, 1/2, 1/2] [1, 1, 3] 4 = false
+theorem stack_dropped_refused : checkBound 0 [1, 1/2] [1, 3] 4 = false
+theorem sharpen_factor : checkFactor [-1/2, 2, -1/2] 3 = true
+theorem sharpen_factor_refused : checkFactor [-1/2, 2, -1/2] 1 = false
+def ring8 (p : Fin 8) (j : Fin 3) : Fin 8 := ⟨(p.val + j.val + 7) % 8, Nat.mod_lt _ (by decide)⟩
+theorem dist_eq_of_attained {m : ℕ} (u v : Fin m → ℝ) (r : ℝ) (hr : 0 ≤ r) (h : ∀ p, |u p - v p| ≤ r) (p₀ : Fin m) (h0 : |u p₀ - v p₀| = r) : dist u v = r
+theorem sharpen_attains : dist (![1, -1, 1, -1, 1, -1, 1, -1] : Fin 8 → ℝ) 0 = 1 ∧ dist (stencil ![-1/2, 2, -1/2] ring8 0 (![1, -1, 1, -1, 1, -1, 1, -1] : Fin 8 → ℝ)) (stencil ![-1/2, 2, -1/2] ring8 0 0) = 3
+end Custodes.Imaging
+sha256 of this text with its proofs: ffd42efddcc5470545598aa3e45e1f9a2eb65afa33295cedf96abf8c6b873d20
