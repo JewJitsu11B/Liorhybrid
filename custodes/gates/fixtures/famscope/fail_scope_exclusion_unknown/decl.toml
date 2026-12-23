@@ -242,7 +242,26 @@ limits = [
   "IIA is encoded over every pair of profiles only (decision 1); the CNF's meaning is certified by arrowCNF_sound in Lean, never by a Python encoder (decision 2)",
 ]
 
-# Documents the arrow-base-scope rule reads: what the project publishes. The plans are working notes (one of
+# ---- Library families (v0.1.9 step 0d): theorems of the Lean library with a scope rule and no registry spec, since no
+# finite certificate states them. famscope_check.py (check_library_families) holds each declared theorem to the text of
+# the module (it checks no proof), the planted faults to the re-check script and the rule to
+# custodes_cert/scope_rules.py; the two theorem lists are the ones the rule reads (tests/test_image_dynamics.py compares them).
+
+[[library_family]]
+id = "image_dynamics"
+module = "lean/Custodes/Dynamics/ImageDynamics.lean"
+theorems = ["image_eq_of_proportional", "image_eq_iff_grid", "image_count"]
+clock_theorems = ["speed_diag", "accel_diag", "curve_ne_diag", "curve_ne_11_22"]
+recheck = "python/check_image_dynamics.py"
+scope_rule = "image-not-dynamics"
+claims = "The curves (cos at, sin bt) with positive proportional frequencies have the same image; for frequencies in 1..5 no others do, so the 25 curves have 19 images; the curve (cos nt, sin nt) has speed n and acceleration n^2 at every time."
+limits = [
+  "equal images do not make equal dynamics: a document that cites an image theorem for the same process, dynamics, trajectory or history must cite a clock theorem (image-not-dynamics)",
+  "the inequality of images and the count are proved for frequencies in 1..5 only",
+  "the rule reads one paragraph at a time and a fixed list of phrases; it is a floor, not a proof about a document",
+]
+
+# Documents the scope rules (arrow-base-scope, image-not-dynamics) read: what the project publishes. The plans are working notes (one of
 # them states the rule itself) and the deprecated manuals are frozen; fixtures plant their own texts.
 [scope_texts]
 include = ["*.md", "docs/**/*.md", "docs/**/*.tex"]

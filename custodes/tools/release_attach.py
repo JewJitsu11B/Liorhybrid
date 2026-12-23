@@ -52,7 +52,7 @@ def plan(root: Path, report_dir: Path, dists: Path, repo: str, target: str) -> t
     the receipt's commit_tree, so a wrong target is refused there."""
     rp, jp = report_dir / "receipt.json", report_dir / "report.json"
     try:
-        commit = str(json.loads(rp.read_bytes()).get("commit", ""))
+        commit = str(releasegate.read_object(rp).get("commit", ""))
     except (OSError, ValueError) as e:
         return [f"receipt unreadable: {e}"], []
     probs = releasegate.problems(rp, jp, root, commit, dists)
