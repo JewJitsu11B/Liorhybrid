@@ -1,8 +1,9 @@
 """The CI job (.github/workflows/custodes-ci.yml running tools/ci_pytest.sh): mypy and Pyright as the battery runs
 them, then pytest without the tests that need a Lean build, a GPU or a signing key (tests/ci_needs.toml, applied by
 tests/conftest.py). The list names only real files and tests, with a reason and a declared marker; the job's marker
-expression deselects exactly those markers. Sabotage: an unknown marker in the list is refused, and a listed file
-is no longer deselected once its entry is removed."""
+expression deselects exactly those markers. A test marked lean_kernel is listed or skips itself where lake is missing
+(three that did neither failed the job of 23 Dec 2026 after 38 minutes). Sabotage: an unknown marker in the list is
+refused, a listed file is no longer deselected once its entry is removed, and an unlisted Lean test is named."""
 from __future__ import annotations
 
 import ast
@@ -51,6 +52,56 @@ def test_listed_files_and_tests_exist_with_reasons() -> None:
                    if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")}
         funcs = {t.split("[", 1)[0] for t in only}
         assert funcs <= defined, (name, sorted(funcs - defined))
+
+
+def lean_tests_the_job_would_run(source: str, listed: frozenset[str]) -> list[str]:
+    """The tests of one file that are marked lean_kernel, are not listed and do not skip themselves without lake.
+    A mark counts whether it stands on the test, in pytestmark, or behind a name the file gives it."""
+    tree = ast.parse(source)
+    named = {t.id: ast.unparse(n.value) for n in tree.body if isinstance(n, ast.Assign)
+             for t in n.targets if isinstance(t, ast.Name)}
+
+    def text(mark: ast.expr) -> list[str]:
+        return [ast.unparse(mark), *(named[n.id] for n in ast.walk(mark) if isinstance(n, ast.Name) and n.id in named)]
+
+    whole = [m for n in tree.body if isinstance(n, ast.Assign)
+             and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in n.targets) for m in text(n.value)]
+    out: list[str] = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.FunctionDef) and n.name.startswith("test_") and n.name not in listed:
+            marks = "\n".join(whole + [m for d in n.decorator_list for m in text(d)])
+            if "mark.lean_kernel" in marks and not re.search(r"mark\.skipif\([^\n]*'lake'", marks):
+                out.append(n.name)
+    return sorted(out)
+
+
+def test_no_lean_test_reaches_the_job() -> None:
+    """The runner has no Lean toolchain: a test that starts it there fails after the whole suite has run."""
+    needs = conftest.ci_needs()
+    found: dict[str, list[str]] = {}
+    for p in sorted((REPO / "tests").glob("test_*.py")):
+        _, _, only = needs.get(p.name, ("", "", frozenset({"none"})))
+        if only and (left := lean_tests_the_job_would_run(p.read_text(encoding="utf-8"), only)):
+            found[p.name] = left
+    assert found == {}
+
+
+def test_sabotage_unlisted_lean_test_is_named() -> None:
+    """Each way of marking: named when nothing keeps the test off the runner, silent when it skips itself."""
+    skip = 'needs_lean = pytest.mark.skipif(not (Path(ELAN_BIN) / "lake").exists(), reason="no Lean")\n'
+    other = 'needs_ssh = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="no ssh-keygen")\n'
+    body = "def test_a() -> None:\n    pass\n"
+    bare = "@pytest.mark.lean_kernel\n" + body
+    for source, want in [(bare, ["test_a"]), (body, []), (skip + "@needs_lean\n" + bare, []),
+                         (skip + bare, ["test_a"]), (other + "@needs_ssh\n" + bare, ["test_a"]),
+                         ("pytestmark = pytest.mark.lean_kernel\n" + body, ["test_a"]),
+                         (skip + "pytestmark = [pytest.mark.lean_kernel, needs_lean]\n" + body, []),
+                         ("kernel = pytest.mark.lean_kernel\n@kernel\n" + body, ["test_a"])]:
+        assert lean_tests_the_job_would_run(source, frozenset()) == want, source
+        assert lean_tests_the_job_would_run(source, frozenset({"test_a"})) == [], source
+    real = (REPO / "tests" / "test_header_compare.py").read_text(encoding="utf-8")
+    assert lean_tests_the_job_would_run(real, frozenset()) == [
+        "test_a_theorem_name_in_two_modules_does_not_hide_a_difference", "test_planted_differences_are_found"]
 
 
 def test_lock_pins_the_battery_checkers() -> None:

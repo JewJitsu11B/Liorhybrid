@@ -59,6 +59,7 @@ def test_copy_detects_chance(f: cc.Kernel) -> None:
 def test_stochastic_rejects() -> None:
     assert not cc.is_stochastic(((Fr(1, 2), Fr(1, 3)),))
     assert not cc.is_stochastic(((Fr(3, 2), Fr(-1, 2)),))
+    assert not cc.is_stochastic(((Fr(1), Fr(0)), (Fr(1, 2), Fr(1, 3))))
     assert cc.is_stochastic(((Fr(1), Fr(0)),))
     assert cc.commutes_with_copy(((Fr(0), Fr(1)), (Fr(1), Fr(0))))
 
@@ -379,7 +380,7 @@ def test_arb_false_share_limit() -> None:
 
 
 def test_arb_sobel_size() -> None:
-    """With both effects zero the statistic is half a standard normal; its size at the nominal 5 percent cutoff q."""
+    """With both effects zero the statistic is half a standard normal; how often it passes the nominal 5 percent cutoff q."""
     low, high = arb(1959963) / 10**6, arb(1959965) / 10**6
     root = arb(2).sqrt()
     assert (low / root).erfc() > arb(1) / 20 > (high / root).erfc()

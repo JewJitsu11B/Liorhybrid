@@ -97,7 +97,8 @@ def test_the_planted_mutation_run_is_judged_by_its_own_mutants(tmp_path: Path) -
     other = [f"custodes_cert.emit.x_f{i}__mutmut_1" for i in range(500)]
     stage = tmp_path / "stage_fault"
 
-    def fake_stage(st: Path, jobs: int, fresh: bool, globs: list[str], plant: str | None) -> tuple[list[str], int, str]:
+    def fake_stage(st: Path, jobs: int, fresh: bool, globs: list[str], plant: str | None,
+                   mutate: str | None) -> tuple[list[str], int, str]:
         st.mkdir(parents=True, exist_ok=True)
         lines = ["Mutants:"] + [f"    {n}: {'survived' if i == 0 else 'killed'}" for i, n in enumerate(names)]
         lines += [f"    {n}: not checked" for n in other]

@@ -2,13 +2,13 @@
  "schema": "custodes.key-golden/1",
  "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
  "keys": {
-  "g3.pathb.cert.G3Cert0": "a63994e3c683da383ca38e2468fb18d65d364044cf756a5a6bef3405e59a7b40",
-  "g3.pathb.fallback.Top": "addecfe265bf2ab9f09e13f18c65e21f4ca7f0770b15c4a7ca7854cf749e0b0f",
-  "g3.pathb.library.Lib": "597b57794fc5b5a6f34b8f5a4d172faba7bfb584d73d973d5cc6c11c1653f317",
-  "g3.pathb.library.Lib.A": "9ea4b78155e7be485a4c3a0abcf1b12a0bb5be384ddeff67fac8b032ed9b0010",
-  "g3.unit.cert": "5db88cd9d171e6c099b5a044cad92f89115d83c575ae2ed69922d2a4f32fa039",
-  "g3.unit.fallback": "38e32ec1d4702cf977de6b264f37bb6324882a1c76e5205f7e823c2f4824d3a4",
-  "g3.unit.library": "1b0711db7e6cbc3b711a4337c6b5e082396050f630006c45da9c59a014b18bb6",
+  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "9845e4b2fdf1d556e57844d861063c8d172b79d982bd09a5db4950e2a47cf5bb",
+  "g3.pathb.fallback.Top": "047963322206c3f0c51855e9cac897f72298536d8009c504b21631d43d34aa6c",
+  "g3.pathb.library.Lib": "759923260b3a59c372fe39ece410f6aa2194282f597494cfd96746f633dada1a",
+  "g3.pathb.library.Lib.A": "219b39439c1171769c3cda24358a8ca24368a9b2b01dcad4f7abc590881eb79f",
+  "g3.unit.cert": "6800f734ae0f3300282266074caa3d650269dd2cb7fcab80231d1455b7c9ffa6",
+  "g3.unit.fallback": "34a7346221d2e7bbf34f815427a64735697b4e449fbc3c4aba5b08f02a2ae176",
+  "g3.unit.library": "91055576e2174ba9c5aaced227185ec9f9444419511fc7d1ce526a293d86dd55",
   "selftest.input_names": "65073d91da629e534aff0b8b67222c71e74114aa59ed943469354ac8c38d1174",
   "selftest.key": "148c3f697e7d878b9eb2834d2395881206aa08d1f2d77df2ba5b92e81a67fc72"
  },
@@ -79,6 +79,39 @@
    ],
    "date": "2026-12-22T10:18:02+00:00",
    "reason": "v0.1.9 step K1, repair after the adversarial check: the import closure follows the imports recorded in each .olean file, which are the ones Lean loads, and widens to every .olean when the source is missing or names others; an import that is not read whole (a symbol or a quoted name directly beside it) widens the key instead of being dropped. No compat rule: keys of the previous scheme could miss a loaded module, so old records are recomputed once."
+  },
+  {
+   "kind": "key_break",
+   "previous": "1653eedd2736d14db711922b9f532d081abc3affa3d752e898a90c39dd28fa6a",
+   "keys_sha": "0ee49231008b49210893e9ad5a81492cea8b43d21a0518708ba20b54d7de3ef4",
+   "changed": [
+    "g3.pathb.cert.G3Cert0",
+    "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-22T16:23:28+00:00",
+   "reason": "step K2 (v0.1.9): a certificate or standalone file is named by the sha256 of the source compiled, no longer by its position in the sorted list, so adding, removing or renaming another one re-keys none; an emitted certificate imports only the modules its spec declares (emit.IMPORTS), so an unrelated library module re-keys none. The checking code changed with the naming, so every unit and path B key changes once; old records stay valid evidence for the sources they name and simply do not match, nothing is deleted."
+  },
+  {
+   "kind": "key_break",
+   "previous": "0ee49231008b49210893e9ad5a81492cea8b43d21a0518708ba20b54d7de3ef4",
+   "keys_sha": "03b4746fcb3051e98946efbf1fe72745681073647515ff11e858d9dc8b04cc5a",
+   "changed": [
+    "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-22T17:49:33+00:00",
+   "reason": "step K2 (v0.1.9), repair of store_unit: the label of another unit's cache is read once, and a folder that a unit running beside this one has just removed is passed over; before, the FileNotFoundError left the unit without its record and it was checked again. store_unit is keyed checking code, so every unit and path B key changes; no rule is written because no record exists under the keys of the previous entry, which has not been released."
   }
  ]
 }
