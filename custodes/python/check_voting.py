@@ -3,8 +3,9 @@
 code with custodes_cert (neither the producer custodes_cert.voting nor the spec decoders) and none with the
 Lean checker (lean/Custodes/Social/Voting.lean).
 
-Every profile is expanded from its ballots and counts, every ballot is checked to be a ranking of all n
-alternatives, and the pairwise tally T[a][b] (voters ranking a above b) is recomputed from the rank tables.
+Every profile is expanded from its ballots and counts (at most 100 voters, checked first), every ballot is
+checked to be a ranking of all n alternatives, and the pairwise tally T[a][b] (voters ranking a above b) is
+recomputed from the rank tables.
 Each claim is then DECIDED WITHOUT READING THE WITNESS:
 
   Q.vote_condorcet_winner   search every alternative for one with T[a][b] > T[b][a] against all others
@@ -32,6 +33,7 @@ from pathlib import Path
 from typing import Any, cast
 
 MAX_N = 6
+MAX_VOTERS = 100
 npass = nfail = 0
 
 
@@ -136,6 +138,9 @@ def check(path: Path) -> None:
     counts_ok = counts is not None and len(counts) == len(rows) and all(k >= 0 for k in counts)
     ok(f"{tag}: counts are nonnegative integers, one per ballot", counts_ok)
     if not (entries_ok and counts is not None and counts_ok):
+        return
+    if sum(counts) > MAX_VOTERS:         # before the expansion: a count of 2^63 would fill the memory
+        ok(f"{tag}: the profile has at most {MAX_VOTERS} voters", False)
         return
     profile = [b for b, k in zip(ballots, counts) for _ in range(k)]
     if not profile:

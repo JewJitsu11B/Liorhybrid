@@ -57,6 +57,22 @@ def test_recheck_shares_no_code() -> None:
     assert not re.search(r"^\s*(from|import)\s+custodes_cert", src, re.M)
 
 
+@pytest.mark.parametrize("counts, voters_ok", [
+    ([49, 51, 0], True), ([50, 51, 0], False), ([0, 2**63, 0], False), ([0, 0, 2**64], False),
+    ([2**63, 2**64, 2**63], False)], ids=["100", "101", "2^63", "2^64", "both"])
+def test_recheck_bounds_the_voters_before_it_expands_them(tmp_path: Path, counts: list[int], voters_ok: bool) -> None:
+    """The claim is true for all of these counts (1 beats 0 and 2), so only the bound refuses. The program runs under a
+    memory limit of 8 GB: without the bound a count of 2^63 fills all the memory there is."""
+    p = tmp_path / "many.json"
+    p.write_text(json.dumps({"spec_id": "Q.vote_condorcet_winner", "data": {
+        "n": 3, "ballots": [[0, 1, 2], [1, 0, 2], [1, 0, 2]], "counts": counts, "x": 1}}), encoding="utf-8")
+    r = subprocess.run(["bash", "-c", 'ulimit -v 8000000 && exec "$0" "$@"', sys.executable, "python/check_voting.py",
+                        str(p)], capture_output=True, text=True, env=ENV, cwd=REPO, timeout=600)
+    want = ((0, "PASS=5 FAIL=0\n") if voters_ok
+            else (1, "FAIL many: the profile has at most 100 voters\nPASS=2 FAIL=1\n"))
+    assert (r.returncode, r.stdout) == want, r.stderr[-600:]
+
+
 def _random_profile(rng: random.Random, n: int, voters: int) -> list[list[int]]:
     perms = [list(p) for p in itertools.permutations(range(n))]
     return [rng.choice(perms) for _ in range(voters)]
