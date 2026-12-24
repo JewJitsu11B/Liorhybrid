@@ -12,7 +12,7 @@ Heartbeats (decision 4, v0.1.8.1 step 14): a `set_option maxHeartbeats N` is all
 certificate module whose sidecar `<Module>.meta.toml` names its generator and declares `max_heartbeats = N`,
 with N at most the ceiling of gates/heartbeat_policy.toml. Each refusal names its rule: heartbeats-undeclared,
 heartbeats-not-generated, heartbeats-mismatch, heartbeats-above-ceiling, heartbeats-bad-sidecar. Declared raises
-are noted in the report (the value belongs in the signed receipt). The scan reads text with comments removed.
+are noted in the report (the value belongs in the signed receipt). The scan reads the code only (gates/lean_text.py).
 
 Emitted certificates (v0.1.8.1 step hb): when the target is the custodes checkout, every certificate JSON matched by
 `[emitted] cert_globs` of the policy is emitted through custodes_cert.emit with the limit its sidecar
@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout
 from gates.common import (ALLOWED_AXIOMS, GateError, Report, Table, all_lean_files,  # noqa: E402
                           glob_files, lib_modules, load_target, main_wrapper, run_audit,
                           run_audit_file, target_arg, toml_loads, TOMLDecodeError)
+from gates.lean_text import code_only  # noqa: E402
 
 
 def check_decls(rep: Report, decls: list[Table], where: str) -> None:
@@ -67,26 +68,8 @@ _HB = re.compile(r"\bset_option\s+maxHeartbeats\s+([^\s)]+)")
 
 
 def strip_lean_comments(text: str) -> str:
-    """The text with `--` line comments and (nested) `/- -/` block comments, doc comments included, removed."""
-    out: list[str] = []
-    i, depth, n = 0, 0, len(text)
-    while i < n:
-        if text.startswith("/-", i):
-            depth += 1
-            i += 2
-        elif depth and text.startswith("-/", i):
-            depth -= 1
-            i += 2
-        elif depth:
-            out.append("\n" if text[i] == "\n" else "")
-            i += 1
-        elif text.startswith("--", i):
-            j = text.find("\n", i)
-            i = n if j < 0 else j
-        else:
-            out.append(text[i])
-            i += 1
-    return "".join(out)
+    """The code of a Lean source, as G1 reads it: comments, string and character literals as spaces."""
+    return code_only(text)
 
 
 def load_heartbeat_policy(path: Path = HEARTBEAT_POLICY) -> int:
@@ -308,6 +291,7 @@ def gate() -> int:
                     total_thms += sum(d["kind"] == "theorem" for d in r["decls"])
         rep.note(f"library modules: {len(mods)}; standalone files: {len(standalone)}")
 
+    t.refuse_empty(rep, "declarations", total_decls, "no declaration was audited")
     rep.note(f"audited {total_decls} declarations, of which {total_thms} theorems; "
              f"allowed axioms {sorted(ALLOWED_AXIOMS)}")
     return rep.finish()

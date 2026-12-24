@@ -9,6 +9,8 @@ certified in one project is certified in every project that exports the same con
 A bundle is imported only if all of these hold, else it is refused with the reason:
 - its signature verifies against keys/allowed_signers for custodes.declcert/1 ("bad signature");
 - every key recomputes from its rows (declcert.check_bundle);
+- its hashes cover what today's cover (declcert.FACTS); there is no translation, since what an earlier scheme left
+  out of a hash cannot be read back from it;
 - its toolchain and its three kernel pins equal today's ("hash mismatch");
 - both kernel verdicts in its header are PASS;
 - its policy is today's policy fingerprint, or absent (a bundle written before the ledger: see POLICY_NOTE).
@@ -92,6 +94,8 @@ def check(path: Path, keys_root: Path, toolchain: str, pins: Mapping[str, str], 
     if isinstance(got, str):
         return f"inconsistent: {got}"
     header, keys = got
+    if (old := declcert.facts_problem(header)) is not None:
+        return old
     if header.get("toolchain") != toolchain:
         return f"hash mismatch: toolchain {header.get('toolchain')!r}, today {toolchain!r}"
     hp = cast(dict[str, object], header.get("pins", {}))
@@ -167,8 +171,8 @@ def audit(lg: declledger.Ledger, policy: str) -> list[tuple[str, str]]:
     its rows (type and value hashes, dependency keys, toolchain, pins), under the file's own policy or, for a
     pre-ledger bundle, under `policy` (as seeding did), and require every cert entry pointing at that batch to be
     one of them. Returns (key, reason) for every mismatch; no kernel runs. The chain and the signed head were
-    verified when `lg` was opened; a file that no longer hashes to its batch entry is left to the plan, which
-    already refuses it."""
+    verified when `lg` was opened; a file that no longer hashes to its batch entry is left to Ledger.reuse_problem,
+    which refuses its keys wherever one is used."""
     by_batch: dict[int, list[str]] = {}
     for k, (_, b) in lg.certs.items():
         by_batch.setdefault(b, []).append(k)
@@ -190,6 +194,8 @@ def audit(lg: declledger.Ledger, policy: str) -> list[tuple[str, str]]:
             continue
         header, recomputed = got
         pol = header.get("policy")
+        if pol is None and declcert.facts_problem(header) is not None:
+            continue        # seeded under the policy of its day, which the file does not name; no key of today equals one
         if pol is None:
             pins = {str(a): str(v) for a, v in cast(dict[str, object], header["pins"]).items()}
             computed = set(translate(p, str(header["toolchain"]), pins, policy)[0].values())

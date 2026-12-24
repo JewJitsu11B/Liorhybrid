@@ -6,8 +6,8 @@ lookup that misses under the new key may accept such a record, read-only, under 
 
   (a) the ledger verified when it was opened, exactly as gates/g3_replay.py `release_covered` demands (signed head
       against keys/allowed_signers with keys/revoked, hash chain, checkpoints), and the record is alive: its key is
-      not revoked, its record file hashes to the ledger entry, every node key it names is alive and its cached
-      export files hash to the record;
+      not revoked, its record file hashes to the ledger entry, every node key it names is alive with its certificate
+      file intact and its cached export files hash to the record;
   (b) every input of the new key is provably identical to the record's inputs. The old key is recomputed from
       today's inputs under the old definition; only a record whose key equals it is considered, so (sha256
       preimage) its modules, emitted sources, .olean content and policy are today's. The one input the two
@@ -17,6 +17,9 @@ lookup that misses under the new key may accept such a record, read-only, under 
       provable code input and is not accepted. The one exception is a pair of code versions admitted by WRAPPER_RULES
       with a signed passing regression result (`result_problem`); for exactly that pair, records that name their code
       by syntax trees, as every record since PR 107 does, are looked up as well.
+
+A change of what the declaration hashes cover (declcert.FACTS) has no rule here and can have none: the scheme is in the
+policy, the old keys are recomputed with today's policy, and so no record of an earlier scheme is ever found.
 
 Nothing is written: no ledger line, no record file, no pin. A record accepted this way is reported as
 "reused (compat: old-scheme record <key>)"; REUSED is never PASS. This module is outside every reuse key: it is not
@@ -402,9 +405,9 @@ class G3Compat:
         if rec.get("key") != old or not isinstance(nodes, list) or not isinstance(rec.get("decls"), int) \
                 or not isinstance(files, dict):
             return f"record {rel} is malformed"
-        dead = [k for k in cast(list[object], nodes) if not self.lg.alive(str(k))]
+        dead = [why for k in cast(list[object], nodes) if (why := self.lg.reuse_problem(str(k))) is not None]
         if dead:
-            return f"{len(dead)} node key(s) of the record are not alive"
+            return f"{len(dead)} node key(s) of the record do not count: {dead[0]}"
         fl = cast(dict[str, object], files)
         cdir = self.store / "exports" / old
         for nm in CACHED:

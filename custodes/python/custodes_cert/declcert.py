@@ -17,7 +17,7 @@ component). Members of a node share its key. Any change to a dependency changes 
 
 Bundle: `$CUSTODES_ALEXANDRIA/decls/<closure_sha256>.jsonl` (default ~/.cache/custodes/alexandria; a folder
 inside the checkout is refused). Line 1 is the header (schema, unit, run, toolchain, pins, packages,
-closure_sha256, both kernel verdicts, date, declaration count); then one line per declaration: name (its
+closure_sha256, both kernel verdicts, date, declaration count, and what the hashes cover: FACTS); then one line per declaration: name (its
 components), kind, type_hash, value_hash, deps (keys), key. Written atomically. Signed beside it as
 `<file>.sig` under the namespace custodes.declcert/1 when a signing key is configured.
 
@@ -40,6 +40,13 @@ from typing import cast
 from custodes_cert import sign
 
 SCHEMA = "custodes.declcert/1"
+# What a row's two hashes cover, by the name of the scheme: raised whenever gates/g3_replay.py digest_export or
+# export_deps covers more or spells it differently. /1 (v0.1.8 to v0.1.9, never written down in a bundle) left out the
+# universe parameters and every other fact beside type and value. The name is in the policy fingerprint, and through it
+# in every node, unit and path B key of the ledger; a bundle says it in its header. SCHEMA and node_key stay as they
+# are on purpose: a checkout of an earlier version audits every bundle of the shared store and revokes, for good, the
+# keys of one whose keys do not recompute by its own rule.
+FACTS = "custodes.declfacts/2"
 KIND = "declcert"                      # the sign.NAMESPACES entry
 PIN_NAMES = ("lean", "leanchecker", "nanoda_bin")
 
@@ -216,7 +223,7 @@ def write_bundle(store: Path, checkout: Path, header: Mapping[str, object], fact
     for k, ms in groups.items():
         inside = set(ms)
         deps_of[k] = sorted({keys[x] for m in ms for x in facts[m].deps if x not in inside} - {k})
-    lines = [canonical({**header, "schema": SCHEMA, "decl_count": len(keys)})]
+    lines = [canonical({**header, "schema": SCHEMA, "facts": FACTS, "decl_count": len(keys)})]
     for n in sorted(keys, key=lambda n: (dotted(n), json.dumps(n))):
         f = facts[n]
         lines.append(canonical({"name": list(n), "kind": f.kind, "type_hash": f.type_hash,
@@ -279,6 +286,12 @@ def check_bundle(path: Path) -> tuple[Json, dict[str, set[str]]] | str:
     return header, out
 
 
+def facts_problem(header: Mapping[str, object]) -> str | None:
+    """None if the bundle's hashes cover what today's cover, else why its keys certify nothing today."""
+    got = header.get("facts")
+    return None if got == FACTS else f"its hashes follow {got or 'an earlier scheme'}, not {FACTS}"
+
+
 @dataclass
 class Index:
     """Declarations certified by the bundles that hold: key -> dotted names."""
@@ -307,6 +320,9 @@ class Index:
                 ix.ignored.append((p, f"inconsistent: {got}"))
                 continue
             header, keys = got
+            if (old := facts_problem(header)) is not None:
+                ix.ignored.append((p, old))
+                continue
             if run is not None and header.get("run") != run:
                 ix.ignored.append((p, f"written in another run (run {header.get('run')!r}, not this run "
                                       f"{run!r}); a release run certifies only what it checked itself"))

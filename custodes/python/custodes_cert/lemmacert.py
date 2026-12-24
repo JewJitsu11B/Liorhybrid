@@ -303,7 +303,7 @@ def main (args : List String) : IO UInt32 := do
 
 def imitated(axioms: Iterable[tuple[str | int, ...]]) -> list[str]:
     """Axioms that are only written like a permitted one: `axiom «Quot.sound» : False` has a name of one part. Gate G3
-    compares the text, and its companions G1 and G2, which refuse every `axiom` of a project, do not run here."""
+    refuses it too since v0.1.9.1; this says why, also for an axiom that G3 would let pass as a certified theorem."""
     own = {tuple(a.split(".")) for a in ALLOWED_AXIOMS}
     return sorted(".".join(f"«{x}»" if "." in str(x) else str(x) for x in n) for n in axioms
                   if n not in own and ".".join(map(str, n)) in ALLOWED_AXIOMS)

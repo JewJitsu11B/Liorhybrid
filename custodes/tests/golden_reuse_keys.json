@@ -2,13 +2,13 @@
  "schema": "custodes.key-golden/1",
  "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
  "keys": {
-  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "9845e4b2fdf1d556e57844d861063c8d172b79d982bd09a5db4950e2a47cf5bb",
-  "g3.pathb.fallback.Top": "047963322206c3f0c51855e9cac897f72298536d8009c504b21631d43d34aa6c",
-  "g3.pathb.library.Lib": "759923260b3a59c372fe39ece410f6aa2194282f597494cfd96746f633dada1a",
-  "g3.pathb.library.Lib.A": "219b39439c1171769c3cda24358a8ca24368a9b2b01dcad4f7abc590881eb79f",
-  "g3.unit.cert": "6800f734ae0f3300282266074caa3d650269dd2cb7fcab80231d1455b7c9ffa6",
-  "g3.unit.fallback": "34a7346221d2e7bbf34f815427a64735697b4e449fbc3c4aba5b08f02a2ae176",
-  "g3.unit.library": "91055576e2174ba9c5aaced227185ec9f9444419511fc7d1ce526a293d86dd55",
+  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "4251b763ba8fe8093001359379d32d57a80aa7621f4d3f46aaa5a313f041feef",
+  "g3.pathb.fallback.Top": "ef947956199397f8fb08ae37b98c73665129da0aa83216b1ce786bab07e66f33",
+  "g3.pathb.library.Lib": "b5474655e33c61ee9ba8e7d47e5136a225937b42a4dd46fcf7ab0168249d163d",
+  "g3.pathb.library.Lib.A": "49e25737a9021d503341ab35ea0e2f9396840ba93edb1aa798450124f2e03fa7",
+  "g3.unit.cert": "aea9a63372121f2c976d1876a624e6c0acef6f2f75b5ac1a803cc5deffa57f65",
+  "g3.unit.fallback": "c1a13b55066ec61c26db86eb5886ec2a9a53512a5f1107c3a1cb491c8361d33f",
+  "g3.unit.library": "3e408e3f0bb2c8f75da6c703f3381357d7d74b18a4f934afeca05aae9f0aa3a0",
   "selftest.input_names": "fdbb39273c06005ffed12a7947dd83e27e702fe7a63ac2f6ebde1810d5c769cc",
   "selftest.key": "8ddf7827733b274aea11dba66d0e57ced44028332c8f94bfd09839c7e20b1782"
  },
@@ -123,6 +123,22 @@
    ],
    "date": "2026-12-23T11:06:03+00:00",
    "reason": "Pinning audit item 10: two new inputs of the self-test, the hashed lock of the sympy and mpmath of Cadabra2 (tools/independent/cadabra/requirements-py312.txt) and the script that installs them (build_env.sh; the install command was in cadabra/run.sh, an input already). A record made before does not hold the hash of either and does not say which sympy its Cadabra confirmation ran with, and the Python lock, cadabra/run.sh and tools/selftest_sample.py changed as well, so no compat rule can show it equal; the self-test runs in full once. The keys of G3 do not change."
+  },
+  {
+   "kind": "key_break",
+   "previous": "97f5e83b780504be87906f2cdaf0209635805762fe498796645e0960d3be26f4",
+   "keys_sha": "70c8af90b7b7804c3cd1e542f3f1a3041cf7a89aa9f4713371add454d2dfc6d2",
+   "changed": [
+    "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-24T21:08:09+00:00",
+   "reason": "declaration hashes cover the universe parameters and every other field of a declaration (custodes.declfacts/2, v0.1.9.1); the owner decided that every declaration is checked once more under the new key"
   }
  ]
 }

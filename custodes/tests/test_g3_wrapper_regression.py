@@ -69,6 +69,10 @@ def load_old() -> ModuleType:
     mod = importlib.util.module_from_spec(spec)
     sys.modules["g3_replay_ae804d5"] = mod
     spec.loader.exec_module(mod)
+    # v0.1.9.1 (custodes.declfacts/2) changed on purpose what a declaration's hashes and dependencies cover, so every key
+    # differs from ae804d5's; tests/test_reuse_key_coverage.py checks that. Given today's two functions, everything else
+    # check_export does is still compared with ae804d5.
+    mod.__dict__.update(digest_export=g3new.digest_export, export_deps=g3new.export_deps)
     return mod
 
 
@@ -477,6 +481,10 @@ K2_NAMES = [
     ("clash_free_batches(host, fd, ordered)", "clash_free_batches(host, fd, file_mods)"),
     ("{m: texts[m] for m, _ in batch}", '{m: p.read_text(encoding="utf-8") for m, p in batch}'),
     ("            seen: dict[str, str] = {}\n            for p in files:\n", "            for i, p in enumerate(files):\n"),
+    # v0.1.9.1: a unit reused whole and the last look of a release ask for the certificate files too (Ledger.reuse_problem)
+    ("dead = {k: why for k in sorted(nodes) if (why := lrun.lg.reuse_problem(k)) is not None}",
+     "dead = [k for k in nodes if not lrun.lg.alive(k)]"),
+    ("if lg.reuse_problem(k) is not None:", "if not lg.alive(k):"),
     ("""                mod = content_module("G3Cert", src)
                 if mod in seen:
                     rep.note(f"cert {p.name}: the same source as cert {seen[mod]}, checked once")
