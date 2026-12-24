@@ -278,7 +278,7 @@ def main(argv: list[str]) -> int:
               file=sys.stderr)
         return 2
     try:
-        cert = json.loads(Path(argv[0]).read_text())
+        cert = schema.loads(Path(argv[0]).read_text())
     except Exception as e:  # malformed JSON is an ERROR, never a pass
         print(json.dumps({"verdict": "ERROR", "reason": f"json: {e}"}))
         return 2

@@ -34,7 +34,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
-from . import leansetup
+from . import leansetup, schema
 
 DATA = Path(__file__).resolve().parent / "data" / "workspace"
 # the examples init copies into targets/, from the self-test's known-correct certificates: a determinant (Q.det) and
@@ -163,7 +163,7 @@ def check(root: Path, layer: str) -> int:
     passed = failed = errors = none = 0
     for p in certs:
         try:
-            cert: object = json.loads(p.read_text(encoding="utf-8"))
+            cert: object = schema.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:
             print(f"FAIL {p.relative_to(root)}: not JSON: {e}")
             failed += 1

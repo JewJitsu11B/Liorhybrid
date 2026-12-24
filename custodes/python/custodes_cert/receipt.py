@@ -40,6 +40,7 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
@@ -56,6 +57,7 @@ OPTIONAL_KEYS = ("max_heartbeats", "declledger_head", "environment", "target",
                  "commit", "commit_tree", "commit_clean", "policy_inputs", "release_artifacts")
 LATEST_REL = Path(".custodiet") / "receipt.json"
 ALWAYS_EXCLUDED = (".custodiet",)
+REPORT_DIRS = ("custodiet-report", "smoke-report")   # the runner's default report folder; the smoke lane's until v0.1.9.1
 JsonObj = dict[str, Any]
 
 
@@ -66,6 +68,19 @@ def exclusions(root: Path, report_dir: Path) -> tuple[str, ...]:
     except ValueError:
         pass
     return tuple(out)
+
+
+def left_reports(root: Path, exclude: tuple[str, ...]) -> list[str]:
+    """Report folders of earlier runs that the tree hash of this run would count. git does not ignore them and they are
+    not left out of the hash either: a place the hash does not see is a place to hide a file. So a run beside one is
+    refused (preflight.check_tree), or the hash it signs is that of no clean checkout."""
+    r = subprocess.run(["git", "-C", str(root), "ls-files", "-o", "--exclude-standard", "-z", "--", *REPORT_DIRS],
+                       capture_output=True, timeout=120, stdin=subprocess.DEVNULL, check=False)
+    if r.returncode != 0:
+        raise treehash.TreeHashError(f"git ls-files failed in {root}: {r.stderr.decode(errors='replace').strip()[:200]}")
+    left = [p for p in r.stdout.decode("utf-8", errors="surrogateescape").split("\0")
+            if p and not any(p == x or p.startswith(x + "/") for x in exclude)]
+    return [d for d in REPORT_DIRS if any(p.startswith(d + "/") for p in left)]
 
 
 def toolchain(root: Path) -> str:

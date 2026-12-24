@@ -551,7 +551,12 @@ def locate(cert: object) -> list[ErrorItem]:
     return errs
 
 
+UNREADABLE = "__unreadable__"   # the one key of what `_load` returns for a file it could not read
+
+
 def _validate(cert: object) -> tuple[bool, list[ErrorItem]]:
+    if schema.is_obj(cert) and list(cert) == [UNREADABLE]:
+        return False, [_err(str(cert[UNREADABLE]), "$")]
     errs = locate(cert)
     if errs:
         return False, errs
@@ -800,10 +805,11 @@ def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | 
 # ------------------------------------------------------------------ command line
 
 def _load(path: str) -> object:
+    """The file's content, or why it cannot be read, which `_validate` reports as its one error."""
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        return schema.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as ex:
-        return {"__unreadable__": f"{type(ex).__name__}: {ex}"}
+        return {UNREADABLE: f"{type(ex).__name__}: {ex}"}
 
 
 def dispatch(argv: list[str]) -> Response:

@@ -550,6 +550,11 @@ def _check(cid: str, kind: str, verdict: str, elapsed: float, detail: str, limit
     return {"id": cid, "kind": kind, "verdict": verdict, "elapsed_s": round(elapsed, 1), "detail": detail[:limit]}
 
 
+def default_report_dir(root: Path) -> Path:
+    """Below .custodiet, which every tree hash leaves out: a receipt kept here does not change the tree it speaks for."""
+    return root / ".custodiet" / "smoke-report"
+
+
 def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
              log: Callable[[str], None] = print) -> tuple[dict[str, Any], int]:
     """Run the lane and return (receipt document, exit code). The static checks run first and stop the lane at the
@@ -561,6 +566,10 @@ def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
     report_dir = report_dir.resolve()
     reg = runner.load_registry(root)
     exclude = _receipt.exclusions(root, report_dir)
+    left = _receipt.left_reports(root, exclude)
+    if left:   # the runner's preflight says the same, but only after the static checks
+        raise runner.PreflightRefused(f"report folder of an earlier run in the checkout: {', '.join(d + '/' for d in left)}; "
+                                      f"the tree hash would count it: move it out of {root} or delete it")
     tree_start = treehash.tree_hash(root, exclude)
     checks: list[Check] = []
     first: dict[str, str] | None = None
@@ -716,7 +725,7 @@ def release_problems(root: Path, path: Path | None, env: Mapping[str, str] | Non
     commit it names is not compared: the tree hash says what was tested, and a merge that changes no file keeps it."""
     env = os.environ if env is None else env
     p = path if path is not None else (Path(env[RECEIPT_ENV]) if env.get(RECEIPT_ENV)
-                                       else root / "smoke-report" / RECEIPT_NAME)
+                                       else default_report_dir(root) / RECEIPT_NAME)
     if not p.is_file():
         return [f"no smoke receipt at {p}: a release run needs the smoke lane passed on this tree "
                 f"(python -m custodes_cert.smoke; --smoke-receipt PATH or ${RECEIPT_ENV})"]
@@ -756,7 +765,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                                  "step's cheap form, fail-fast, in under 15 minutes; writes smoke.receipt.json. "
                                  "Exit 0 all passed, 1 a check failed, 2 setup error.")
     ap.add_argument("--root", help="the checkout (default: found from here)")
-    ap.add_argument("--report-dir", help="where the report, logs and the smoke receipt go (default: smoke-report)")
+    ap.add_argument("--report-dir", help="where the report, logs and the smoke receipt go (default: .custodiet/smoke-report)")
     ap.add_argument("--jobs", type=int, default=DEFAULT_JOBS, help=f"CPU slots (default {DEFAULT_JOBS})")
     ap.add_argument("--verify", metavar="RECEIPT", help="check a smoke receipt against the checkout and exit")
     a = ap.parse_args(argv)
@@ -770,7 +779,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         why = receipt_problem(cast("dict[str, Any]", json.loads(Path(a.verify).read_text(encoding="utf-8"))), root)
         print("ACCEPTED" if why is None else f"REFUSED: {why}")
         return 0 if why is None else 1
-    rd = Path(a.report_dir).resolve() if a.report_dir else root / "smoke-report"
+    rd = Path(a.report_dir).resolve() if a.report_dir else default_report_dir(root)
     try:
         doc, code = run_lane(root, rd, jobs=max(1, min(int(a.jobs), 12)))
     except (runner.RunnerError, treehash.TreeHashError, OSError) as e:

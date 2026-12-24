@@ -84,7 +84,7 @@ Rules:
   RELEASE and its exit code agrees with the runner's; report.json gains a `policy` object.
 - `--release` (command line only): the run refuses to start (exit 2) unless every gate g0 to g8 is selected and
   a smoke lane passed on exactly this tree (`--smoke-receipt FILE`, else `$CUSTODES_SMOKE_RECEIPT`, else
-  `smoke-report/smoke.receipt.json`), and implies `--no-waivers` and strict typing; report.json records `"release": true`. A selected gate that is
+  `.custodiet/smoke-report/smoke.receipt.json`), and implies `--no-waivers` and strict typing; report.json records `"release": true`. A selected gate that is
   SKIP still exits 3, so a release exits 0 only if all nine gates and every other selected step pass. A warm release
   (the default; `--release --cold` is the cold one) that reused a verdict exits 5, and its decision is still RELEASE.
 - A run without G0 says in the report that the gates themselves were not tested.

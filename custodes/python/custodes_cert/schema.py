@@ -44,6 +44,21 @@ def is_obj(v: object) -> TypeGuard[dict[Any, Any]]:
     return isinstance(v, dict)
 
 
+def _once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise SchemaError(f"key {k!r} is written twice in one object")
+        out[k] = v
+    return out
+
+
+def loads(text: str | bytes) -> Any:
+    """json.loads for a certificate file. Of two values under one key json.loads keeps the last and says nothing: the
+    seal holds, and a person who reads the file sees the first."""
+    return json.loads(text, object_pairs_hook=_once)
+
+
 def is_rows(v: object) -> TypeGuard[list[list[object]]]:
     """A list whose every element is a list (elements unchecked)."""
     return is_list(v) and all(is_list(r) for r in v)

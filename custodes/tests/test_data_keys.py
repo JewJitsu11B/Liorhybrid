@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,8 +18,10 @@ from typing import Any
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import api, emit, schema, specs  # noqa: E402
+from custodes_cert import api, emit, run, schema, specs  # noqa: E402
+from gates import g5_certs  # noqa: E402
 
 BUNDLED = sorted((REPO / "python" / "custodes_cert" / "selftest_certs").glob("*.json"))
 CORPUS = sorted(p for d in ("python/corpus", "python/examples", "python/custodes_cert/selftest_certs") for p in (REPO / d).rglob("*.json"))
@@ -96,6 +100,49 @@ def test_data_that_is_no_object_is_a_schema_error(data: object) -> None:
     c["data"] = data
     with pytest.raises(schema.SchemaError):
         emit.emit(resealed(c))
+
+
+def twice(where: str) -> str:
+    """The text of a sealed certificate with one key written twice, the true value last: json.loads takes the last one,
+    so the seal holds, while a reader of the text sees the first."""
+    text = json.dumps(load("vote_plurality"))
+    old = {"envelope": '{"schema": ', "data": '"data": {'}[where]
+    assert text.count(old) == 1
+    key = '"spec_id": "Q.other", ' if where == "envelope" else '"ballots": [], '
+    out = text.replace(old, "{" + key + '"schema": ' if where == "envelope" else old + key)
+    assert json.loads(out) == json.loads(text)
+    return out
+
+
+@pytest.mark.parametrize("where,key", [("envelope", "spec_id"), ("data", "ballots")])
+def test_a_key_written_twice_is_refused_by_every_reader_of_a_file(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], where: str, key: str) -> None:
+    said = f"key '{key}' is written twice"
+    (tmp_path / "certs").mkdir()
+    p = tmp_path / "certs" / "c.json"
+    p.write_text(twice(where), encoding="utf-8")
+    r = api.dispatch(["validate", str(p)])
+    assert r["verdict"] != "PASS" and said in json.dumps(r), r
+    # no Lean root and a store of its own: a reader that lets the file through must neither run a kernel nor store it
+    env = dict(os.environ, PYTHONPATH=str(REPO / "python"), PYTHONDONTWRITEBYTECODE="1",
+               CUSTODES_ROOT=str(tmp_path / "none"), CUSTODES_ALEXANDRIA=str(tmp_path / "store"))
+    k = subprocess.run([sys.executable, "-m", "custodes_cert.run", str(p)], capture_output=True, text=True, env=env,
+                       check=False)
+    assert k.returncode == 2 and said in k.stdout, k.stdout + k.stderr
+    def accept(cert: object) -> dict[str, Any]:
+        return {"verdict": "ACCEPT", "axioms": [], "result": "true"}
+    monkeypatch.setattr(run, "run_cert", accept)
+    t = tmp_path / "target.toml"
+    t.write_text('name = "t"\nroot = "."\n[certs]\ndirs = ["certs"]\nmutate = false\n', encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["g5_certs.py", "--target", str(t)])
+    assert g5_certs.gate() == 1
+    out = capsys.readouterr().out
+    assert said in out, out
+
+
+def test_no_json_file_of_the_corpus_writes_a_key_twice() -> None:
+    for p in CORPUS:
+        schema.loads(p.read_text(encoding="utf-8"))
 
 
 def test_every_certificate_of_the_repository_has_only_known_keys() -> None:

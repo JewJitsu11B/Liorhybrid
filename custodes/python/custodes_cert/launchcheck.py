@@ -14,7 +14,7 @@ checklist_check.py (the launch SOP tooling), reproduced here so the runner needs
     ## Mission ... ## Civil         the METT-TC sections the SOPs name, each with text
     - [REL-KEYS] GO: evidence ...   one line per obligation id of every declared SOP
     - [X-1] OWNER: "quote" date     an owner decision, quoted
-    - [X-2] HOLD: ...               HOLD or NO-GO anywhere refuses
+    - [X-2] HOLD: ...               HOLD or NO-GO anywhere refuses: in a table, a heading or a sentence too
 
 Each field, each section and each item id stands once: of two lines that disagree the last one used to win, so a HOLD
 followed by a GO held nothing. A line that is meant as an item and cannot be read as one (a small letter, a missing
@@ -45,6 +45,16 @@ FIELDS = ("SOP", "COMMIT", "CREATED")
 ITEM_LIKE = (re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s*)?\W{0,3}\[[^\]\n]+\]\W*(?:GO|OWNER|HOLD|NO[- _]?GO)\b", re.I),
              re.compile(r"^\s*(?:[-*+]|\d+[.)])\s*\[[A-Z0-9][A-Z0-9-]+\](?!\()"),
              re.compile(r"^\W*(?:HOLD|NO[- _]?GO)\W*:"))
+# a hold outside an item line: the word in capitals anywhere (a path such as wave7/HOLD.txt is no hold), and in small
+# letters where a status stands: after an id, before an id in brackets, alone in a table cell, after a colon at the end
+_HOLD = r"(?:HOLD|NO[-_ \u2010-\u2015]?GO)"
+HELD = (re.compile(rf"(?<![\w/.-]){_HOLD}(?!\w|[/.-]\w)"),
+        re.compile(rf"^\W*[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\]?(?:\([^)\s]*\))?\W+(?i:{_HOLD})\b"),
+        re.compile(rf"^\W*(?i:{_HOLD})\W*\[[^\]\n]+\]"),
+        re.compile(rf"\|\W*(?i:{_HOLD})\W*\|"),
+        re.compile(rf":\W*(?i:{_HOLD})\W*$"))
+# the line of the operator's template that explains the four words
+LEGEND = 'Status: GO (evidence), OWNER ("owner\'s words", date), HOLD or NO-GO (both refuse the launch).'
 
 
 def load_sops(path: Path) -> dict[str, Any]:
@@ -107,6 +117,8 @@ def check(text: str, sops: Mapping[str, Any], need: list[str], commit: str | Non
             items.append((m.group(1), m.group(2), m.group(3).strip()))
         elif any(p.match(line) for p in ITEM_LIKE):
             errs.append(f"unreadable item line (- [ID] GO|OWNER|HOLD|NO-GO: text): {line.strip()[:120]}")
+        elif line.strip() != LEGEND and any(p.search(line) for p in HELD):
+            errs.append(f"HOLD or NO-GO outside an item line (lift it, or say it in other words): {line.strip()[:120]}")
     ids = [iid for iid, _, _ in items]
     for iid in dict.fromkeys(ids):
         if ids.count(iid) > 1:

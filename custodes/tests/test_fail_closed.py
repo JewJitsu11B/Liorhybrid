@@ -136,6 +136,29 @@ def test_an_item_line_that_cannot_be_read_is_refused(tmp_path: Path, line: str) 
     assert any("disk short" in x for x in probs), probs
 
 
+@pytest.mark.parametrize("line", [
+    "- X-1 HOLD: disk short", "- [ ] [X-1] HOLD: disk short", "> - [X-1] HOLD: disk short", "- HOLD [X-1]: disk short",
+    "- [X-1](a.md) HOLD: disk short", "| X-1 | HOLD | disk short |", "Release: NO-GO, disk short",
+    "- X-1 hold: disk short", "- hold [X-1]: disk short", "- [X-1](a.md) no-go: disk short", "| X-1 | hold | disk short |",
+    "disk short, so release: no-go", "The disk short, we are on HOLD.", "**HOLD** disk short", "- X-1 NO GO: disk short",
+    "- X-1 NO\u2011GO: disk short", "## HOLD (disk short)", "HOLD - disk short"])
+def test_a_hold_in_any_shape_refuses(tmp_path: Path, line: str) -> None:
+    """HOLD or NO-GO anywhere refuses, says the text of the module; it was read in item lines only."""
+    _, commit = repo(tmp_path)
+    probs = refused(tmp_path, commit, extra=line + "\n")
+    assert any("disk short" in x for x in probs), probs
+
+
+@pytest.mark.parametrize("line", [
+    "The household threshold is 4 GB.", "THRESHOLD and HOUSEHOLD are words.", "Tests hold the lock: the holder is named.",
+    "- [X-1] GO: the hold was lifted at 17:13 UTC, see wave7/HOLD.txt", "The hold is over (wave7/HOLD.txt).",
+    "This does not hold for go.mod.", "Say no: going on is not asked for.",
+    'Status: GO (evidence), OWNER ("owner\'s words", date), HOLD or NO-GO (both refuse the launch).'])
+def test_a_word_that_is_no_hold_is_let_through(tmp_path: Path, line: str) -> None:
+    _, commit = repo(tmp_path)
+    assert refused(tmp_path, commit, extra=line + "\n") == []
+
+
 @pytest.mark.parametrize("line", ["- [the report](report.md) is beside this file", "- a plain remark", "- [ ] a box",
                                   "The keys [see REL-KEYS] go nowhere.", "- [X-1] GO: evidence that is long enough"])
 def test_an_ordinary_line_is_no_item(tmp_path: Path, line: str) -> None:
@@ -204,6 +227,48 @@ def test_a_smoke_receipt_that_does_not_cover_the_checkout_is_refused(tmp_path: P
         t = treehash.tree_hash(root, tuple(cast("list[str]", change["tree_exclude"])))
         change |= {"tree_hash": t, "tree_hash_start": t}
     assert smoke.receipt_problem(smoke_doc(root, **change), root) is not None
+
+
+def tree_check(root: Path, report_dir: Path) -> preflight.Check:
+    return preflight.timed("tree", lambda c: preflight.check_tree(c, root, receipt.exclusions(root, report_dir), True))
+
+
+@pytest.mark.parametrize("folder", ["smoke-report", "custodiet-report"])
+def test_a_report_folder_of_an_earlier_run_is_refused(tmp_path: Path, folder: str) -> None:
+    """The hash counts untracked files, so a run beside such a folder signed a hash no clean checkout has. The hash
+    keeps counting it: a folder it left out would be a place to hide a file."""
+    root = lane_repo(tmp_path)
+    clean = treehash.tree_hash(root, (".custodiet",))
+    assert tree_check(root, tmp_path / "rep").ok
+    (root / folder).mkdir()
+    (root / folder / "report.json").write_text("{}", encoding="utf-8")
+    assert treehash.tree_hash(root, (".custodiet",)) != clean
+    c = tree_check(root, tmp_path / "rep")
+    assert len(c.findings) == 1 and f"{folder}/" in c.findings[0] and "move" in c.findings[0], c.findings
+    assert tree_check(root, root / folder).ok            # its own report folder is left out of the hash and named in it
+    assert not tree_check(root, root / folder / "sub").ok
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    assert tree_check(root, tmp_path / "rep").ok         # a tracked file is part of the commit
+
+
+def test_the_lane_refuses_such_a_folder_before_its_first_check(tmp_path: Path) -> None:
+    root = lane_repo(tmp_path)
+    (root / "custodiet-report").mkdir()
+    (root / "custodiet-report" / "report.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(runner.PreflightRefused, match="custodiet-report/"):
+        smoke.run_lane(root, tmp_path / "rep", jobs=1, log=lambda _: None)
+
+
+def test_the_lanes_own_default_folder_changes_no_hash(tmp_path: Path) -> None:
+    """The default place of the smoke receipt: a release run that finds it there has the hash of the clean commit."""
+    root = lane_repo(tmp_path)
+    clean = treehash.tree_hash(root, (".custodiet",))
+    p = smoke.default_report_dir(root) / smoke.RECEIPT_NAME
+    p.parent.mkdir(parents=True)
+    p.write_text(json.dumps(smoke_doc(root)), encoding="utf-8")
+    assert treehash.tree_hash(root, receipt.exclusions(root, tmp_path / "rep")) == clean
+    assert tree_check(root, tmp_path / "rep").ok
+    assert smoke.release_problems(root, None, env={}) == []
 
 
 def test_a_release_run_needs_a_smoke_receipt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

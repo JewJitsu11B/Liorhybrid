@@ -1982,7 +1982,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--checklist", help="the METT-TC launch checklist a release run needs (or "
                                         f"${launchcheck.CHECKLIST_ENV})")
     ap.add_argument("--smoke-receipt", help="the receipt of the smoke lane a release run needs, passed on this tree "
-                                            f"(or ${smoke.RECEIPT_ENV}; default: smoke-report/{smoke.RECEIPT_NAME})")
+                                            f"(or ${smoke.RECEIPT_ENV}; default: .custodiet/smoke-report/{smoke.RECEIPT_NAME})")
     ap.add_argument("--dists", help="a release run: the folder of built wheels and sdist the receipt binds by "
                                     "sha256 (the publish workflow uploads only these files)")
     ap.add_argument("--list", action="store_true", help="list the steps and whether their tools are present")

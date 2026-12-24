@@ -16,7 +16,8 @@ General, every run:
               every namespace the run signs under probed by a sign-and-verify of a scratch message; a release
               run is signed by the release key (principal release@author, A4)
   tree        the tree hash is computable; no generated file (the documents doc_stats.py rewrites) is dirty;
-              no other battery holds this checkout's lock (.custodiet/battery.lock)
+              no other battery holds this checkout's lock (.custodiet/battery.lock); no report folder of an
+              earlier run (custodiet-report/, smoke-report/) lies in the checkout, where the tree hash would count it
   disk        hold for disk (owner, 19 Dec 2026: an infrastructure problem holds the run, it never fails a
               step): every filesystem holding the checkout, the report folder or the cache folder
               (~/.cache/custodes) has free at least the run's declared need plus a reserve. The need is the sum
@@ -96,6 +97,7 @@ R_NAMESPACE = "preflight: namespace probe failed"
 R_RELEASE_SIGNER = "preflight: release signer is not the release key"
 R_TREE_HASH = "preflight: tree hash not computable"
 R_GENERATED = "preflight: generated file dirty"
+R_REPORT_LEFT = "preflight: report folder of an earlier run in the tree"
 R_LOCKED = "preflight: checkout locked by another battery"
 R_DISK = "preflight: disk short"
 R_HOLD = "HOLD: insufficient disk"   # a hold, not a failure: the machine lacks room, the run is not at fault
@@ -529,6 +531,9 @@ def check_tree(c: Check, root: Path, exclude: tuple[str, ...], lock_held: bool,
     try:
         h = treehash.tree_hash(root, exclude)
         c.note(f"tree hash {h[:12]}")
+        for d in receipt.left_reports(root, exclude):
+            c.fail(R_REPORT_LEFT, f"{d}/ is not this run's report folder, so the tree hash counts it and would match no "
+                                  f"clean checkout; move it out of {root} or delete it")
     except (treehash.TreeHashError, OSError) as e:
         c.fail(R_TREE_HASH, str(e))
     gen = list(generated) if generated is not None else generated_files(root)
