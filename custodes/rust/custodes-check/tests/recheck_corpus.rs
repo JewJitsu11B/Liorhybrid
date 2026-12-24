@@ -575,6 +575,15 @@ const PLANTED: &[(&str, &str, Mutation, &str)] = &[
         "rounding_error_understated",
     ),
     (
+        "img_stack: rounding with an error just below 1/2",
+        "img_stack",
+        |d| {
+            d["e"][1] = json!("499/1000");
+            d["U"] = json!("3999/1000");
+        },
+        "rounding_error_understated",
+    ),
+    (
         "img_stack: measured error, all inputs",
         "img_stack",
         |d| d["e_source"][0] = json!("measured"),

@@ -23,7 +23,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "python"), str(ROOT)]
-from custodes_cert import api, emit, runner, selftest  # noqa: E402
+from custodes_cert import api, emit, runner, selftest, specs_imaging  # noqa: E402
 from gates.g8_scope import Z3_FAMILIES  # noqa: E402
 
 if sys.version_info >= (3, 11):
@@ -262,6 +262,13 @@ def test_the_sweep_and_the_gate_name_the_same_families(z3_certs: ModuleType) -> 
     of_kinds = set(z3_certs.FAMILY_OF.values()) | {"farkas"}      # farkas is read from two source files and has no kind of its own
     assert set(z3_certs.FAMILIES) == Z3_FAMILIES == of_kinds and len(z3_certs.FAMILIES) == len(Z3_FAMILIES)
     assert z3_certs.FAMILY_OF["Q.img_stack"] == z3_certs.FAMILY_OF["Q.img_grid"] == "imaging"
+
+
+def test_the_words_of_a_chain_are_the_same_in_rust_and_python() -> None:
+    rust = (ROOT / "rust" / "custodes-cert" / "src" / "spec.rs").read_text(encoding="utf-8")
+    body = rust[rust.index("fn img_stack("):rust.index("fn img_grid(")]
+    lists = [re.findall(r'"([a-z_]+)"', x) for x in (*re.findall(r'\("(?:kind|e_source)", \[(.*?)\]\)', body), *re.findall(r"img_word\(&data.*?&\[(.*?)\]\)", body))]
+    assert lists == [list(x) for x in (specs_imaging.KINDS, specs_imaging.SOURCES, specs_imaging.SCOPES, specs_imaging.VERDICTS)]
 
 
 # ------------------------------------------------------------------------------------------- the imports of the library

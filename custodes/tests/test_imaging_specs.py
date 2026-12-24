@@ -418,6 +418,20 @@ MALFORMED = {
 }
 
 
+def rehashed(cert: dict[str, Any]) -> dict[str, Any]:
+    """The certificate with the hash of its own data: with the old one every route refuses it before it reads a number."""
+    return schema.make(cert["spec_id"], cert["field"], cert["data"])
+
+
+@pytest.mark.parametrize("name", [n for n in {**WELL_FORMED, **MALFORMED} if "weights in" in n])
+def test_the_limit_on_the_weights_is_what_the_whole_route_reads(name: str) -> None:
+    if name in WELL_FORMED:
+        assert "checkStack" in emit.emit(rehashed(WELL_FORMED[name]))[0]
+    else:
+        with pytest.raises(schema.SchemaError, match="^kernel holds more than 400 weights$"):
+            emit.emit(rehashed(MALFORMED[name]))
+
+
 @pytest.mark.parametrize("name", WELL_FORMED)
 def test_both_python_routes_accept_the_limits(name: str) -> None:
     assert decoder_says(WELL_FORMED[name]) is None and script.recheck(WELL_FORMED[name]) is None
@@ -762,9 +776,10 @@ def test_the_kernel_decides_every_certificate_and_fault(tmp_path: Path) -> None:
                                           *[(f"{sum(s)} weights in {len(s)} stages", "ACCEPT") for s in MOST],
                                           *[(f"{sum(s) + 1} weights in {len(s)} stages", "ERROR") for s in MOST]])
 def test_the_whole_kernel_route(name: str, verdict: str) -> None:
-    v = run.run_cert({**GENUINE, **WRONG, **WELL_FORMED, **MALFORMED}[name])
-    assert v["verdict"] == verdict, v
-    assert verdict != "ERROR" or str(v["reason"]).startswith("schema:"), v
+    v = run.run_cert(rehashed({**GENUINE, **WRONG, **WELL_FORMED, **MALFORMED}[name]))
+    assert v["verdict"] == verdict and v["max_heartbeats"] is None, v
+    why = "kernel holds more than 400 weights" if "weights" in name else "kind[1] must be one of"
+    assert verdict != "ERROR" or str(v["reason"]).startswith(f"schema: {why}"), v
 
 
 def test_the_specs_are_registered_with_one_text_for_every_certificate() -> None:

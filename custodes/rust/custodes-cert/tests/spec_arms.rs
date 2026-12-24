@@ -930,6 +930,20 @@ fn spec_arms() {
                     }),
                 ),
                 (
+                    "negative bound of the chain",
+                    "U must be nonnegative",
+                    Box::new(|d| {
+                        d.insert("U".into(), json!("-1"));
+                    }),
+                ),
+                (
+                    "negative margin",
+                    "M must be nonnegative",
+                    Box::new(|d| {
+                        d.insert("M".into(), json!("-1"));
+                    }),
+                ),
+                (
                     "one weight too many in one stage",
                     "kernel holds more than 400 weights",
                     Box::new(|d| {
