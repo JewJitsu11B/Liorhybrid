@@ -34,6 +34,14 @@ def test_shipped_estimates_and_timeouts_follow_a3() -> None:
     assert problems(REPO) == []
 
 
+def test_the_limits_of_the_two_long_steps_are_read() -> None:
+    """A comment in other words than LEDGER reads takes its limit out of the check without a word (24 Dec 2026)."""
+    text = (REPO / "steps.toml").read_text(encoding="utf-8")
+    for step in ("selftest", "pytest_lean"):
+        block = re.search(rf'^id = "{step}"\n(?:(?!\[\[).*\n)*', text, re.M)
+        assert block is not None and LEDGER.search(block.group(0)), step
+
+
 def test_sabotage_a_timeout_too_close_to_its_estimate(tmp_path: Path) -> None:
     root = tmp_path / "co"
     root.mkdir()

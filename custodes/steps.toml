@@ -192,7 +192,7 @@ description = "Known-correct and corrupted certificates through every layer; rep
 command = ["{python}", "-m", "custodes_cert.selftest", "--quiet", "--exe", "rust/target/release/custodiet"]
 needs = ["python"]   # tests the custodiet built from this checkout (the runner builds it first: builds)
 est_s = 270   # measured 24 Dec 2026 (UTC) on 8171a872 beside pytest_lean: 270.9 s (19 Dec: 155 to 235 s)
-timeout_s = 600   # A3: the largest time measured, 270.9 s, x2, rounded up to a minute, floor 300 s
+timeout_s = 600   # A3: ledger max 270.9 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 builds = ["lean", "cli"]
 
@@ -558,7 +558,7 @@ description = "Runs the tests marked lean_kernel, the ones that start the Lean t
 command = ["{python}", "-m", "pytest", "tests/", "-q", "-m", "lean_kernel"]
 needs = ["python", "pytest", "lean"]
 est_s = 2415   # measured whole 24 Dec 2026 (UTC) on 8171a872: 2,411.3 s, 174 tests, 2 steps at once, LEAN_NUM_THREADS=4
-timeout_s = 4860   # A3: the largest time measured at this scope, 2,411.3 s, x2, rounded up to a minute, floor 300 s
+timeout_s = 4860   # A3: ledger max 2411.3 s at this scope, x2, rounded up to a minute, floor 300 s
 disk_gb = 10   # declared, not measured: temporary Lake projects and exports of the Lean-marked tests
 interpreter = "venv"
 builds = ["lean"]
