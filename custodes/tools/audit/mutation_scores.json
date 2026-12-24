@@ -14,7 +14,7 @@
    "file": "python/custodes_cert/emit.py",
    "killed": 58,
    "mutants": 58,
-   "sha256": "2477057f072c471212ca9e8c7cffea8d3ae608a28f2dbf911a65fc4c1f1d9efa",
+   "sha256": "97d40827eec2878065350218bc72406c99b6765f7b361ab9ddc5f70e98acb7c8",
    "survived": 0,
    "survivors": []
   },
@@ -51,6 +51,24 @@
    "killed": 167,
    "mutants": 167,
    "sha256": "f0a57778321b4379f38b68b5e378f0166df4255c1eced4e6b18767840b2746b2",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.imaging": {
+   "equivalent": 0,
+   "file": "python/custodes_cert/imaging.py",
+   "killed": 82,
+   "mutants": 82,
+   "sha256": "7a25a5a5fa53d31efc9d1fd61981e1f9c28ff96ef4af0ce46db54171a8e24195",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.imaging_rules": {
+   "equivalent": 4,
+   "file": "python/custodes_cert/imaging_rules.py",
+   "killed": 474,
+   "mutants": 478,
+   "sha256": "20809b9684f1c8e934ee31f6238ec37ff40319a27654a6764bc6130c7dcfb9a0",
    "survived": 0,
    "survivors": []
   },
@@ -113,7 +131,7 @@
    "file": "python/custodes_cert/specs.py",
    "killed": 3123,
    "mutants": 3168,
-   "sha256": "093c9b109a7e2a72b4c8e5ff3bb03da16ba8dc23e2bd32f6f609e0d4c2d89dc2",
+   "sha256": "01e61466849473fa297a2edd30c485e682c1db2138bc6e8e35853517dfbab712",
    "survived": 0,
    "survivors": []
   },
@@ -140,7 +158,7 @@
    "file": "python/custodes_cert/voting.py",
    "killed": 227,
    "mutants": 227,
-   "sha256": "03fcb554b32c2b787617dc12eba0fbabc0f4a50ad2eab91d9d3bb138a1f6247f",
+   "sha256": "04350c9452ac93bd8a86f0b4783c8c97a6f481ff08714828cb1460d6317de3e5",
    "survived": 0,
    "survivors": []
   },
@@ -149,13 +167,13 @@
    "file": "gates/g8_scope.py",
    "killed": 987,
    "mutants": 996,
-   "sha256": "93ff625e31336ffea07f1351d3a2df2c480d2c1750b584704baf84a6961de2ce",
+   "sha256": "d22bb9ad1befd2692c2b5db77a420d3d1a2624e402ac33b7e32b90be38b3db57",
    "survived": 0,
    "survivors": []
   }
  },
  "schema": "custodes.mutation_scores/1",
- "source": "v0.1.9 step 0-2 (2026-12-22), commit 45882d6, mutmut 3.10.0; custodes_cert.emit measured again in step K2 (2026-12-22); custodes_cert.emit, custodes_cert.evolution and custodes_cert.specs_evolution measured in step 13a (2026-12-23); custodes_cert.specs_imaging measured in step 13c (2026-12-23)",
+ "source": "v0.1.9 step 0-2 (2026-12-22), commit 45882d6, mutmut 3.10.0; custodes_cert.emit measured again in step K2 (2026-12-22); custodes_cert.emit, custodes_cert.evolution and custodes_cert.specs_evolution measured in step 13a (2026-12-23); custodes_cert.specs_imaging measured in step 13c (2026-12-23); all 19 modules measured together in step 13c (2026-12-23), commit bd9eaf39",
  "tool": "mutmut",
  "version": "3.10.0"
 }
