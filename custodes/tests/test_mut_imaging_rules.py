@@ -24,23 +24,28 @@ Words = dict[str, Any]      # Any: also words of a wrong type, which the module 
 
 
 def stencil(*kernel: F | int, **more: Any) -> Stage:
-    return Stage(**{"name": "s", "kind": "stencil", "kernel": kernel, "border": "ring", "clamp": False, "e": F(0), **more})
+    values: Words = {"name": "s", "kind": "stencil", "kernel": kernel, "border": "ring", "clamp": False, "e": F(0), **more}
+    return Stage(**values)
 
 
 def other(**more: Any) -> Stage:
-    return Stage(**{"name": "o", "kind": "other", "factor": F(1), "e": F(0), **more})
+    values: Words = {"name": "o", "kind": "other", "factor": F(1), "e": F(0), **more}
+    return Stage(**values)
 
 
 def table(*entries: F | int, **more: Any) -> Stage:
-    return Stage(**{"name": "t", "kind": "table", "table": entries, "e": F(0), **more})
+    values: Words = {"name": "t", "kind": "table", "table": entries, "e": F(0), **more}
+    return Stage(**values)
 
 
 def blocks(**more: Any) -> Stage:
-    return Stage(**{"name": "b", "kind": "blocks", "factor": F(1), "e": F(0), **more})
+    values: Words = {"name": "b", "kind": "blocks", "factor": F(1), "e": F(0), **more}
+    return Stage(**values)
 
 
 def chain(*stages: Stage, **more: Any) -> Chain:
-    return Chain(**{"d0": F(1), "stages": stages, "width": 8, **more})
+    values: Words = {"d0": F(1), "stages": stages, "width": 8, **more}
+    return Chain(**values)
 
 
 def read_again(thing: Stage | Chain, more: Words) -> None:
