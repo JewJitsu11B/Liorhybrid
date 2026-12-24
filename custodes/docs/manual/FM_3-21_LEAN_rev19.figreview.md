@@ -1,5 +1,5 @@
 DOC: docs/manual/FM_3-21_LEAN_rev19.pdf
-CREATED: 2026-12-23T13:24:19Z
+CREATED: 2026-12-24T05:05:35Z
 SOURCE: //wsl.localhost/Ubuntu/home/sam_leizerman/custodes-v19dt/custodes/docs/manual/src/fm_rev19
 
 Figure review of the rev. 19 second draft (64 pages, branch fm-rev19-draft-2) merged with the first-draft update
@@ -176,6 +176,25 @@ review; the merged draft was 65 pages. Second pass, the same day: the four findi
 
 Ninth pass, 20 December 2026 (learning-loop section). A section was added after the doctrine, with fig_loop (one round of the loop: candidate, snap to the exact grid, certificate, independent check, kept result or certified refusal, both feeding the next round) and fig_snap (a toy two-variable problem on the grid: one candidate accepted, one refused with a separating line), plus a three-rung strip drawn inline (abstractions that explain category theory; the same abstractions formalized and verified; the checked infrastructure applied to physics). Existing figures: unchanged and current, since the section states no status, count or pull request; fig_orgchart was corrected in the seventh pass and is untouched. Accuracy: fig_snap coordinates were checked by hand against the polygon edges (candidate A snaps inside, candidate B lies inside and snaps outside, the dashed line separates the snapped point from all vertices). Relevance: the loop figure is the requested diagram; the snap figure shows what a loop figure cannot, a refusal as a separating line. The text states what is not built (an automatic first step) and does not claim the loop improves the person measurably. Figures named one by one for the coverage check: fig_loop, fig_snap.
 Addendum, same day: fig_ratchet (the certificate as the tooth of a ratchet: fallible exploration dashed, accepted certificates as steps that stay) was added on page 9 with its paragraph; it is conceptual, labeled as not measured data in its caption, and carries no number. Figures named for the coverage check: fig_ratchet.
+
+Eleventh pass, 23 December 2026 (every figure, against the main branch at 1fa79e5c, after the merge of pull requests 158 to 161 and 104; the
+draft is 67 pages). All 28 figure files were read in full with their captions, and every page that carries one was rendered and looked at.
+fig_witness said "all 46 specs"; the main branch now has 50 (RECHECKED in recheck.rs), so the box says "every spec", as its
+caption does. fig_orgchart keeps 46 specs and 417 planted cases, and shows the beacon items as planned, because its caption names the commit
+they are counted at (49c427a); at 1fa79e5c they are 50 and 441, and the beacon driver is merged (104). fig_roadmap keeps 46 for step 0,
+which delivered that many; it does not yet say that the first semiotics corpora are merged (161): incomplete, not false. fig_flow: G7 also
+compares the installed packages with the lock file now, and its box still holds. The gate and policy programs that fig_flow, fig_pipeline and
+fig_g3cost are drawn from are otherwise unchanged between 49c427a and 1fa79e5c.
+
+Checked again: fig_kan and fig_mediation (check_inference_figs.py, 8 of 8), fig_torus (check_explainer_figs.py, 8 of 8), fig_runs and
+fig_runs_data (runs_v0182.py), fig_lp against its three certificates, fig_bench against SUMMARY.tex, fig_synth against audit.md, fig_g3time
+against the G3 logs of both runs, and the ledger numbers of fig_g3cost and fig_runcost against ONDEMAND_INVENTORY.md. The four certificates
+named by fig_games exist. The other numbers of fig_runcost and the plans behind fig_address, fig_duties and fig_band were not traced again.
+
+Found and not changed, because these figures are outside the texts approved on 23 December: the legend of fig_g3time is cut off after
+"(18 Dec." (a comma in \legend ends the entry; the caption gives the full date and time). Cosmetic: in fig_loop an arrow crosses the note
+"only this and below is believed", in fig_ratchet the axis touches "fallible exploration", and in fig_causal_moderation a line crosses the
+label of z = 9.
 
 Tenth pass, 23 December 2026 (every figure, against the main branch at 49c427a; the draft is 67 pages).
 
