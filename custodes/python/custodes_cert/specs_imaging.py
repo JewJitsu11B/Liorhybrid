@@ -33,7 +33,7 @@ from .specs import Data, Produced, Spec, TypedSpec, lq
 
 MOD = "Custodes.Imaging."
 MAX_STAGES = 64
-MAX_WEIGHTS = 400           # in all stages together: so many the kernel decides at Lean's default limit
+MAX_WEIGHTS = 400           # in all stages together: so many, of any sign, the kernel decides at Lean's default limit (see _weight)
 MAX_CELLS = 4096            # on each axis
 MAX_LEVELS = 32
 MAX_SIZE = 2 ** 53 - 1      # the largest whole number that every JSON reader keeps exactly
@@ -76,6 +76,12 @@ def _list(v: object, what: str, lo: int, hi: int) -> list[object]:
     return v
 
 
+def _weight(w: F) -> str:
+    """A weight with its type, whatever its sign. Lean looks for the type of a bare number in a list by itself, which took
+    more than its default limit from 188 positive weights on, before the kernel was asked."""
+    return f"({enc_q(w)} : ℚ)"
+
+
 class StackD(TypedDict):
     d0: F
     stages: list[imaging.Stage]
@@ -113,7 +119,7 @@ class QImgStack(TypedSpec[StackD]):
 
     def lean_defs(self, d: StackD) -> list[str]:
         rows = ", ".join(f"⟨.{KINDS[s.kind]}, .{SOURCES[s.source]}, {lq(s.error)}, {lq(s.factor)}, "
-                         f"[{', '.join(map(lq, s.weights))}]⟩" for s in d["stages"])
+                         f"[{', '.join(map(_weight, s.weights))}]⟩" for s in d["stages"])
         return [f"def c : {MOD}StackCert := ⟨{lq(d['d0'])}, [{rows}], {lq(d['U'])}, {lq(d['M'])}, {lq(d['t'])}, "
                 f"{d['dominant']}, .{SCOPES[d['scope']]}, .{VERDICTS[d['verdict']]}⟩"]
 

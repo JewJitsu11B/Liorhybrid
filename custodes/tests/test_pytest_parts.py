@@ -3,6 +3,7 @@ four runner steps run the parts under the claw at once, and the beartype step me
 did not run exactly their files."""
 from __future__ import annotations
 
+import argparse
 import dataclasses
 import importlib.util
 import json
@@ -116,6 +117,26 @@ def test_registry_runs_the_parts_then_merges(capsys: pytest.CaptureFixture[str])
     assert f"number of parts (default {PARTS})" in capsys.readouterr().out
     assert by["pytest_scripts"].after == ("beartype",)
     assert "beartype_part" not in (REPO / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")   # it runs the suite in one step
+
+
+def test_the_merge_reads_as_many_parts_as_there_are(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A merge by hand names no number of parts, so the default itself is held, not only its help text."""
+    seen: list[object] = []
+
+    def parse(self: argparse.ArgumentParser, args: object = None, namespace: object = None) -> argparse.Namespace:
+        seen.append(self.get_default("parts"))
+        raise SystemExit(0)
+
+    monkeypatch.setattr(argparse.ArgumentParser, "parse_args", parse)
+    with pytest.raises(SystemExit):
+        load(REPO / "tools" / "beartype_step.py", "beartype_step_for_tests").main([])
+    assert seen == [PARTS]
+
+
+def test_the_parts_declare_the_same_time_and_space() -> None:
+    """The lane plans with these numbers. A new measurement changes them here and in all four steps."""
+    parts = [s for s in runner.load_registry(REPO).steps if s.id.startswith("beartype_part")]
+    assert [(s.est_s, s.timeout_s, s.disk_gb) for s in parts] == [(510, 1620, 3)] * PARTS
 
 
 def threads_at_once(steps: Sequence[runner.Step], jobs: int) -> int:

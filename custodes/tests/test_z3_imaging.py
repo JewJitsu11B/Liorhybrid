@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -86,6 +87,37 @@ def test_z3_reads_at_most_400_weights(tmp_path: Path) -> None:
     got = z3_lines(Z3, *paths)
     assert got["weights_394"].startswith("CONFIRMED imaging"), got
     assert got["weights_395"].startswith("REFUSED") and "kernel holds more than 400 weights" in got["weights_395"], got
+
+
+CHAIN = {"n": 1, "d0": "0", "kind": ["other"], "e_source": ["declared"], "e": ["1"], "L": ["1"], "kernel": [["1/2", "-1/2"]], "U": "1",
+         "M": "0", "t": "2", "dominant": 0, "scope": "all_inputs", "verdict": "pass"}
+GRID = {"W": 1, "H": 1, "x0": [0], "x1": [1], "y0": [0], "y1": [1], "lw": [1], "lh": [1], "fx": ["1"], "fy": ["1"]}
+# name: (certificate, what is changed in it, the word of the tool, its reason). Smallest sizes and the ends of the ranges Z3 searches
+ENDS: dict[str, tuple[dict[str, Any], dict[str, Any], str, str]] = {
+    "weights_of_both_signs": (CHAIN, {}, "CONFIRMED", ""),
+    "negative_weight_counts": (CHAIN, {"kernel": [["1", "-1"]]}, "REFUTED", "above its factor 1"),
+    "no_stage": (CHAIN, {"n": 0, "kind": [], "e_source": [], "e": [], "L": [], "kernel": [], "U": "0"}, "REFUSED", "n must be"),
+    "dominant_below_0": (CHAIN, {"dominant": -1}, "REFUSED", "dominant must be"),
+    "one_pixel": (GRID, {}, "CONFIRMED", ""),
+    "two_columns": (GRID, {"W": 2, "x0": [0, 1], "x1": [1, 2], "fx": ["2"]}, "CONFIRMED", ""),
+    "pixel_0_in_no_column": (GRID, {"W": 3, "x0": [1], "x1": [3], "fx": ["3"]}, "REFUTED", "a pixel of the x axis lies in no cell"),
+    "pixel_0_in_no_row": (GRID, {"H": 3, "y0": [1], "y1": [3], "fy": ["3"]}, "REFUTED", "a pixel of the y axis lies in no cell"),
+    "cell_ends_at_0": (GRID, {"x1": [0]}, "REFUTED", "from 0 to 0 is empty"),
+    "cell_from_below_0": (GRID, {"x0": [-1]}, "REFUSED", "x0 must be"),
+    "no_width": (GRID, {"W": 0}, "REFUSED", "W must be"),
+    "width_true": (GRID, {"W": True}, "REFUSED", "W must be"),
+    "no_height": (GRID, {"H": 0}, "REFUSED", "H must be"),
+    "level_without_a_column": (GRID, {"lw": [0]}, "REFUSED", "lw must be"),
+    "level_without_a_row": (GRID, {"lh": [0]}, "REFUSED", "lh must be"),
+}
+
+
+def test_z3_at_the_ends_of_its_ranges(tmp_path: Path) -> None:
+    for name, (base, change, _, _) in ENDS.items():
+        cert = schema.make("Q.img_stack" if base is CHAIN else "Q.img_grid", "Q", {**base, **change})
+        (tmp_path / f"{name}.json").write_text(json.dumps(cert), encoding="utf-8")
+    got = z3_lines(Z3, *[tmp_path / f"{n}.json" for n in ENDS])
+    assert {n: ln for n, ln in got.items() if not (ln.startswith(ENDS[n][2]) and ENDS[n][3] in ln)} == {}
 
 
 # (text in the tool, its replacement, the faults that then pass)

@@ -52,6 +52,13 @@ def test_every_new_kind_has_a_bundled_certificate_and_a_relabel() -> None:
         assert any(lbl.startswith("spec_id relabelled to ") for lbl in labels), f"{s} has no relabel corruption"
 
 
+@pytest.mark.parametrize("name,other", [("img_stack", "Q.img_grid"), ("img_grid", "Q.img_stack")])
+def test_the_imaging_kinds_are_relabelled_to_each_other(name: str, other: str) -> None:
+    """The other real kind, not a name that no route knows: that one is refused without reading the data."""
+    labels = [lbl for _f, lbl, _c in selftest.variants(bundled()[name]) if lbl.startswith("spec_id relabelled")]
+    assert labels == [f"spec_id relabelled to {other}"]
+
+
 def test_still_true_entries_name_real_corruptions() -> None:
     """A STILL_TRUE entry whose certificate or label no longer exists would silently stop counting."""
     b = bundled()

@@ -358,10 +358,12 @@ def chain_of(n: int, weights: int) -> dict[str, Any]:
     return chain_with([weights, *[1] * (n - 1)][:n])
 
 
-def chain_with(sizes: list[int]) -> dict[str, Any]:
+def chain_with(sizes: list[int], equal: bool = False) -> dict[str, Any]:
     """Rounding stages; stage i has sizes[i] weights, fractions with the denominator 256 and none of them 0, whose absolute
-    values add up to its factor. Lean reads weights of 0 faster, so they would hide where its default limit ends."""
-    kernel = [[Fraction((j % 9 + 1) * (-1) ** j, 256) for j in range(size)] for size in sizes]
+    values add up to its factor; with `equal` each stage is the plain mean of its pixels. The kinds of weights cost Lean
+    different amounts: weights of 0 are read faster, and written without their type 400 weights of changing sign were read
+    within its default limit where 188 positive ones were not. So the limit is tested with both."""
+    kernel = [[Fraction(1, size) if equal else Fraction((j % 9 + 1) * (-1) ** j, 256) for j in range(size)] for size in sizes]
     factors = [sum(map(abs, k), Fraction(0)) for k in kernel]
     parts = [Fraction(1, 2) * prod(factors[i + 1:]) for i in range(len(sizes))]
     n, bound = len(sizes), sum(parts, Fraction(0))
@@ -390,6 +392,7 @@ MOST = [[400], [100] * 4, [20] * 20, [7] * 16 + [6] * 48]
 NO_WEIGHTS: list[list[str]] = [[], [], []]
 WELL_FORMED = {
     "64 stages": chain_of(64, 1), **{f"{sum(s)} weights in {len(s)} stages": chain_with(s) for s in MOST},
+    **{f"{sum(s)} equal weights in {len(s)} stages": chain_with(s, equal=True) for s in MOST},
     "4096 columns": cut_of(4096, 0),
     "32 levels": cut_of(1, 32), "no level": cut_of(3, 0),
     "largest size": grid_with(W=LARGEST, x0=[0], x1=[LARGEST], lw=[LARGEST], fx=["1"]),
@@ -729,8 +732,8 @@ def test_the_emitted_text() -> None:
     assert "import Custodes.Matrix.Transport\nimport Custodes.Imaging.Verdict\n" in src and name in f"{src.split('namespace ')[1].split()[0]}.result"
     body = src[src.index("def c "):src.index("\nend ")]
     assert body == (
-        "def c : Custodes.Imaging.StackCert := ⟨0, [⟨.otherStage, .measured, 1, 1, [1]⟩, "
-        "⟨.roundStage, .proved, 1/2, 3, [(-1/2 : ℚ), 2, (-1/2 : ℚ)]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩], "
+        "def c : Custodes.Imaging.StackCert := ⟨0, [⟨.otherStage, .measured, 1, 1, [(1 : ℚ)]⟩, "
+        "⟨.roundStage, .proved, 1/2, 3, [(-1/2 : ℚ), (2 : ℚ), (-1/2 : ℚ)]⟩, ⟨.roundStage, .proved, 1/2, 1, [(1/4 : ℚ), (1/2 : ℚ), (1/4 : ℚ)]⟩], "
         "4, 2, 5, 0, .listedInputs, .pass⟩\n\n"
         "theorem cert : Custodes.Imaging.checkStack c = true := by decide +kernel\n\n"
         "theorem result : Custodes.Imaging.StackClaim c :=\n  Custodes.Imaging.checkStack_sound cert\n")
@@ -773,7 +776,7 @@ def test_the_kernel_decides_every_certificate_and_fault(tmp_path: Path) -> None:
 @pytest.mark.usefixtures("wired")
 @pytest.mark.parametrize("name,verdict", [("stack_tie_upper", "ACCEPT"), ("grid_small", "ACCEPT"), ("stack_tie_claimed_pass", "REJECT"),
                                           ("grid_gap", "REJECT"), ("stack_kind_unknown", "ERROR"),
-                                          *[(f"{sum(s)} weights in {len(s)} stages", "ACCEPT") for s in MOST],
+                                          *[(f"{sum(s)} {kind}weights in {len(s)} stages", "ACCEPT") for kind in ("", "equal ") for s in MOST],
                                           *[(f"{sum(s) + 1} weights in {len(s)} stages", "ERROR") for s in MOST]])
 def test_the_whole_kernel_route(name: str, verdict: str) -> None:
     v = run.run_cert(rehashed({**GENUINE, **WRONG, **WELL_FORMED, **MALFORMED}[name]))
