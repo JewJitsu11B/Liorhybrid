@@ -1,6 +1,7 @@
 {
  "schema": "custodes.runreport/1",
  "planted": "fail_waived_other_step",
+ "record_required": [],
  "steps": [
   {
    "step": "g0",

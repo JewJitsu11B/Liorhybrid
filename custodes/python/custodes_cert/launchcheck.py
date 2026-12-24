@@ -16,6 +16,10 @@ checklist_check.py (the launch SOP tooling), reproduced here so the runner needs
     - [X-1] OWNER: "quote" date     an owner decision, quoted
     - [X-2] HOLD: ...               HOLD or NO-GO anywhere refuses
 
+Each field, each section and each item id stands once: of two lines that disagree the last one used to win, so a HOLD
+followed by a GO held nothing. A line that is meant as an item and cannot be read as one (a small letter, a missing
+colon) refuses too.
+
 The SOPs that apply are those whose trigger matches RELEASE_COMMAND, the canonical text of a release launch; a
 SOPs file under which no SOP applies to a release refuses (fail closed). Standard library only."""
 from __future__ import annotations
@@ -35,6 +39,12 @@ CHECKLIST_ENV = "CUSTODES_RELEASE_CHECKLIST"
 SOPS_ENV = "CUSTODES_SOPS"
 RELEASE_COMMAND = "python -m custodes_cert.runner --ci --release"
 ITEM = re.compile(r"^\s*-\s*\[([A-Z0-9][A-Z0-9-]*)\]\s*(GO|OWNER|HOLD|NO-GO)\s*:\s*(.*)$")
+FIELDS = ("SOP", "COMMIT", "CREATED")
+# a line meant as an item: a status word after a bracket at its start, a bullet with an id in brackets that is no link,
+# or a line that begins with HOLD: or NO-GO:
+ITEM_LIKE = (re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s*)?\W{0,3}\[[^\]\n]+\]\W*(?:GO|OWNER|HOLD|NO[- _]?GO)\b", re.I),
+             re.compile(r"^\s*(?:[-*+]|\d+[.)])\s*\[[A-Z0-9][A-Z0-9-]+\](?!\()"),
+             re.compile(r"^\W*(?:HOLD|NO[- _]?GO)\W*:"))
 
 
 def load_sops(path: Path) -> dict[str, Any]:
@@ -55,7 +65,12 @@ def check(text: str, sops: Mapping[str, Any], need: list[str], commit: str | Non
           now: float | None = None) -> list[str]:
     """Why the checklist `text` does not hold (empty: it holds). Same rules as checklist_check.check."""
     errs: list[str] = []
-    head = dict(re.findall(r"^(SOP|COMMIT|CREATED):\s*(.+?)\s*$", text, re.M))
+    fields: list[tuple[str, str]] = re.findall(r"^(SOP|COMMIT|CREATED):\s*(.+?)\s*$", text, re.M)
+    head = dict(fields)
+    for name in FIELDS:
+        n = sum(k == name for k, _ in fields)
+        if n > 1:
+            errs.append(f"{name} appears {n} times: a checklist says it once")
     named = {x.strip() for x in head.get("SOP", "").split(",") if x.strip()}
     for sid in need:
         if sid not in named:
@@ -82,12 +97,21 @@ def check(text: str, sops: Mapping[str, Any], need: list[str], commit: str | Non
         body = re.sub(r"^\s*-\s*\[.*$", "", m.group(1), flags=re.M).strip() if m else ""
         if len(body) < 20:
             errs.append(f"METT-TC section '{sec}' missing or empty")
-    items: dict[str, tuple[str, str]] = {}
+        n = len(re.findall(rf"^##\s*{sec}\b", text, re.M))
+        if n > 1:
+            errs.append(f"METT-TC section '{sec}' appears {n} times: only one of them would be read")
+    items: list[tuple[str, str, str]] = []
     for line in text.splitlines():
         m = ITEM.match(line)
         if m:
-            items[m.group(1)] = (m.group(2), m.group(3).strip())
-    for iid, (st, ev) in items.items():
+            items.append((m.group(1), m.group(2), m.group(3).strip()))
+        elif any(p.match(line) for p in ITEM_LIKE):
+            errs.append(f"unreadable item line (- [ID] GO|OWNER|HOLD|NO-GO: text): {line.strip()[:120]}")
+    ids = [iid for iid, _, _ in items]
+    for iid in dict.fromkeys(ids):
+        if ids.count(iid) > 1:
+            errs.append(f"[{iid}] appears {ids.count(iid)} times: one line decides an item")
+    for iid, st, ev in items:
         if st in ("HOLD", "NO-GO"):
             errs.append(f"[{iid}] is {st}: {ev[:120]}")
         elif st == "GO" and len(ev) < 15:
@@ -96,7 +120,7 @@ def check(text: str, sops: Mapping[str, Any], need: list[str], commit: str | Non
             errs.append(f"[{iid}] OWNER without the owner's words in quotes")
     for sid in sorted(named & set(known)):
         for ob in known[sid]["obligations"]:
-            if ob not in items:
+            if ob not in ids:
                 errs.append(f"[{ob}] required by {sid} is missing: {known[sid]['obligations'][ob]}")
     return errs
 

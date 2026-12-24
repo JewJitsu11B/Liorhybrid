@@ -22,6 +22,8 @@ _RAT = re.compile(r"^-?(0|[1-9][0-9]*)(/[1-9][0-9]*)?$")
 
 T = TypeVar("T")
 
+ENVELOPE = ("schema", "spec_id", "field", "data", "sha256")   # the keys of a certificate, all required, no other
+
 # A certificate as read from JSON. `json.loads` returns Any (the stdlib boundary): nothing about its
 # shape is known until `validate` and the spec decoders have checked it.
 Cert: TypeAlias = dict[str, Any]
@@ -87,14 +89,19 @@ def checked(cert: object) -> Cert:
     """`validate`, returning the certificate (now known to be an object with the envelope keys)."""
     if not is_obj(cert):
         raise SchemaError("certificate is not an object")
-    for k in ("schema", "spec_id", "field", "data", "sha256"):
+    for k in ENVELOPE:
         if k not in cert:
             raise SchemaError(f"missing key {k!r}")
+    for k in cert:
+        if k not in ENVELOPE:   # the hash does not cover it, so anyone could add it to a sealed certificate
+            raise SchemaError(f"unknown key {k!r} (the envelope is {', '.join(ENVELOPE)})")
     c = cert
     if c["schema"] != SCHEMA:
         raise SchemaError(f"unknown schema {c['schema']!r}")
     if c["field"] not in ("Q", "QI", "Fin", "B"):
         raise SchemaError(f"unknown field {c['field']!r}")
+    if not is_obj(c["data"]):
+        raise SchemaError("data is not an object")
     if digest(c) != c["sha256"]:
         raise SchemaError("sha256 does not match the canonical content")
     return c

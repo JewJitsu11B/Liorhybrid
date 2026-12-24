@@ -61,7 +61,12 @@ impl Certificate {
     pub fn from_json(text: &str) -> Result<Self, SchemaError> {
         let v: Value = serde_json::from_str(text).map_err(|e| SchemaError(format!("json: {e}")))?;
         let Value::Object(o) = v else { return err("certificate is not an object") };
-        for k in ["schema", "spec_id", "field", "data", "sha256"] {
+        const ENVELOPE: [&str; 5] = ["schema", "spec_id", "field", "data", "sha256"];
+        // The hash does not cover a further key, so anyone could add one to a sealed certificate.
+        if let Some(k) = o.keys().find(|k| !ENVELOPE.contains(&k.as_str())) {
+            return err(format!("unknown key {k:?}"));
+        }
+        for k in ENVELOPE {
             if !o.contains_key(k) {
                 return err(format!("missing key {k:?}"));
             }

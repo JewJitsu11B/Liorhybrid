@@ -311,11 +311,11 @@ KEYS = {"Q.game_ess": "A, x, B, L, dv", "Q.game_not_ess": "A, x, y", "Q.game_pot
 @pytest.mark.parametrize("spec_id", DATA)
 def test_the_keys_are_exactly_the_stated_ones(spec_id: str) -> None:
     said = f"the data keys must be exactly {KEYS[spec_id]}"
-    assert refusal(spec_id, {"note": 1}) == said
+    assert refusal(spec_id, {"note": 1}) == f"{spec_id}: unknown data key 'note'; {said}"
     for key in KEYS[spec_id].split(", "):
         with pytest.raises(SchemaError) as e:
             specs.get(spec_id).render({k: w for k, w in DATA[spec_id].items() if k != key}, None, "auto")
-        assert str(e.value) == said
+        assert str(e.value) == f"{spec_id}: missing data key {key!r}; {said}"
 
 
 ROWS = "A must have 1 to 16 rows"

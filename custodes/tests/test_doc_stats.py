@@ -162,3 +162,75 @@ def test_sabotage_without_the_check_is_caught(tmp_path: Path) -> None:
     finally:
         sab.unlink(missing_ok=True)
     assert not sab.exists()
+
+
+# --static: what a release preflight asks (v0.1.9.1)
+
+def _checkout(tmp: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, str]) -> Path:
+    """A small checkout with one counted passage; doc_stats works on it, the certificates stay the real ones."""
+    root = tmp / "co"
+    base = {"pyproject.toml": '[project]\nversion = "0.1.9.1"\n',
+            "cfg.toml": ('[versions]\nskip = ["docs/plans"]\n[[entry]]\nid = "n"\nfile = "README.md"\ndated = true\n'
+                         "pattern = '[\\d,]+ sheets, [\\d,]+ copies in \\d+ seconds'\n"
+                         'template = "{bundled} sheets, {corrupted} copies in {seconds10} seconds"\n')}
+    for name, text in {**base, **files}.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    monkeypatch.setattr(doc_stats, "ROOT", root)
+    return root
+
+
+def _static(root: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
+    rc = doc_stats.main(["--static", "--config", str(root / "cfg.toml"), "--results", str(root / "none.json")])
+    return rc, capsys.readouterr().out
+
+
+def _counts() -> str:
+    st = doc_stats.static_stats()
+    return doc_stats.render("{bundled} sheets, {corrupted} copies in 70 seconds\n", st)
+
+
+def test_static_counts_are_the_self_tests_own() -> None:
+    from custodes_cert import selftest
+    st = doc_stats.static_stats()
+    assert st["bundled"] == selftest.N_BUNDLED
+    assert st["should_accept"] + st["should_refuse"] == st["total"] == st["bundled"] + st["corrupted"]
+
+
+def test_static_needs_no_results_and_judges_no_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                    capsys: pytest.CaptureFixture[str]) -> None:
+    rc, out = _static(_checkout(tmp_path, monkeypatch, {"README.md": _counts()}), capsys)
+    assert rc == 0, out
+
+
+def test_static_finds_a_stale_count_in_a_dated_passage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                       capsys: pytest.CaptureFixture[str]) -> None:
+    root = _checkout(tmp_path, monkeypatch, {"README.md": "28 sheets, 750 copies in 70 seconds\n"})
+    rc, out = _static(root, capsys)
+    assert rc == 1 and "STALE README.md [n]" in out, out
+
+
+@pytest.mark.parametrize("text", [
+    "| v0.1.8.3 | A plain install | released 2026-12-19 (on PyPI, current), on sign-off | |",
+    "Fairness came with 0.1.8.1; version 0.1.8.3 is the current one.",
+    "Version **0.1.8.3** is now\nthe latest.", "The current version is v0.1.8.3.", "Latest release: `v0.1.8.3`",
+    "Install 0.1.8.3 (current).", "The newest release, 0.1.9, checks it."])
+def test_static_refuses_an_older_version_named_as_current(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str,
+                                                          capsys: pytest.CaptureFixture[str]) -> None:
+    root = _checkout(tmp_path, monkeypatch, {"README.md": _counts(), "docs/A.md": f"Intro.\n\n{text}\n"})
+    rc, out = _static(root, capsys)
+    assert rc == 1 and "docs/A.md:" in out and "as the current version" in out, out
+
+
+@pytest.mark.parametrize("text", [
+    "| v0.1.9.1 | Repairs | released (on PyPI, current) | |", "Version 0.1.9.1 is the current one.",
+    "Version 0.1.8.3 was the current one until December.", "Released with version 0.1.8.",
+    "As of version 0.1.8 the current behavior is kept.", "The current version of the paper is edition 5."])
+def test_static_lets_other_mentions_stand(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str,
+                                          capsys: pytest.CaptureFixture[str]) -> None:
+    root = _checkout(tmp_path, monkeypatch, {"README.md": _counts(), "docs/A.md": f"{text}\n",
+                                             "docs/plans/P.md": "Version 0.1.7 is the current one.\n"})
+    rc, out = _static(root, capsys)
+    assert rc == 0, out

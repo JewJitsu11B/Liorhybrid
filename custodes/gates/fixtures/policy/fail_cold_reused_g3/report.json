@@ -3,6 +3,7 @@
  "planted": "fail_cold_reused_g3",
  "release": true,
  "cold": true,
+ "record_required": [],
  "steps": [
   {
    "step": "g0",

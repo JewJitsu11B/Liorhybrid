@@ -10,8 +10,8 @@ use std::process::{exit, Command};
 const USAGE: &str = "\
 usage: custodiet [--root DIR] [--json] [--non-interactive] <command>
 
-  selftest [OPTIONS]      full-system A/B test: install checks, then 28 known-correct certificates
-                          and ~750 corrupted copies through every layer available; writes a
+  selftest [OPTIONS]      full-system A/B test: install checks, then every bundled known-correct
+                          certificate and corrupted copies of each through every layer available; writes a
                           plain-English report (custodiet-selftest-report.md) saying what got
                           through, what was refused, and where and why anything misbehaved.
                           Same as --selftest. Run it right after installing:
@@ -62,6 +62,7 @@ usage: custodiet [--root DIR] [--json] [--non-interactive] <command>
                           recommended for normal use; stored in ~/.config/custodes/setup.toml);
                           `library setup` asks again; --non-interactive or CI=true never asks
   example torus           Wilson loops of the SU(2) bundles on the 3x3 torus, from the Lean data
+  --version, -V           the version of this package
 
 The checkout is found from --root, else $CUSTODES_ROOT, else by searching upwards from the
 current directory for a folder holding gates/ and lean/; `cert check` then falls back to the Lean
@@ -123,6 +124,11 @@ fn main() {
             Some("--selftest") => {
                 args[0] = "selftest".into();
                 break;
+            }
+            Some("-V" | "--version") => {
+                // the package's version (build.rs reads pyproject.toml), not Cargo's, which has three parts only
+                println!("custodiet {}", env!("CUSTODIET_VERSION"));
+                exit(0);
             }
             Some("-h" | "--help") | None => {
                 println!("{USAGE}");

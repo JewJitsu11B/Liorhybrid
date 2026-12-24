@@ -520,8 +520,8 @@ scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/declledger_chec
 id = "sandboxbuild"
 group = "Proof checks"
 title = "Proof build in the sandbox"
-description = "Builds the Lean library and custodes-policy inside the bubblewrap sandbox (no network; the checkout read-only except lean/.lake; secrets of the home folder hidden; 40G memory cap), then compares the tree hash of everything outside lean/.lake with the hash taken before. A failure means the build failed, wrote outside lean/.lake (sandbox escape), or tried to reach the network. The runner's own build hook (builds) is not sandboxed yet; producers run as tools/sandbox.sh --profile producer -- COMMAND."
-command = ["{python}", "tools/sandbox.py", "--root", "{root}", "--profile", "build", "--cwd", "lean", "--mem", "40G", "--", "lake", "build", "Custodes", "custodes-policy"]
+description = "Builds the Lean library, custodes-policy and custodes-budget inside the bubblewrap sandbox (no network; the checkout read-only except lean/.lake; secrets of the home folder hidden; 40G memory cap), then compares the tree hash of everything outside lean/.lake with the hash taken before. A failure means the build failed, wrote outside lean/.lake (sandbox escape), or tried to reach the network. The runner's own build hook (builds) is not sandboxed yet; producers run as tools/sandbox.sh --profile producer -- COMMAND."
+command = ["{python}", "tools/sandbox.py", "--root", "{root}", "--profile", "build", "--cwd", "lean", "--mem", "40G", "--", "lake", "build", "Custodes", "custodes-policy", "custodes-budget"]
 needs = ["python", "lean"]
 est_s = 3   # F7 (19 Dec 2026): ledger: 2 s warm; the timeout covers a cold build
 timeout_s = 3600   # ledger max 2.168 s is a warm build (the .lake was current); a cold build in the sandbox is the runner's own build, limit BUILD_TIMEOUT_S = 3600

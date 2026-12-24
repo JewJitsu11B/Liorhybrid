@@ -3,7 +3,8 @@
     python -m custodes_cert.runner --ci [--config custodiet.toml] [--steps a,b] [--jobs N] [--no-strict]
                                    [--no-waivers] [--release [--cold]] [--report-dir DIR] [--list] [--root DIR]
 
-A release run (--release) refuses to start unless every gate G0 to G8 is selected, and implies --no-waivers
+A release run (--release) needs a launch checklist (launchcheck.py) and the receipt of a smoke lane that passed on this
+tree (smoke.py), refuses to start unless every gate G0 to G8 is selected, and implies --no-waivers
 and strict typing. A release run is warm by default (A30 as amended; owner's ruling of 18 December 2026,
 confirmed 19 December 2026: "Reuse signed receipts. I'll do cold on v0.2."): it does not set CUSTODES_COLD, so a
 gate may reuse a verdict through the verified paths only (a signed reuse receipt for the full key, a verified
@@ -98,11 +99,13 @@ KINDS = ("decide", "record")
 RECORD = "record"
 R_RECORD_NOT_RUN = "record-only step did not run"
 RECORD_NOT_RUN = ("SKIP", "REUSED")   # verdicts of a record-only step that did not run (Gate.lean, recordProblem)
+RECORD_RAN = ("PASS", "FAIL", "ERROR", "WAIVED")   # verdicts that say it ran; a word in neither list says nothing
 BUILDS = ("lean", "cli")   # build outputs a step may read; see _builds_needed
 TOOL_KEYS = ("pin", "version_cmd", "setup")
 RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
 
 Status = Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED", "REUSED"]
+NO_FAILURE = ("PASS", "SKIP", "WAIVED", "REUSED")   # every other word, a misspelled one included, is a failure
 _PLACEHOLDER = re.compile(r"\{(python|root|target|result|results|cert)\}")
 _WAIVED = re.compile(r"^WAIVED G8: \[(?P<step>[^\]]+)\] (?P<rule>\S+) (?P<item>.+?): .*\| reason: (?P<reason>.*)"
                      r" \| by (?P<by>.*) \| expires (?P<expires>\S+)$")
@@ -198,6 +201,7 @@ class RunConfig:
     #                         the runner itself, never read from custodiet.toml (A30 as amended)
     incidents: bool = True  # record process errors in the incident log (A5); False for planted-fault runs (G0)
     checklist: Path | None = None   # command line only (--checklist): the METT-TC checklist a release needs
+    smoke_receipt: Path | None = None   # command line only (--smoke-receipt): the passed smoke lane a release needs
     dists: Path | None = None       # command line only (--dists): the built wheels and sdist a release receipt binds
     fail_fast: bool | None = None   # stop at the first failed deciding step; None: on for a release run (smoke.py)
 
@@ -323,7 +327,7 @@ def _step_disk(t: dict[str, object], where: str) -> float | None:
     if "disk_gb" not in t:
         return None
     v = t["disk_gb"]
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v >= 0:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v < float("inf"):
         raise ConfigError(f"{where} disk_gb must be a non-negative number of GB")
     return float(v)
 
@@ -1122,17 +1126,18 @@ def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
         cert: Path | None = None
         waivers: list[dict[str, str]] = []
         if result_path is not None and ex.problem is None:
+            done = status in ("PASS", "REUSED")   # a reused verdict owes its certificate as a fresh one does
             if not result_path.is_file():
-                if status == "PASS":
+                if done:
                     status = "FAIL"
                 summary = f"the step wrote no result JSON ({summary})"
             else:
                 cert, waivers, refused = _certify(ctx, step, result_path, log)
                 if refused is not None:
-                    if status == "PASS":
+                    if done:
                         status = "FAIL"
                     summary = refused if status == "FAIL" and ex.exit_code == 0 else f"{summary}; {refused}"
-                elif waivers and status == "PASS":
+                elif waivers and done:
                     status = "WAIVED"
                     summary = f"{summary}; {len(waivers)} G8 violation(s) waived, not passed"
     elapsed = time.monotonic() - t0
@@ -1273,7 +1278,7 @@ def _builds_needed(root: Path, steps: Sequence[Step]) -> list[tuple[str, list[st
     want = {b for s in steps for b in s.builds}
     lean = root / "lean"
     if "lean" in want and ((lean / "lakefile.lean").is_file() or (lean / "lakefile.toml").is_file()):
-        out.append(("Lean library", ["lake", "build", "Custodes", "custodes-policy"], lean))
+        out.append(("Lean library", ["lake", "build", "Custodes", "custodes-policy", "custodes-budget"], lean))
     rust = root / "rust"
     if "cli" in want and (rust / "Cargo.toml").is_file():
         out.append(("release CLI", ["cargo", "build", "--locked", "--release", "-p", "custodes-cli"], rust))
@@ -1441,6 +1446,10 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
         why = launchcheck.release_problems(root, cfg.checklist)
         if why:
             raise PreflightRefused(f"{launchcheck.R_CHECKLIST}: " + "; ".join(why))
+        # the smoke lane must have passed on exactly this tree; until v0.1.9.1 only the operator's checklist said so
+        why = smoke.release_problems(root, cfg.smoke_receipt)
+        if why:
+            raise PreflightRefused(f"{smoke.R_SMOKE}: " + "; ".join(why))
     report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
     _prepare_report_dir(report_dir)
     ctx = _Ctx(reg=reg, cfg=cfg, root=root, report_dir=report_dir, run_id=uuid.uuid4().hex,
@@ -1503,7 +1512,7 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
 def _effective(o: StepOutcome, record: frozenset[str]) -> str:
     """`recordEffective` of Gate.lean: a record-only step that ran counts as PASS whatever its verdict; one that
     did not run (SKIP, REUSED) keeps its status. A deciding step keeps its status."""
-    if o.step in record and o.status not in RECORD_NOT_RUN:
+    if o.step in record and o.status in RECORD_RAN:
         return "PASS"
     return o.status
 
@@ -1522,9 +1531,10 @@ def _exit_code(outcomes: Sequence[StepOutcome], record: frozenset[str] = frozens
     """`runCodeK` of lean/Custodes/Policy/Gate.lean, which a release run checks against the compiled program:
     1 a failure, else 4 a waiver (decision 5, 16 December 2026: never 0), else 3 a skip, else 5 a verdict
     reused rather than run (REUSED is not PASS), else 0. The verdict of a record-only step (ids in `record`)
-    counts only through whether it ran (A2)."""
+    counts only through whether it ran (A2). Two cases the Lean side settles elsewhere are failures here: a word that
+    is no verdict (the program refuses to read such a report) and a run without a step (it refuses for every gate)."""
     st = [_effective(o, record) for o in outcomes]
-    if any(s in ("FAIL", "ERROR") for s in st):
+    if not st or any(s not in NO_FAILURE for s in st):
         return 1
     if any(s == "WAIVED" for s in st):
         return 4
@@ -1546,7 +1556,9 @@ def _bottom_line(outcomes: Sequence[StepOutcome], code: int, record: frozenset[s
 
 def _bottom_line_deciding(outcomes: Sequence[StepOutcome], code: int) -> str:
     n = len(outcomes)
-    bad = [o.step for o in outcomes if o.status in ("FAIL", "ERROR")]
+    if n == 0:
+        return "FAIL: no step ran"
+    bad = [o.step for o in outcomes if o.status not in NO_FAILURE]
     skipped = [o.step for o in outcomes if o.status == "SKIP"]
     waived = [o.step for o in outcomes if o.status == "WAIVED"]
     extra = f"; {len(waived)} step(s) passed only with waivers ({', '.join(waived)})" if waived else ""
@@ -1665,14 +1677,19 @@ def release_receipt_problem(path: Path, root: Path) -> str | None:
     return None
 
 
-def accept_receipt(report_dir: Path, root: Path) -> list[str]:
+def accept_receipt(report_dir: Path, root: Path, *, report: bool = True) -> list[str]:
     """Whether the runner accepts the receipt of `report_dir` for the checkout at `root`: every problem of
     receipt.problems, and, for a receipt that says it is a release, release_receipt_problem. Empty: accepted.
-    A non-release receipt is checked exactly as before (A4 adds nothing to it)."""
+    A non-release receipt is checked exactly as before (A4 adds nothing to it). The signed report.json the receipt
+    names must be beside it: without the file nobody can compare it, and "accepted" would cover a report that was
+    removed. Only a caller that reads the signed receipt alone (.custodiet/receipt.json is kept without its report)
+    passes report=False."""
     rp, jp = report_dir / "receipt.json", report_dir / "report.json"
     if not rp.is_file():
         return [f"signature missing: no receipt.json in {report_dir}"]
-    probs = receipt.problems(rp, root, report_json=jp if jp.is_file() else None)
+    probs = receipt.problems(rp, root, report_json=jp if report and jp.is_file() else None)
+    if report and not jp.is_file():
+        probs.append(f"report missing: no report.json in {report_dir}, so the receipt's report_sha256 cannot be checked")
     try:
         rec: object = receipt.load(rp)
     except (OSError, ValueError):
@@ -1964,6 +1981,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--report-dir", help="where report.md, report.json and the certificates go")
     ap.add_argument("--checklist", help="the METT-TC launch checklist a release run needs (or "
                                         f"${launchcheck.CHECKLIST_ENV})")
+    ap.add_argument("--smoke-receipt", help="the receipt of the smoke lane a release run needs, passed on this tree "
+                                            f"(or ${smoke.RECEIPT_ENV}; default: smoke-report/{smoke.RECEIPT_NAME})")
     ap.add_argument("--dists", help="a release run: the folder of built wheels and sdist the receipt binds by "
                                     "sha256 (the publish workflow uploads only these files)")
     ap.add_argument("--list", action="store_true", help="list the steps and whether their tools are present")
@@ -2010,6 +2029,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             cfg.report_dir = Path(a.report_dir).resolve()
         if a.checklist:
             cfg.checklist = Path(a.checklist).resolve()
+        if a.smoke_receipt:
+            cfg.smoke_receipt = Path(a.smoke_receipt).resolve()
         if a.dists:
             cfg.dists = Path(a.dists).resolve()
         rep = run(reg, cfg, root, on_event=_print_event)

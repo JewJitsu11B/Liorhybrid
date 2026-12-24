@@ -151,7 +151,7 @@ Pip cannot run code during an install, so "on install" means running it right af
 ### Steps
 
 1. **Install checks.** `custodiet --help` runs and identifies itself; the `custodes` alias is installed;
-   `custodes_cert` imports; the 28 bundled certificates are present; whether python-flint is installed
+   `custodes_cert` imports; every bundled certificate is present; whether python-flint is installed
    (informational).
 2. **Kernel detection.** The Lean layer runs when a checkout is found whose `lean/` project has been built
    (`lean/.lake/build` exists) and `lake` is available. Otherwise it is skipped and the reason is recorded.
@@ -162,7 +162,13 @@ Pip cannot run code during an install, so "on install" means running it right af
    (F2): `Q.game_pure_nash`, `Q.game_no_pure_nash`, `Q.game_mixed_nash`, `Q.game_eps_nash`,
    `Q.game_dominated`, `Q.game_undominated`, `Q.game_pareto_efficient`, `Q.game_pareto_dominated`,
    `Q.game_zero_sum_value`, `Q.game_correlated`, `Q.game_not_correlated`, `Q.game_interval_accept`,
-   `Q.game_interval_reject`, `Q.game_interval_abstain`.
+   `Q.game_interval_reject`, `Q.game_interval_abstain`; evolutionary stability and potentials: `Q.game_ess`,
+   `Q.game_not_ess`, `Q.game_potential`, `Q.game_no_potential`. Smallest contradictory sets of constraints:
+   `Q.lp_iis`. Coalitions: `Q.coop_core_member`, `Q.coop_core_empty`. Moderation: `Q.mod_conditional`,
+   `Q.mod_contrast`. Voting: `Q.vote_condorcet_winner`, `Q.vote_no_condorcet`, `Q.vote_plurality`,
+   `Q.vote_copeland`, `Q.vote_borda`, `Q.vote_manipulable`, `Q.vote_not_manipulable`. Probabilities from
+   marginals: `Q.marg_upper`, `Q.marg_lower`, `Q.marg_verdict`, `Q.marg_nonidentified`, `Q.marg_no_joint`.
+   Boolean refutations: `B.sat_unsat`, `B.arrow_base`. Imaging: `Q.img_stack`, `Q.img_grid`.
 4. **B side.** For each A certificate, deterministic corruptions in seven families:
    - *integrity*: one value +1, sha256 left stale.
    - *numeric*: first and last entry of each data field +1; a nonzero entry negated; a nonzero entry halved.
@@ -196,7 +202,7 @@ Pip cannot run code during an install, so "on install" means running it right af
 
 ### What `validate` checks (since 0.1.3)
 
-After the envelope (schema `custodes.cert/1`, field in Q/QI/Fin, no floats anywhere, sha256 matches),
+After the envelope (schema `custodes.cert/1`, field in Q/QI/Fin/B, no further key, no floats anywhere, sha256 matches),
 `validate` checks the data against its spec:
 
 - the spec id is known and its field matches;

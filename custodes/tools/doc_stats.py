@@ -8,6 +8,11 @@ results file and from the bundled certificate folder, never from memory, and com
 tools/doc_stats.toml lists.
 
     python tools/doc_stats.py            check only: exit 1 and list every stale number
+    python tools/doc_stats.py --static   the same without a results file, in under a second: the counts come from the
+                                         bundled certificates and the self-test's own list of corrupted copies, a
+                                         measured time or date is not judged, and a tracked document that names
+                                         another version than pyproject.toml's as the current one is stale too (the
+                                         preflight of a release run asks this, before any step)
     python tools/doc_stats.py --fix      rewrite the stale passages, rebuild what depends on them, refresh copies
 
 What depends on a passage is declared in tools/doc_stats.toml: a [[pdf]] is rebuilt from Markdown
@@ -52,6 +57,16 @@ CERTS = ROOT / "python" / "custodes_cert" / "selftest_certs"
 RELEASED = ROOT / "docs" / "manual" / "errata" / "released.toml"
 
 
+MEASURED = "\0"   # stands for a time or a date that only a run can give; matches any text in its place
+# a document that says which version is the current one: a row of a release table, or a sentence
+_V = r"\**`?v?(?P<v>\d+(?:\.\d+){2,3})`?\**"
+CURRENT = tuple(re.compile(p, re.I | re.M) for p in (
+    rf"^\|\s*{_V}\s*\|[^\n]*\((?:[^()\n]*,\s*)?current\)",
+    rf"{_V}(?:\s+\([^)]*\))?\s+is\s+(?:now\s+|still\s+)?(?:the\s+)?(?:current|latest|newest)\b",
+    rf"\b(?:current|latest|newest)\s+(?:PyPI\s+|published\s+|public\s+)?(?:version|release)\b[\s,:(]*(?:is\s+|of\s+)?{_V}",
+    rf"{_V}\s*\((?:[^()\n]*,\s*)?(?:current|latest)\)"))
+
+
 def num(n: int) -> str:
     return f"{n:,}"
 
@@ -84,6 +99,57 @@ def stats(results: Path) -> dict[str, Any]:
         "date_med": time.strftime("%-d %b %Y", time.gmtime(results.stat().st_mtime)),
         "date_long": time.strftime("%-d %B %Y", time.gmtime(results.stat().st_mtime)),
     }
+
+
+def static_stats() -> dict[str, Any]:
+    """The counts of `stats` without a run: the bundle on disk, the corrupted copies the self-test makes of it, and
+    those it lists as still true. What only a run can say (its time, its date) is MEASURED."""
+    sys.path.insert(0, str(ROOT / "python"))
+    from custodes_cert import selftest
+    names = sorted(CERTS.glob("*.json"))
+    if not names:
+        raise SystemExit(f"refused: no bundled certificate in {CERTS}")
+    copies = still = 0
+    for p in names:
+        for _, label, _ in selftest.variants(json.loads(p.read_text(encoding="utf-8"))):
+            copies += 1
+            still += selftest.still_true(p.stem, label) is not None
+    lp, games = (sum(p.stem.startswith(x) for p in names) for x in ("lp_", "game_"))
+    n, refuse = len(names), copies - still
+    return {"bundled": n, "bundled_lp": lp, "bundled_games": games, "bundled_core": n - lp - games,
+            "corrupted": copies, "total": n + copies, "should_accept": n + still, "should_refuse": refuse,
+            "still_true": still, "false_accepts": 0, "false_rejects": 0, "seconds10": MEASURED,
+            "should_refuse_tex": num(refuse).replace(",", "{,}"), "corrupted_tex": num(copies).replace(",", "{,}"),
+            "date_short": MEASURED, "date_med": MEASURED, "date_long": MEASURED}
+
+
+def same_counts(template: str, st: dict[str, Any], text: str) -> bool:
+    """Whether `text` is the passage with the right counts, whatever it says about the time or date of the run."""
+    want = render(template, {**st, "seconds10": MEASURED, "date_short": MEASURED, "date_med": MEASURED,
+                             "date_long": MEASURED})
+    return re.fullmatch(re.escape(want).replace(re.escape(MEASURED), r"[\w ,]+?"),
+                        re.sub(r"\s+", " ", text)) is not None
+
+
+def version_problems(root: Path, skip: list[str]) -> list[str]:
+    """Tracked Markdown files that name a version as the current one which pyproject.toml does not have. `skip` holds
+    the folders whose texts speak for their own date (released editions, plans, drafts) and copies of them."""
+    m = re.search(r'^version\s*=\s*"([^"]+)"', (root / "pyproject.toml").read_text(encoding="utf-8"), re.M)
+    if m is None:
+        raise ConfigError(f"setup error: no version in {root / 'pyproject.toml'}")
+    r = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "*.md"], capture_output=True, text=True,
+                       check=False)
+    if r.returncode != 0 or not r.stdout:
+        raise ConfigError(f"setup error: git lists no document in {root}: {r.stderr.strip()[-200:]}")
+    out: list[str] = []
+    for f in r.stdout.split("\0"):
+        if not f or any(f == s or f.startswith(s.rstrip("/") + "/") for s in skip) or not (root / f).is_file():
+            continue
+        t = (root / f).read_text(encoding="utf-8", errors="replace")
+        for line, v in sorted({(t.count("\n", 0, x.start("v")) + 1, x["v"]) for p in CURRENT for x in p.finditer(t)}):
+            if v != m[1]:
+                out.append(f"{f}:{line} names {v} as the current version; pyproject.toml has {m[1]}")
+    return out
 
 
 class ConfigError(Exception):
@@ -146,17 +212,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--results", type=Path, default=ROOT / "custodiet-selftest-results.json",
                     help="the self-test results file (default: the one the runner's self-test step writes)")
     ap.add_argument("--config", type=Path, default=ROOT / "tools" / "doc_stats.toml")
+    ap.add_argument("--static", action="store_true",
+                    help="check the counts against the bundle, without a self-test run, and the version named as current")
     a = ap.parse_args(argv)
+    if a.static and a.fix:
+        ap.error("--static only checks; --fix needs the results file of a self-test run")
+    old_version: list[str] = []
     try:
         cfg = load_config(a.config)
+        if a.static:
+            skip = [str(x) for x in cfg.get("versions", {}).get("skip", [])]
+            old_version = version_problems(ROOT, skip + [m_["dst"] for m_ in cfg.get("mirror", [])])
     except ConfigError as bad_config:
         print(bad_config)
         return 2
-    if not a.results.exists():
+    if not a.static and not a.results.exists():
         print(f"setup error: {a.results} not found; run the self-test first")
         return 2
     try:
-        st = stats(a.results)
+        st = static_stats() if a.static else stats(a.results)
     except SystemExit as refused:
         print(refused)
         return 1
@@ -174,8 +248,11 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         m = ms[0]
         want = render(e["template"], st)
-        if m.group(0) == want or (e.get("dated") and f not in stale_files):
+        # a time or a date alone never makes a passage stale (a static check knows neither); a wrong count beside it does
+        if m.group(0) == want or ((a.static or (e.get("dated") and f not in stale_files))
+                                  and same_counts(e["template"], st, m.group(0))):
             continue
+        want = want.replace(MEASURED, "...")
         guard: str | None = e.get("guard")
         if guard and "n" in m.groupdict():
             old = int(m.group("n").replace(",", "").replace("{", "").replace("}", ""))
@@ -187,10 +264,13 @@ def main(argv: list[str] | None = None) -> int:
         stale_files.add(f)
         texts[f] = t[:m.start()] + want + t[m.end():]
     mirrors: list[dict[str, str]] = cfg.get("mirror", [])
-    for s_ in stale:
+    for s_ in old_version + stale:
         print(("FIXED " if a.fix else "STALE ") + s_)
     if stale and not a.fix:
         print("docstats: stale; run `python tools/doc_stats.py --fix`")
+        return 1
+    if old_version:
+        print("docstats: a document names another version than pyproject.toml's as the current one; edit the text")
         return 1
     if stale:
         for f, t in texts.items():

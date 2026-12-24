@@ -66,7 +66,7 @@ CEILING: dict[str, frozenset[str]] = {
     "check": frozenset({"kernel", "validated", "unchecked"}),
 }
 EXIT = {"PASS": 0, "FOUND": 0, "REUSED": 0, "REJECT": 1, "NOT_FOUND": 1, "STALE": 1, "ERROR": 2}
-ENVELOPE = ("schema", "spec_id", "field", "data", "sha256")
+ENVELOPE = schema.ENVELOPE
 CHECK_RECORD = "custodes.alexcheck/1"
 WINDOWS = os.name == "nt"
 
@@ -377,17 +377,10 @@ def schema_of(spec_id: str) -> Response:
 
 
 def _keys(spec_id: str) -> tuple[set[str], set[str]]:
-    """(required, allowed) data keys of a spec, from its bundled examples: required = in every example,
-    allowed = in any (Q.det's optional `swaps` appears only in det_pivot.json)."""
-    exs = _examples().get(spec_id, [])
-    if not exs:
-        return set(), set()
-    sets: list[set[str]] = [{str(k) for k in e["data"]} for e in exs]
-    req, allowed = set(sets[0]), set(sets[0])
-    for s in sets[1:]:
-        req &= s
-        allowed |= s
-    return req, allowed
+    """(required, allowed) data keys of a spec, from the table the renderer uses (specs.DATA_KEYS). Until v0.1.9.1 they
+    were read from the bundled examples, which called a legitimate optional key unknown when no example used it."""
+    req, opt = specs.DATA_KEYS.get(spec_id, ((), ()))
+    return set(req), {*req, *opt}
 
 
 FIELDS = ("Q", "QI", "Fin", "B")

@@ -29,7 +29,7 @@ from typing import TypedDict
 from . import imaging
 from . import specs as _specs
 from .schema import SchemaError, dec_q, enc_q, is_list
-from .specs import Data, Produced, Spec, TypedSpec, lq
+from .specs import DATA_KEYS, Data, Produced, Spec, TypedSpec, check_data_keys, lq
 
 MOD = "Custodes.Imaging."
 MAX_STAGES = 64
@@ -42,13 +42,7 @@ KINDS = {"exact": "exactStage", "round": "roundStage", "other": "otherStage"}
 SOURCES = {"proved": "proved", "declared": "declared", "measured": "measured"}
 SCOPES = {"all_inputs": "allInputs", "listed_inputs": "listedInputs"}
 VERDICTS = {"pass": "pass", "fail": "fail", "abstain": "abstain"}
-STACK_KEYS = ("n", "d0", "kind", "e_source", "e", "L", "kernel", "U", "M", "t", "dominant", "scope", "verdict")
-GRID_KEYS = ("W", "H", "x0", "x1", "y0", "y1", "lw", "lh", "fx", "fy")
-
-
-def _keys(data: Data, keys: Sequence[str]) -> None:
-    if set(data) != set(keys):
-        raise SchemaError(f"the data keys must be exactly {', '.join(keys)}")
+GRID_KEYS = DATA_KEYS["Q.img_grid"][0]
 
 
 def _int(v: object, what: str, lo: int, hi: int) -> int:
@@ -102,7 +96,7 @@ class QImgStack(TypedSpec[StackD]):
     statement = MOD + "StackClaim c"
 
     def decode(self, data: Data) -> StackD:
-        _keys(data, STACK_KEYS)
+        check_data_keys(self.spec_id, data)
         n = _int(data["n"], "n", 1, MAX_STAGES)
         kind, source, e, factor, kernel = (_list(data[k], k, n, n) for k in ("kind", "e_source", "e", "L", "kernel"))
         if sum(len(w) for w in kernel if is_list(w)) > MAX_WEIGHTS:
@@ -161,7 +155,7 @@ class QImgGrid(TypedSpec[GridD]):
     statement = MOD + "GridClaim c"
 
     def decode(self, data: Data) -> GridD:
-        _keys(data, GRID_KEYS)
+        check_data_keys(self.spec_id, data)
         lw = _list(data["lw"], "lw", 0, MAX_LEVELS)
         lh, fx, fy = (_list(data[k], k, len(lw), len(lw)) for k in ("lh", "fx", "fy"))
         return {"W": _int(data["W"], "W", 1, MAX_SIZE), "H": _int(data["H"], "H", 1, MAX_SIZE),

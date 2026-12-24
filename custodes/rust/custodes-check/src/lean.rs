@@ -68,11 +68,16 @@ impl Checker for LeanKernel {
             ("REJECT", _) => return Err(Rejection::Reject(reason)),
             _ => return Err(Rejection::Error(if reason.is_empty() { format!("verdict {verdict}") } else { reason })),
         }
-        // Do not take the runner's word for the audit: re-check what it reports.
-        let axioms: Vec<String> = rec["axioms"]
-            .as_array()
-            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect())
-            .unwrap_or_default();
+        // Do not take the runner's word for the audit: re-check what it reports. An answer without a list of names is
+        // no audit; it is never read as "no axioms".
+        let axioms: Option<Vec<String>> =
+            rec["axioms"].as_array().and_then(|a| a.iter().map(|x| x.as_str().map(str::to_owned)).collect());
+        let Some(axioms) = axioms else {
+            return Err(Rejection::Error(format!(
+                "runner reported no list of axiom names (axioms: {})",
+                rec["axioms"]
+            )));
+        };
         if let Some(bad) = axioms.iter().find(|a| !ALLOWED.contains(&a.as_str())) {
             return Err(Rejection::Error(format!("non-standard axiom {bad}")));
         }

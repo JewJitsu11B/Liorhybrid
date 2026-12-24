@@ -521,6 +521,7 @@ SABOTAGE = {   # reason constant -> the planted case that must be caught once th
     "R_HOLD": "fail_disk_hold",                  # the disk hold (owner, 19 Dec 2026)
     "R_SSH_KEYGEN": "fail_ssh_keygen_untrusted",  # pinning audit item 5
     "R_SCOPE_SENTENCE": "fail_sidecar_scope_missing",   # v0.1.9 step 13a
+    "R_DOCS": "fail_docs_stale",   # v0.1.9.1: stale counts, an older version named as the current one
 }
 
 
@@ -622,3 +623,12 @@ def test_pass_ledger_namespace_probed_exactly_when_g3_records() -> None:
     assert "passledger" not in pf.signing_kinds(True, True, {})                       # release: cold
     assert "passledger" not in pf.signing_kinds(True, False, {"CUSTODES_COLD": "1"})  # cold run
     assert pf.signing_kinds(False, False, {}) == pf.RUN_KINDS                          # no G3
+
+
+def test_a_release_asks_whether_the_documents_are_current(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The check belongs to every release run, and to no other: a battery on a branch may state older numbers."""
+    def named(name: str, _fn: object) -> pf.Check:
+        return pf.Check(name)
+    monkeypatch.setattr(pf, "timed", named)
+    asked = {rel: [c.name for c in pf.general_checks(pf.RunPlan(root=tmp_path, release=rel))] for rel in (True, False)}
+    assert "documents" in asked[True] and "documents" not in asked[False]
