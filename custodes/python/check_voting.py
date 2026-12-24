@@ -121,8 +121,16 @@ def a_ranking(v: object, n: int) -> bool:
     return lst is not None and sorted(lst) == list(range(n))
 
 
+def once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """For json.loads, which keeps the last of two values under one key and says nothing."""
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("a key is written twice in one object")
+    return out
+
+
 def check(path: Path) -> None:
-    c: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    c: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=once)
     s, d, tag = c["spec_id"], c["data"], path.stem
     n = d["n"]
     if not is_int(n) or not 1 <= n <= MAX_N:

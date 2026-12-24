@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -17,7 +19,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import launchcheck, preflight, receipt, runner, smoke, treehash  # noqa: E402
+from custodes_cert import launchcheck, preflight, receipt, runner, smoke, toolcert, treehash  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
 from tests.release_checklist_helper import checklist  # noqa: E402
 from tests.test_release_checklist import bypass_earlier_release_checks, registry, repo  # noqa: E402
@@ -141,18 +143,27 @@ def test_an_item_line_that_cannot_be_read_is_refused(tmp_path: Path, line: str) 
     "- [X-1](a.md) HOLD: disk short", "| X-1 | HOLD | disk short |", "Release: NO-GO, disk short",
     "- X-1 hold: disk short", "- hold [X-1]: disk short", "- [X-1](a.md) no-go: disk short", "| X-1 | hold | disk short |",
     "disk short, so release: no-go", "The disk short, we are on HOLD.", "**HOLD** disk short", "- X-1 NO GO: disk short",
-    "- X-1 NO\u2011GO: disk short", "## HOLD (disk short)", "HOLD - disk short"])
+    "- X-1 NO\u2011GO: disk short", "## HOLD (disk short)", "HOLD - disk short",
+    # the shapes the list of patterns still let through (v0.1.9.1, third round)
+    "Hold: disk short", "**Hold**: disk short", "No-go: disk short", "Status: hold, disk short", "hOlD, disk short",
+    "Release: no-go because of the disk short of room", "HOLD/WAIT, disk short", "ON-HOLD, disk short",
+    "HOLD_RELEASE, disk short", "OnHold: disk short", "NOGO, disk short", "No\ngo: disk short", "HOLD2 disk short",
+    "- [X-1] GO: evidence is here but HOLD until disk short is over", "- [X-1] GO: NO-GO by the owner, disk short",
+    "- [X-1] GO: evidence is here, on hold while disk short", '- [X-1] OWNER: "we hold it, disk short" 2026-12-24',
+    "The launch is held, disk short", "Holding: disk short", "\uff28\uff2f\uff2c\uff24: disk short", "HO\u0301LD: disk short",
+    "see wave7/HOLD.txt, disk short", "The hold is over, disk short no longer", "This does not hold with disk short"])
 def test_a_hold_in_any_shape_refuses(tmp_path: Path, line: str) -> None:
-    """HOLD or NO-GO anywhere refuses, says the text of the module; it was read in item lines only."""
+    """HOLD or NO-GO anywhere refuses, in any letter case and in the evidence of a GO line too. A sentence that uses
+    the word otherwise is refused with it: the check does not judge what was meant, the author says it in other words."""
     _, commit = repo(tmp_path)
     probs = refused(tmp_path, commit, extra=line + "\n")
     assert any("disk short" in x for x in probs), probs
 
 
 @pytest.mark.parametrize("line", [
-    "The household threshold is 4 GB.", "THRESHOLD and HOUSEHOLD are words.", "Tests hold the lock: the holder is named.",
-    "- [X-1] GO: the hold was lifted at 17:13 UTC, see wave7/HOLD.txt", "The hold is over (wave7/HOLD.txt).",
-    "This does not hold for go.mod.", "Say no: going on is not asked for.",
+    "The household threshold is 4 GB.", "THRESHOLD and HOUSEHOLD are words.", "The holder of the lock is named; it holds.",
+    "- [X-1] GO: the stop was lifted at 17:13 UTC, see wave7/progress.txt", "We uphold the rule and withhold nothing.",
+    "Say no: going on is not asked for.", "There is nothing to go on.", "It is GO.",
     'Status: GO (evidence), OWNER ("owner\'s words", date), HOLD or NO-GO (both refuse the launch).'])
 def test_a_word_that_is_no_hold_is_let_through(tmp_path: Path, line: str) -> None:
     _, commit = repo(tmp_path)
@@ -164,6 +175,77 @@ def test_a_word_that_is_no_hold_is_let_through(tmp_path: Path, line: str) -> Non
 def test_an_ordinary_line_is_no_item(tmp_path: Path, line: str) -> None:
     _, commit = repo(tmp_path)
     assert refused(tmp_path, commit, extra=line + "\n") == []
+
+
+@pytest.mark.parametrize("line,said", [
+    ("H\u200bOLD: disk short", "invisible character U+200B"), ("HO\u00adLD: disk short", "invisible character U+00AD"),
+    ("disk\x0bshort", "invisible character U+000B"), ("disk\u2028short", "invisible character U+2028"),
+    ("<!-- disk short -->", "comment")])
+def test_text_a_reader_does_not_see_is_refused(tmp_path: Path, line: str, said: str) -> None:
+    _, commit = repo(tmp_path)
+    probs = refused(tmp_path, commit, extra=line + "\n")
+    assert any(said in x for x in probs), probs
+
+
+def test_a_decision_inside_a_comment_decides_nothing(tmp_path: Path) -> None:
+    _, commit = repo(tmp_path)
+    p = checklist(tmp_path / "chk", commit)
+    p.write_text(re.sub(r"(?m)^(- \[REL-KEYS\].*)$", r"<!--\n\1\n-->", p.read_text(encoding="utf-8")), encoding="utf-8")
+    assert any("comment" in x for x in launchcheck.release_problems(tmp_path / "co", p, env={}))
+
+
+def test_an_sops_file_that_says_two_things_is_refused(tmp_path: Path) -> None:
+    """Of two lists of obligations the last one won, so the first could be lifted without a word."""
+    _, commit = repo(tmp_path)
+    p = checklist(tmp_path / "chk", commit)
+    s = p.with_name("sops.json")
+    text, second = s.read_text(encoding="utf-8"), '"obligations": {"REL-KEYS"'
+    assert text.count(second) == 1
+    s.write_text(text.replace(second, '"obligations": {"X-9": "x"}, ' + second), encoding="utf-8")
+    probs = launchcheck.release_problems(tmp_path / "co", p, env={})
+    assert len(probs) == 1 and "'obligations' is written twice" in probs[0], probs
+
+
+def test_a_smoke_receipt_with_a_key_written_twice_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The digest covers what json.loads keeps, the last value; a person who reads the file sees the first."""
+    root = lane_repo(tmp_path)
+    p = tmp_path / "smoke.receipt.json"
+    good = json.dumps(smoke_doc(root))
+    p.write_text(good, encoding="utf-8")
+    assert smoke.release_problems(root, p, env={}) == []
+    p.write_text('{"verdict": "FAIL", ' + good[1:], encoding="utf-8")
+    probs = smoke.release_problems(root, p, env={})
+    assert len(probs) == 1 and "'verdict' is written twice" in probs[0], probs
+    assert smoke.main(["--root", str(root), "--verify", str(p)]) == 1
+    assert "REFUSED" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("load", [toolcert.load, receipt.load])
+def test_a_signed_record_with_a_key_written_twice_is_refused(tmp_path: Path, load: Callable[[Path], object]) -> None:
+    p = tmp_path / "r.json"
+    p.write_text('{"exit": 1, "exit": 0}', encoding="utf-8")
+    with pytest.raises(ValueError, match="written twice"):
+        load(p)
+
+
+def test_a_step_result_with_a_key_written_twice_fails(tmp_path: Path) -> None:
+    rc, row = one(tmp_path, "import sys; open(sys.argv[1], 'w').write('{\"exit\": 1, \"exit\": 0}')")
+    assert (rc, row["status"]) == (1, "FAIL") and "written twice" in row["summary"], row
+
+
+RECHECKERS = ("check_certs", "check_core", "check_evolution", "check_games", "check_imaging_specs", "check_lp",
+              "check_marginal", "check_moderation", "check_sat", "check_voting")
+
+
+@pytest.mark.parametrize("name", RECHECKERS)
+def test_a_re_checker_refuses_a_key_written_twice(tmp_path: Path, name: str) -> None:
+    """These programs share no code with the package, so each has its own reader of a certificate it is handed."""
+    planted = tmp_path / "c.json"
+    planted.write_text('{"spec_id": "Q.first", "spec_id": "Q.second", "data": {}}', encoding="utf-8")
+    args = ["--certs"] if name == "check_marginal" else []
+    r = subprocess.run([sys.executable, "-B", str(REPO / "python" / f"{name}.py"), *args, str(planted)],
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode != 0 and "written twice" in r.stdout + r.stderr, r.stdout[-300:] + r.stderr[-300:]
 
 
 # ----------------------------------------------------------------------- the smoke receipt at launch (gap 14)

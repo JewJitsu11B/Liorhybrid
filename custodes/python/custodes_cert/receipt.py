@@ -37,7 +37,6 @@ signed beside it, and copied with its signature to .custodiet/receipt.json, wher
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import shutil
 import subprocess
@@ -46,7 +45,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from . import overrides, sign, treehash
-from .schema import canonical, is_list, is_obj
+from .schema import canonical, is_list, is_obj, loads
 
 RECEIPT_SCHEMA = "custodes.receipt/1"
 KEYS = ("schema", "run_id", "started", "finished", "release", "exit_code", "tree_hash", "tree_hash_start",
@@ -244,7 +243,7 @@ def write_and_sign(path: Path, rec: JsonObj, key: Path, root: Path) -> None:
 
 
 def load(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
+    return loads(path.read_text(encoding="utf-8"))
 
 
 def structure_problems(rec: object) -> list[str]:

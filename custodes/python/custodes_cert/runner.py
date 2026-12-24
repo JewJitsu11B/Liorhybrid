@@ -66,7 +66,7 @@ from typing import IO, Literal, TypedDict, cast
 
 from . import (heartbeats, incidents, launchcheck, passledger, preflight, receipt, release_pin, releasegate,
                reuseforecast, sign, smoke, timings, toolcert, treehash, workspace)
-from .schema import canonical
+from .schema import canonical, loads
 
 REPORT_SCHEMA = "custodes.runreport/1"
 REGISTRY_SCHEMA = "custodes.steps/1"
@@ -864,7 +864,7 @@ def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str]) -> tuple[Pa
                                                                                str | None]:
     """Result JSON -> toolcert -> G8. Returns (toolcert path, waivers, failure reason or None)."""
     try:
-        raw: object = json.loads(result_path.read_text(encoding="utf-8"))
+        raw: object = loads(result_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         return None, [], f"result JSON unreadable: {e}"
     if not isinstance(raw, dict):

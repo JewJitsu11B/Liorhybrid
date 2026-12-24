@@ -14,12 +14,11 @@ from __future__ import annotations
 
 import datetime as _dt
 import hashlib
-import json
 import uuid
 from pathlib import Path
 from typing import Any, TypeGuard
 
-from .schema import canonical, is_list, is_obj
+from .schema import canonical, is_list, is_obj, loads
 
 # A tool certificate, step table, tool result or waiver as JSON/TOML objects. They come from json.loads and
 # tomllib (both return Any: the stdlib boundary); structure_problems and G8 check their shape.
@@ -168,9 +167,9 @@ def write(path: str | Path, cert: JsonObj) -> None:
 
 
 def load(path: str | Path) -> Any:
-    """The parsed JSON, unchecked (json.loads returns Any): it may not even be an object.
+    """The parsed JSON, unchecked (loads returns Any): it may not even be an object.
     Check it with structure_problems before reading keys."""
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        return loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise ToolcertError(f"cannot read tool certificate {path}: {e}") from e

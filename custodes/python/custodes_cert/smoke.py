@@ -59,7 +59,7 @@ from typing import Any, cast
 
 from . import receipt as _receipt
 from . import treehash
-from .schema import canonical
+from .schema import canonical, loads
 
 # The runner's Step, StepOutcome and context are passed as Any: this module is imported by the runner, so it cannot
 # import them, and beartype.claw (the test suite) cannot resolve a name that exists only under TYPE_CHECKING.
@@ -730,7 +730,7 @@ def release_problems(root: Path, path: Path | None, env: Mapping[str, str] | Non
         return [f"no smoke receipt at {p}: a release run needs the smoke lane passed on this tree "
                 f"(python -m custodes_cert.smoke; --smoke-receipt PATH or ${RECEIPT_ENV})"]
     try:
-        doc: object = json.loads(p.read_text(encoding="utf-8"))
+        doc: object = loads(p.read_text(encoding="utf-8"))
         if not isinstance(doc, dict):
             return [f"{p} is no smoke receipt (not a JSON object)"]
         why = receipt_problem(cast("dict[str, Any]", doc), root)
@@ -776,7 +776,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"custodiet smoke: {e}", file=sys.stderr)
         return 2
     if a.verify:
-        why = receipt_problem(cast("dict[str, Any]", json.loads(Path(a.verify).read_text(encoding="utf-8"))), root)
+        why = "; ".join(release_problems(root, Path(a.verify))) or None   # as a release launch reads it
         print("ACCEPTED" if why is None else f"REFUSED: {why}")
         return 0 if why is None else 1
     rd = Path(a.report_dir).resolve() if a.report_dir else default_report_dir(root)

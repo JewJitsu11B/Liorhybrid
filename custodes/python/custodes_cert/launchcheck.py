@@ -14,25 +14,33 @@ checklist_check.py (the launch SOP tooling), reproduced here so the runner needs
     ## Mission ... ## Civil         the METT-TC sections the SOPs name, each with text
     - [REL-KEYS] GO: evidence ...   one line per obligation id of every declared SOP
     - [X-1] OWNER: "quote" date     an owner decision, quoted
-    - [X-2] HOLD: ...               HOLD or NO-GO anywhere refuses: in a table, a heading or a sentence too
+    - [X-2] HOLD: ...               HOLD or NO-GO refuses, and so does the word anywhere else, see below
 
 Each field, each section and each item id stands once: of two lines that disagree the last one used to win, so a HOLD
 followed by a GO held nothing. A line that is meant as an item and cannot be read as one (a small letter, a missing
 colon) refuses too.
 
+Outside the decision lines nothing may read as a hold. The words hold, held, holding, on hold and no-go refuse in any
+letter case and in any place: a heading, a table, a sentence, a file name, the evidence of a GO line. The check does
+not judge what a sentence means ("the hold was lifted"): it names the line, and the author says it in other words. Up
+to v0.1.9 it knew the shapes of a hold instead, and each review found further ones. An invisible character and an HTML
+comment refuse as well, because a person who reads the checklist does not see what the check reads.
+
 The SOPs that apply are those whose trigger matches RELEASE_COMMAND, the canonical text of a release launch; a
-SOPs file under which no SOP applies to a release refuses (fail closed). Standard library only."""
+SOPs file under which no SOP applies to a release refuses (fail closed). Standard library and schema.py only."""
 from __future__ import annotations
 
 import calendar
-import json
 import os
 import re
 import subprocess
 import time
+import unicodedata
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
+
+from . import schema
 
 R_CHECKLIST = "preflight: release checklist refused"
 CHECKLIST_ENV = "CUSTODES_RELEASE_CHECKLIST"
@@ -40,25 +48,19 @@ SOPS_ENV = "CUSTODES_SOPS"
 RELEASE_COMMAND = "python -m custodes_cert.runner --ci --release"
 ITEM = re.compile(r"^\s*-\s*\[([A-Z0-9][A-Z0-9-]*)\]\s*(GO|OWNER|HOLD|NO-GO)\s*:\s*(.*)$")
 FIELDS = ("SOP", "COMMIT", "CREATED")
-# a line meant as an item: a status word after a bracket at its start, a bullet with an id in brackets that is no link,
-# or a line that begins with HOLD: or NO-GO:
+# a line meant as an item: a status word after a bracket at its start, or a bullet with an id in brackets that is no link
 ITEM_LIKE = (re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s*)?\W{0,3}\[[^\]\n]+\]\W*(?:GO|OWNER|HOLD|NO[- _]?GO)\b", re.I),
-             re.compile(r"^\s*(?:[-*+]|\d+[.)])\s*\[[A-Z0-9][A-Z0-9-]+\](?!\()"),
-             re.compile(r"^\W*(?:HOLD|NO[- _]?GO)\W*:"))
-# a hold outside an item line: the word in capitals anywhere (a path such as wave7/HOLD.txt is no hold), and in small
-# letters where a status stands: after an id, before an id in brackets, alone in a table cell, after a colon at the end
-_HOLD = r"(?:HOLD|NO[-_ \u2010-\u2015]?GO)"
-HELD = (re.compile(rf"(?<![\w/.-]){_HOLD}(?!\w|[/.-]\w)"),
-        re.compile(rf"^\W*[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\]?(?:\([^)\s]*\))?\W+(?i:{_HOLD})\b"),
-        re.compile(rf"^\W*(?i:{_HOLD})\W*\[[^\]\n]+\]"),
-        re.compile(rf"\|\W*(?i:{_HOLD})\W*\|"),
-        re.compile(rf":\W*(?i:{_HOLD})\W*$"))
+             re.compile(r"^\s*(?:[-*+]|\d+[.)])\s*\[[A-Z0-9][A-Z0-9-]+\](?!\()"))
+# the words of a hold, in any letter case and wherever they stand. Only a letter beside them makes another word
+# (threshold, holder, going); a digit, an underscore, a slash or a hyphen does not
+_LETTER = r"[^\W\d_]"
+HELD = re.compile(rf"(?<!{_LETTER})(?:(?:on)?hold|held|holding|no[\W_]{{0,3}}go)(?!{_LETTER})", re.I)
 # the line of the operator's template that explains the four words
 LEGEND = 'Status: GO (evidence), OWNER ("owner\'s words", date), HOLD or NO-GO (both refuse the launch).'
 
 
 def load_sops(path: Path) -> dict[str, Any]:
-    raw: object = json.loads(path.read_text(encoding="utf-8"))
+    raw: object = schema.loads(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ValueError(f"{path} has no SOPs")
     d = cast("dict[str, Any]", raw)
@@ -69,6 +71,29 @@ def load_sops(path: Path) -> dict[str, Any]:
 
 def applicable(sops: Mapping[str, Any], command: str) -> list[str]:
     return [str(s["id"]) for s in sops["sops"] if re.search(str(s["trigger"]), command)]
+
+
+def _plain(text: str) -> str:
+    """The letters without accents, and wide or styled letters as the plain ones they look like."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
+def unclear(text: str) -> list[str]:
+    """What in the text reads as a hold outside a decision line, or cannot be seen by a person who reads it."""
+    errs: list[str] = []
+    odd = {c for c in text if c not in "\n\t" and (unicodedata.category(c)[0] == "C" or unicodedata.category(c) in ("Zl", "Zp"))}
+    errs += [f"invisible character U+{ord(c):04X} in the checklist: remove it" for c in sorted(odd)]
+    if "<!--" in text:
+        errs.append("HTML comment in the checklist: a reader does not see it, remove it")
+    plain = _plain(text)
+    lines: dict[str, None] = {}
+    for m in HELD.finditer(plain):
+        end = plain.find("\n", m.end())
+        line = plain[plain.rfind("\n", 0, m.end()) + 1:end if end >= 0 else len(plain)].strip()
+        item = ITEM.match(line)
+        if line != LEGEND and not (item and item.group(2) in ("HOLD", "NO-GO")):   # such an item is reported by its id
+            lines[line[:200]] = None
+    return errs + [f"reads as a hold (lift it, or say it in other words): {x}" for x in lines]
 
 
 def check(text: str, sops: Mapping[str, Any], need: list[str], commit: str | None,
@@ -110,6 +135,7 @@ def check(text: str, sops: Mapping[str, Any], need: list[str], commit: str | Non
         n = len(re.findall(rf"^##\s*{sec}\b", text, re.M))
         if n > 1:
             errs.append(f"METT-TC section '{sec}' appears {n} times: only one of them would be read")
+    errs += unclear(text)
     items: list[tuple[str, str, str]] = []
     for line in text.splitlines():
         m = ITEM.match(line)
@@ -117,8 +143,6 @@ def check(text: str, sops: Mapping[str, Any], need: list[str], commit: str | Non
             items.append((m.group(1), m.group(2), m.group(3).strip()))
         elif any(p.match(line) for p in ITEM_LIKE):
             errs.append(f"unreadable item line (- [ID] GO|OWNER|HOLD|NO-GO: text): {line.strip()[:120]}")
-        elif line.strip() != LEGEND and any(p.search(line) for p in HELD):
-            errs.append(f"HOLD or NO-GO outside an item line (lift it, or say it in other words): {line.strip()[:120]}")
     ids = [iid for iid, _, _ in items]
     for iid in dict.fromkeys(ids):
         if ids.count(iid) > 1:

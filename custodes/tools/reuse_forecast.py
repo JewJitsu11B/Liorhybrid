@@ -85,7 +85,7 @@ def g3_rows(c: keycompat.G3Compat, target: Path) -> list[Row]:
                      "key": "", "status": keycompat.RECOMPUTE if not c.eligible else "unknown",
                      "reason": reason + f"; {len(direct)} live unit records in the ledger"})
     if cfg.get("certs"):
-        from custodes_cert import emit, heartbeats
+        from custodes_cert import emit, heartbeats, schema
         certs = sorted(q for d in cast(list[str], cast(Table, t.cfg.get("certs", {})).get("dirs", []))
                        for q in (t.root / d).glob("*.json"))
         seen: set[str] = set()
@@ -96,7 +96,7 @@ def g3_rows(c: keycompat.G3Compat, target: Path) -> list[Row]:
                 rows.append({"target": t.name, "kind": "unit", "item": f"cert {p.name}", "key": "",
                              "status": keycompat.RECOMPUTE, "reason": f"heartbeat declaration refused: {e}"})
                 continue
-            src, _ = emit.emit(json.loads(p.read_text()), max_heartbeats=declared)
+            src, _ = emit.emit(schema.loads(p.read_text()), max_heartbeats=declared)
             mod = g3.content_module("G3Cert", src)
             if mod in seen:             # G3 checks one source once
                 continue
