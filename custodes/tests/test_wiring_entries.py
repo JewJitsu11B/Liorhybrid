@@ -23,7 +23,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
-from custodes_cert import api, runner, selftest  # noqa: E402
+from custodes_cert import api, emit, runner, selftest  # noqa: E402
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -187,6 +187,28 @@ def test_a_family_that_is_no_choice_is_noticed(family: str, monkeypatch: pytest.
     assert families_not_offered(less) == [family]
     monkeypatch.setattr(api, "FAMILIES", tuple(less))
     assert api.main(argv) == 2 and "invalid choice" in capsys.readouterr().err
+
+
+def test_every_choice_of_search_is_explained() -> None:
+    said = str(api.family.__doc__)
+    assert "IMG imaging (chains of image stages, tile grids)" in said
+    assert [f for f in ("F0", "F2-evo", "IMG") if f"{f} " not in said] == []
+
+
+@pytest.mark.parametrize("field", ["kind", "e_source", "scope", "verdict"])
+def test_the_form_check_knows_the_words_of_a_chain(field: str) -> None:
+    """The check that names the place of an error: the bundled certificate has none, a word of no list is named with its path."""
+    cert = json.loads((ROOT / "python" / "custodes_cert" / "selftest_certs" / "img_stack.json").read_text(encoding="utf-8"))
+    assert api.locate(cert) == []
+    listed = isinstance(cert["data"][field], list)
+    cert["data"][field] = ["perhaps", *cert["data"][field][1:]] if listed else "perhaps"
+    [found] = api.locate(cert)
+    assert found["path"] == f"$.data.{field}" + "[0]" * listed and "is not one of" in found["message"], found
+
+
+def test_a_certificate_of_the_new_kinds_opens_its_own_module() -> None:
+    assert {k: v for k, v in emit.IMPORTS.items() if k.startswith("Q.img_")} == {
+        "Q.img_stack": ("Custodes.Matrix.Transport", "Custodes.Imaging.Verdict"), "Q.img_grid": ("Custodes.Matrix.Transport", "Custodes.Imaging.Grid")}
 
 
 # ------------------------------------------------------------------------------------------- the folders of the Z3 sweep
