@@ -1,7 +1,9 @@
 # Passages of the documents that state self-test statistics, kept current by tools/doc_stats.py.
 # pattern: a regex that must match exactly once (\s+ where the text may wrap); template: the text the
 # passage must read, filled from the last self-test run ({bundled}, {corrupted}, {total}, {should_accept},
-# {should_refuse}, {still_true}, {bundled_core}, {bundled_lp}, {bundled_games}, {seconds10}; LaTeX spellings
+# {should_refuse}, {still_true}, {seconds10}; the families of the bundle, counted from the certificate names:
+# {bundled_algebra}, {bundled_lp}, {bundled_games}, {bundled_voting}, {bundled_marginal}, {bundled_coalitions},
+# {bundled_moderation}, {bundled_sat}, {bundled_imaging}; LaTeX spellings
 # {should_refuse_tex}, {corrupted_tex} with {,} separators; the run's date {date_short} "16 Dec", {date_med}
 # "16 Dec 2026", {date_long} "16 December 2026"). Literal braces in a template are doubled: {{ }}.
 # guard: a count that may only grow; the pattern's group `n` holds the document's current value.
@@ -11,15 +13,15 @@
 [[entry]]
 id = "readme_pool"
 file = "README.md"
-pattern = 'it\s+takes\s+(?P<n>[\d,]+)\s+certificates\s+known\s+to\s+be\s+correct\s+\([\d,]+\s+matrix\s+and\s+algebra\s+certificates,\s+[\d,]+\s+linear\s+programs,\s+[\d,]+\s+finite\s+games\)\s+and\s+[\d,]+\s+copies'
-template = "it takes {bundled} certificates known to be correct ({bundled_core} matrix and algebra certificates, {bundled_lp} linear programs, {bundled_games} finite games) and {corrupted} copies"
+pattern = 'it\s+takes\s+(?P<n>[\d,]+)\s+certificates\s+known\s+to\s+be\s+correct\s+\([^()]*\)\s+and\s+[\d,]+\s+copies'
+template = "it takes {bundled} certificates known to be correct ({bundled_algebra} of exact algebra, {bundled_lp} linear programs, {bundled_games} finite games, {bundled_voting} of voting, {bundled_marginal} marginal problems, {bundled_coalitions} of coalitions, {bundled_moderation} of moderation, {bundled_sat} SAT refutations, {bundled_imaging} of imaging) and {corrupted} copies"
 guard = "bundled"
 
 [[entry]]
 id = "readme_time"
 file = "README.md"
-pattern = 'About\s+\d+\s+seconds\s+later'
-template = "About {seconds10} seconds later"
+pattern = 'about\s+\d+\s+seconds\s+in\s+the\s+project.s\s+own\s+battery'
+template = "about {seconds10} seconds in the project's own battery"
 dated = true
 
 [[entry]]
@@ -99,20 +101,20 @@ title = "The Custodiet Scientiam self-test"
 # released edition follows that edition (and its errata) and never edits it.
 # The current editions only; earlier editions stay in docs/manual (index: docs/manual/README.md).
 [[mirror]]
-src = "docs/manual/FM_3-21_LEAN_rev18.pdf"
-dst = "FM_3-21_LEAN_rev18.pdf"
+src = "docs/manual/FM_3-21_LEAN_rev20.pdf"
+dst = "FM_3-21_LEAN_rev20.pdf"
 
 [[mirror]]
-src = "docs/manual/FM_3-21_LEAN_rev18.md"
-dst = "FM_3-21_LEAN_rev18.md"
+src = "docs/manual/FM_3-21_LEAN_rev20.md"
+dst = "FM_3-21_LEAN_rev20.md"
 
 [[mirror]]
-src = "docs/manual/custodiet_novelty_review_v0.6.pdf"
-dst = "custodiet_novelty_review_v0.6.pdf"
+src = "docs/manual/custodiet_novelty_review_v0.7.pdf"
+dst = "custodiet_novelty_review_v0.7.pdf"
 
 [[mirror]]
-src = "docs/manual/custodiet_novelty_review_v0.6.md"
-dst = "custodiet_novelty_review_v0.6.md"
+src = "docs/manual/custodiet_novelty_review_v0.7.md"
+dst = "custodiet_novelty_review_v0.7.md"
 
 [[mirror]]
 src = "docs/mathifesto/MATHIFESTO.pdf"

@@ -1,0 +1,47 @@
+% Rev. 19 figure: the paper-review pipeline as run on 18 December 2026 (four benchmark papers, one agent each).
+% Source: ~/paper-review-0181/SUMMARY.tex (steps 1 to 7, the answer key, "What the run showed about the tool").
+% Dashed: agent work (untrusted); shaded: the tool (custodiet 0.1.8.1) or the Lean kernel; red: the gap found.
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
+  box/.style={draw,rounded corners=2pt,align=center,inner sep=3pt,text width=2.75cm,minimum height=1.05cm},
+  agent/.style={box,dashed},
+  tool/.style={box,fill=black!10},
+  inp/.style={box,fill=blue!5},
+  gap/.style={box,draw=red!70!black,fill=red!6,thick,text width=3.1cm}]
+% ---------------- row 1: from the PDF to locked statements ----------------
+\node[inp]   (pdf) at (0,0)    {\textbf{the PDF}\\as a referee receives an arXiv preprint};
+\node[agent] (rec) at (3.3,0)  {\textbf{1. Reconstruction}\\\LaTeX\ rebuilt from the PDF};
+\node[agent] (clm) at (6.6,0)  {\textbf{2. Claims register}\\every claim extracted and classified by kind};
+\node[agent] (cnf) at (9.9,0)  {\textbf{3. Simulated confirmation}\\each ambiguity settled, and recorded};
+\node[agent] (lck) at (13.2,0) {\textbf{4. Locked challenges}\\statements locked by sha256 before any proof};
+% ---------------- rows 2 and 3: evidence ----------------
+\node[agent] (lean) at (13.2,-2.0) {\textbf{5a. Lean 4 proofs}\\with Mathlib, written by the agent};
+\node[tool]  (kern) at (9.9,-2.0)  {\textbf{Lean kernel} checks\\three standard axioms, no \texttt{sorry}};
+\node[agent] (cert) at (13.2,-3.7) {\textbf{5b. Certificates}\\and exact re-runs of every numerical claim};
+\node[tool]  (tl)   at (9.9,-3.7)  {\textbf{\texttt{custodiet} 0.1.8.1}\\validates the certificates};
+\node[gap,text width=3.5cm]   (gp)   at (9.9,-5.65) {\textbf{gap found}: \texttt{cert recheck} has no Rust re-check for at least six spec families; the agents fell back to exact SymPy};
+% ---------------- row 2 to the left: verdicts and corrections ----------------
+\node[agent] (ver) at (6.6,-2.85) {\textbf{6. Blind verdicts}\\fixed for every claim};
+\node[agent] (key) at (3.3,-2.85) {\textbf{7. Answer key}\\the author's Lean, read only now: agrees but one reading};
+\node[agent] (cor) at (0,-2.85)   {\textbf{8. Corrections}\\error, gap, imprecision, presentation};
+\node[agent] (ed)  at (0,-4.75)   {\textbf{9. Corrected edition}\\journal form; draft, pending author review};
+% ---------------- arrows ----------------
+\draw[->] (pdf) -- (rec);
+\draw[->] (rec) -- (clm);
+\draw[->] (clm) -- (cnf);
+\draw[->] (cnf) -- (lck);
+\draw[->] (lck) -- (lean);
+\draw[->] (lck.east) -- ++(0.35,0) |- (cert.east);
+\draw[->] (lean) -- (kern);
+\draw[->] (cert) -- (tl);
+\draw[->,red!70!black,thick] (tl) -- (gp);
+\draw[->] (kern.west) -- ++(-0.3,0) |- ([yshift=4pt]ver.east);
+\draw[->] (tl.west) -- ++(-0.3,0) |- ([yshift=-4pt]ver.east);
+\draw[->] (ver) -- (key);
+\draw[->] (key) -- (cor);
+\draw[->] (cor) -- (ed);
+% ---------------- legend ----------------
+\node[agent,text width=2.3cm,minimum height=0.5cm] (k1) at (3.6,-4.6) {agent (untrusted)};
+\node[tool,text width=2.3cm,minimum height=0.5cm]  (k2) at (6.4,-4.6) {tool or kernel};
+\node[gap,text width=2.3cm,minimum height=0.5cm]   (k3) at (3.6,-5.45) {gap exposed};
+\node[anchor=west,text width=2.6cm,align=left] at (5.1,-5.45) {the tool's part: checking only};
+\end{tikzpicture}

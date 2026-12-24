@@ -51,9 +51,33 @@ from gates.common import toml_loads  # noqa: E402
 CERTS = ROOT / "python" / "custodes_cert" / "selftest_certs"
 RELEASED = ROOT / "docs" / "manual" / "errata" / "released.toml"
 
+# The family of a bundled certificate, read from its file name. A name that fits none is refused, so a new family is
+# named in the documents and never counted as algebra.
+ALGEBRA = frozenset({"det", "det_pivot", "inverse", "monoid_z4", "nullity_hodge", "posdef", "posdef_qi", "singular",
+                     "spin_boost", "unique_solve", "unitary"})
+FAMILY_PREFIXES = (("lp", "lp_"), ("games", "game_"), ("voting", "vote_"), ("marginal", "marg_"),
+                   ("coalitions", "coop_"), ("moderation", "mod_"), ("sat", "sat_"), ("sat", "arrow_"),
+                   ("imaging", "img_"))
+
 
 def num(n: int) -> str:
     return f"{n:,}"
+
+
+def families(names: list[str]) -> dict[str, int]:
+    """How many of the bundled certificates belong to each family."""
+    out = {"algebra": 0, **{f: 0 for f, _ in FAMILY_PREFIXES}}
+    unknown: list[str] = []
+    for n in names:
+        fam = "algebra" if n in ALGEBRA else next((f for f, p in FAMILY_PREFIXES if n.startswith(p)), None)
+        if fam is None:
+            unknown.append(n)
+        else:
+            out[fam] += 1
+    if unknown:
+        raise SystemExit(f"refused: bundled certificates of no known family: {', '.join(unknown)}; name the family in "
+                         "tools/doc_stats.py and in the README entry of tools/doc_stats.toml")
+    return out
 
 
 def stats(results: Path) -> dict[str, Any]:
@@ -69,12 +93,10 @@ def stats(results: Path) -> dict[str, Any]:
     if len(a_rows) != len(bundled):
         raise SystemExit(f"refused: {results} has {len(a_rows)} known-correct certificates but {len(bundled)} are bundled "
                          f"in {CERTS.relative_to(ROOT)}; rerun the self-test (`python -m custodes_cert.selftest`) first")
-    lp = sum(1 for b in bundled if b.startswith("lp_"))
-    games = sum(1 for b in bundled if b.startswith("game_"))
     total, accept, refuse = int(s["certificates"]), int(s["should_accept"]), int(s["should_refuse"])
     chk = s["layers"]["check"]
     return {
-        "bundled": len(bundled), "bundled_lp": lp, "bundled_games": games, "bundled_core": len(bundled) - lp - games,
+        "bundled": len(bundled), **{f"bundled_{f}": n for f, n in families(bundled).items()},
         "corrupted": total - len(bundled), "total": total, "should_accept": accept, "should_refuse": refuse,
         "still_true": accept - len(bundled), "false_accepts": int(chk["false_accepts"]),
         "false_rejects": int(chk["false_rejects"]), "seconds10": int(round(float(s["seconds"]) / 10) * 10),

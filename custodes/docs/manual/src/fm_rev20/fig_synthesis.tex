@@ -1,0 +1,26 @@
+% Synthesis on an invented case; the combinations are those that check_3390.py finds and tests for completeness (team 2, team 3).
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,
+  hd/.style={align=center,font=\footnotesize\bfseries},
+  bc/.style={draw=black!40,minimum width=19mm,minimum height=7mm,align=center},
+  by/.style={bc,fill=green!16},
+  bg/.style={bc,fill=black!3},
+  bk/.style={draw,rounded corners=3pt,minimum width=40mm,minimum height=9mm,align=center,fill=blue!7},
+  ok/.style={bk,fill=green!14},
+  no/.style={bk,fill=red!10,draw=red!60!black}]
+  \node[hd] at (2.3,1.0) {low\\output};
+  \node[hd] at (4.3,1.0) {more sick\\days};
+  \foreach \r/\t/\a/\b in {0/burnout/by/by,1/old tools/by/bg,2/unclear goals/by/bg,3/flu/bg/by}{
+    \node[anchor=east] at (1.2,-0.8*\r) {\t};
+    \node[\a] at (2.3,-0.8*\r) {\ifnum\r=3 gap\else covers\fi};
+    \node[\b] at (4.3,-0.8*\r) {\ifnum\r=1 gap\else\ifnum\r=2 gap\else covers\fi\fi};}
+  \node[hd] at (8.9,1.0) {smallest combinations\\without a gap};
+  \node[bk] (a) at (8.9,0) {burnout};
+  \node[bk] (b) at (8.9,-1.2) {old tools + flu};
+  \node[bk] (d) at (8.9,-2.4) {unclear goals + flu};
+  \node[hd] at (14.0,1.0) {after the clinic\\reports no flu};
+  \node[ok] (a2) at (14.0,0) {burnout: \textbf{the one left}};
+  \node[no] (b2) at (14.0,-1.2) {excluded};
+  \node[no] (d2) at (14.0,-2.4) {excluded};
+  \draw[->,thick] (5.45,-1.2) -- (6.75,-1.2) node[midway,above,font=\scriptsize\itshape] {combine};
+  \draw[->] (a) -- (a2); \draw[->] (b) -- (b2); \draw[->] (d) -- (d2);
+\end{tikzpicture}

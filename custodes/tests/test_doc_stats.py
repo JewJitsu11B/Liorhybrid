@@ -52,6 +52,23 @@ def test_real_config_loads() -> None:
     assert all(p["id"] not in {"fm", "fm17", "novelty", "novelty06"} for p in cfg.get("paper", []))
 
 
+def test_every_bundled_certificate_has_a_family() -> None:
+    """The README names the families of the bundle. It once called every certificate that is neither a linear program
+    nor a game algebra (31, of which 20 were voting, marginal problems, imaging and others)."""
+    names = sorted(p.stem for p in doc_stats.CERTS.glob("*.json"))
+    fams = doc_stats.families(names)
+    assert sum(fams.values()) == len(names)
+    assert fams["algebra"] == len(doc_stats.ALGEBRA), "a name in ALGEBRA has no bundled certificate"
+    entry = next(e for e in doc_stats.load_config(ROOT / "tools" / "doc_stats.toml")["entry"] if e["id"] == "readme_pool")
+    assert all(f"{{bundled_{f}}}" in entry["template"] for f in fams), "the README entry leaves out a family"
+
+
+def test_certificate_of_no_family_is_refused() -> None:
+    assert doc_stats.families(["det", "vote_borda", "arrow_base"])["algebra"] == 1
+    with pytest.raises(SystemExit, match="no known family: newfam_one"):
+        doc_stats.families(["det", "newfam_one"])
+
+
 def test_registry_folders_cover_every_release() -> None:
     folders = dict(doc_stats.released_folders())
     for f in ("docs/manual/src/fm_rev18", "docs/manual/src/fm_rev17", "docs/manual/src/novelty_v0.6",

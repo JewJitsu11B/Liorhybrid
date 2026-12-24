@@ -1,0 +1,75 @@
+% FM rev. 20, third draft: abduction as a certified step. Planned for v0.1.10; nothing here is built or in a release.
+% Sources: docs/plans/versions/v0.1.10/ABDUCTION_PLAN.md with its two Lean drafts and two check programs.
+\sect{Abduction as a certified step (planned for v0.1.10)}\label{stop:abduction}
+\emph{Status: planned, added at the owner's order of 23 December 2026. The 37 statements behind it are proved in two Lean drafts, which Lean accepts on its three standard axioms; the drafts are not in the Library, and no gate has run on them. No certificate kind for it exists yet.}
+
+So far this manual left the finding of hypotheses to people and programs, and checked what they proposed. Part of that work is itself an exact question. Abduction is the inference from findings to what would explain them \cite{Fis01,FK00,Dou21}. The framework used here \cite{Lei25} treats it as two inferences made together: to the rule (which kind of explanation) and to the case (what in the record fills its parts). Its tool is \emph{element matching}, and element matching is a joint constraint problem.
+
+\textbf{Elements, as in a criminal charge.} Under the federal statute, murder is an unlawful killing with malice aforethought \cite{USC1111}. Each part is an element, and a conviction needs every element proven \cite{Win70}. Two things follow. One missing element is enough to stop the charge, however strong the others are. And the elements have to hold together, of one person and one act: if one suspect wanted the death and another caused it by accident, each element is on record and nobody is guilty of murder. Fig.~\ref{fig:elements} shows how such a case is read.
+
+\begin{figure}[h]\centering\resizebox{0.94\linewidth}{!}{\input{fig_elements.tex}}
+\caption{Element matching on an invented case. A row is an element, a column a candidate. Read across all suspects, every element is on record, and this proves nothing against either. Ash is excluded, because one element is disproven. Birch stays open, and the open element says what to look for next. A match is one column with every element proven. Illustration (concept), not a legal opinion.}\label{fig:elements}
+\end{figure}
+
+\textbf{The same thing exactly.} A \emph{world} $w$ is one complete choice: which hypothesis, which person, which event, which time. Each element $i$ is a condition $\mathrm{ok}_i(w)$ on the whole choice. A hypothesis fits the case when some world meets all its elements at once:
+\[
+\exists\,w\;\;\forall i\in S:\ \mathrm{ok}_i(w).
+\]
+This is a constraint network \cite{Fre78}. Checking the elements one at a time, or two at a time, does not decide it: for every $n$ there are $n$ conditions of which any smaller group can be met and all together cannot (\code{parts\_not\_enough}). It is the problem this manual started from (page~\pageref{stop:problem}): parts that fit locally and no whole that they are parts of. The answer comes in one of three forms, each with its reason. \emph{Matched}: a world that meets every element. \emph{Excluded}: a smallest set of elements that cannot hold together (\code{exists\_core}). \emph{Open}: the elements not yet proven, by name.
+
+\textbf{Each further element adds support.} All elements proven settles the matter; fewer do not, but they count. Let the hypothesis $H$ require the elements established so far, $E$, and one more, $F$. Then $H$ lies inside both, and
+\[
+P(H\mid E\cap F)=\frac{P(H)}{P(E\cap F)}\ \ge\ \frac{P(H)}{P(E)}=P(H\mid E),
+\]
+strictly, unless $H$ was impossible or $F$ was already certain given $E$ (\code{support\_mono}, \code{support\_lt}). The elements need not be independent. With every defining element proven the probability is~1 (\code{support\_all}); with one disproven it is~0 (\code{support\_none}). The direction needs no numbers; the size of a step does, and Fig.~\ref{fig:support} uses invented ones. One caution for comparing two hypotheses: an element that both require raises both alike and leaves their ratio unchanged (\code{shared\_element}). To choose between them, look for an element on which they differ.
+
+\begin{figure}[h]\centering\input{fig_support.tex}
+\caption{Support for a hypothesis with four elements as they are proven one after another. Hypothetical numbers: of 1,000 equally weighted cases, 200, 40, 10 and 5 remain, and 5 are true instances. Every step goes up, the last one to certainty; one element disproven, at any point, ends at zero.}\label{fig:support}
+\end{figure}
+
+\textbf{The same for tools.} A theorem, a statistical test or a gate also has elements: its conditions of use. It applies when all of them hold. The more of them are established, the likelier it is the right tool, and the ones left open say what is missing.
+
+\textbf{Synthesis: one tool covers what another leaves open.} Let each tool $t$ establish the elements in $C_t$. Used together on one case, they establish exactly the union (\code{synthesis\_iff}), so a combination is complete when
+\[
+\bigcup_{t} C_t=\text{all elements}.
+\]
+An element outside the union stays a named gap (\code{gap\_open}). Explanations combine in the same way: when no single cause accounts for every finding, look for the smallest combinations that do. Fig.~\ref{fig:synthesis} does this for a team whose output fell. Two conditions keep it honest. The parts have to speak about the same case: two of them combine exactly when they agree on everything they share (\code{two\_glue\_iff}), and for three or more, agreement in pairs is not enough (\code{triangle}). And the list has to be complete, since a missed combination is a missed explanation.
+
+\begin{figure}[h]\centering\resizebox{0.97\linewidth}{!}{\input{fig_synthesis.tex}}
+\caption{Synthesis on an invented case (concept). Left: which finding each cause accounts for. Middle: the smallest combinations that leave no finding open; old tools leave the sick days open, and flu covers that gap. Right: one further finding, no flu at the clinic, excludes two of the three. Read rows as tools and columns as elements, and the figure shows how tools are combined.}\label{fig:synthesis}
+\end{figure}
+
+\textbf{A list that is certified complete.} Finding all smallest combinations is a search, and searches go wrong: a well-known published method for a search of this kind \cite{Rei87} could miss some solutions, which a later note showed and repaired \cite{GSW89}. So the search stays untrusted and its list is checked. A list is complete exactly when, however one cause or more is taken out of each member, the causes left over fail to account for some finding (\code{complete\_iff}). Then every explanation contains a member of the list. If all members are contradicted, no explanation is left, and that is a result too: the list of causes, the findings and the rules cannot all be right, though this does not say which of them is wrong (\code{none\_iff}).
+
+\textbf{What to look at next, and what to act on.} The next observation worth making is one on which the remaining explanations differ. An action is sure to reach the problem when it meets every remaining explanation (\code{blocks\_iff}). In Fig.~\ref{fig:synthesis}, before the clinic's report, relieving burnout alone would have missed two of three explanations; after it, burnout is the only one left. Fig.~\ref{fig:abduction} shows the whole round, with the return to an earlier step when nothing fits.
+
+\begin{figure}[h]\centering\resizebox{0.98\linewidth}{!}{\input{fig_abduction.tex}}
+\caption{The round of analysis, after the framework's four kinds of analytics \cite{Lei25} (concept). Orange: proposed by people or programs, untrusted. Blue: planned to be checked exactly. If no explanation is left, the inputs contradict each other, and the case is reopened with a smallest conflict named.}\label{fig:abduction}
+\end{figure}
+
+\textbf{Why the round has to be able to reopen: two planets.} In the nineteenth century the orbit of Uranus departed from prediction. An unseen planet was proposed, and Neptune was found \cite{Dou21}. Mercury departed too; again an unseen planet was proposed, searched for as ``Vulcan'', and never found \cite{BS97}. There the law had to change, and general relativity explained the orbit. On the first findings the two cases have the same form: \emph{unseen planet} or \emph{other law}. No method that reads only those findings can be right in both (\code{no\_rule\_decides}). What separated them was one more element, the search. And whoever had held the law fixed would have ended with no explanation at all, which is the signal to reopen the case.
+
+\textbf{The case has a history.}\phantomsection\label{stop:casefile} New findings are not the only thing that changes a case. A finding is taken back, turns up late, arrives by two routes, or grows old. Then the present result is in general not enough to go on with. The statements used here are proved in a Lean module that belongs to a paper draft, not to the Library (54 theorems on the three standard axioms; branch \code{strings-rounds}). An independent check on 23 December 2026 refuted none of them and found sentences beside them that said too much; these are corrected, here as well.
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt,topsep=2pt]
+\item \emph{Nothing is left.} Then the list, the findings and the rules cannot all be right. The empty list does not say which of them is wrong (\code{blame\_not\_which}). A smallest conflict names inputs of which at least one is wrong (\code{core\_blame}), and the rest fits again exactly when one input of every smallest conflict is taken back (\code{repair\_iff}).
+\item \emph{A finding is taken back.} If the findings fitted together, a conclusion that loses its support is open, not refuted (\code{no\_new\_refutation}), and it stands if other findings show it without help (\code{keeps\_iff}). Two cases can have the same result and rest on different findings, so that the same withdrawal ends the conclusion in one and not in the other (\code{provenance\_needed}). Programs that keep track of this are known as truth maintenance systems \cite{Doy79,dK86}. Nothing less than the file of findings answers every later withdrawal (\code{file\_minimal}; the idea is Nerode's \cite{Ner58}).
+\item \emph{A finding arrives by two routes.} Records are translated, recoded and retold. Two translations can each lose nothing and still disagree, and then one right record can contradict itself although nobody made a false statement (\code{route\_conflict}, Fig.~\ref{fig:caseroutes}). What the loop out by one route and back by the other does to a record is its holonomy, in the sense of geometry \cite{AS53}. Two recodings of one list that do not commute generate a non-abelian group. If the steps commute, it is enough to know how often each was taken; if not, their order belongs in the file (\code{counts\_iff}). This is the question of order independence from page~\pageref{sec:stateful}, asked about evidence.
+\item \emph{A finding grows old.} Age may change how much a finding bears on today's question. It does not change whether the finding is true. If misfits can have any size, a running score can replace the file of misfits only if every round fades the past by the same factor (\code{fading\_iff}). And if the weights tend to zero, every single misfit falls below a positive tolerance after enough rounds (\code{forgiven}), so that a contradiction can disappear although nobody found the error.
+\end{itemize}
+
+\begin{figure}[h]\centering\input{fig_routes.tex}
+\caption{One old record, two orders of translation (invented case, concept). One reform exchanged the codes 1 and~2, another the codes 2 and~3. Each translation loses nothing, and they disagree. To know that both reforms took place is not enough; their order decides.}\label{fig:caseroutes}
+\end{figure}
+
+The plan therefore keeps a \emph{case file} that is only added to. A withdrawal is an entry with a reason, not a deletion. Each finding carries its source and the steps by which it was translated, in order. Every verdict is computed again from the file, and no finding leaves it because of its age. This needs no new kind of certificate: that a conclusion stands, is open or is refuted follows from the two answers already planned, a world that fits or a smallest conflict.
+
+\textbf{What this does not claim.}
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt,topsep=2pt]
+\item \emph{New ideas.} The candidate causes, rules and elements are declared. An AI or a person may propose further ones, and an empty list is one reason to ask for them; no certificate says that nobody could think of another. The last explanation standing is true exactly when the truth was on the list (\code{survivor\_true\_iff}), a limit known in philosophy as the bad lot \cite{vF89,Dou21}.
+\item \emph{Facts.} Whether a record is accurate is an input, with its source. A match is only as good as the findings it uses.
+\item \emph{Legal judgment.} The murder example explains a structure. ``Proven'' in court is a judgment of evidence, not a derivation.
+\item \emph{Size.} The number of smallest combinations can double with every finding, and the general problem is harder than deduction \cite{EG95}. Above a stated size the answer will be a refusal, never a partial list called complete.
+\end{itemize}
+
+\textbf{Evidence so far.} Two programs that share nothing with the Lean text tested the statements on 14,000 small random cases by trying every possibility: 733,166 checks, none wrong. For the part on the history of a case, a third program compared its statements with 10,000 random finite cases and recomputed the example: 323,775 checks, none wrong. Plan: \code{docs/plans/versions/v0.1.10/ABDUCTION\_PLAN.md}.
+\pathrecap{\pathfn{C}{Element matching as a global section: conditions that can be met in parts and not together, when two partial matches glue, and what the holonomy of a translated record does.}{sec:discretion}\textsuperscript{,}\pathfn{G}{How explanations and tools combine to cover each other's gaps, and how a list of explanations is certified complete.}{sec:discretion}\textsuperscript{,}\pathfn{R}{Diagnosis before action: what is excluded, what is open, what each further element adds, which action reaches every remaining explanation, and what a withdrawn finding changes.}{sec:discretion}}
