@@ -2,8 +2,9 @@
 
 NO SEED CAN BE DRAWN WITH WHAT IS INSTALLED TODAY: the verifiers of the NIST signature (RSA) and of the drand
 signature (BLS12-381) need a library that is not installed, and no witness service has been chosen. These three
-verifiers refuse, so `draw` always ends with REFUSED and `verify` never with AGREE. Until they exist, a campaign is
-a rehearsal: the log, the fetching and every other check are real, and nothing has to be registered or published.
+verifiers refuse, so `draw` ends with REFUSED, or with UNRESOLVED if a value cannot be fetched, and `verify` never
+with AGREE. Until they exist, a campaign is a rehearsal: the log, the fetching and every other check are real, and
+nothing has to be registered or published.
 
 Usage (from custodes/, PYTHONPATH=python):
   python tools/beacon.py commit  --purpose FILE [--domain D] [--commit HASH] [--log L] [--lead PULSES] [--min-gap S]
@@ -334,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--kind", required=True)
     w.add_argument("--receipt", required=True, help="the receipt file of the witness")
     w.add_argument("--claimed-time", required=True, help="the time in the receipt, with its zone; before the target")
-    d = sub.add_parser("draw", help="fetch the committed values and run every check (ends with REFUSED today)")
+    d = sub.add_parser("draw", help="fetch the committed values and run every check (never gives a seed today)")
     d.add_argument("--id", required=True)
     d.add_argument("--out", default="", help="the record file, which must not exist (default: draws/ beside the log)")
     d.add_argument("--max-wait", type=seconds, default=3600.0, help="seconds past the later target time")

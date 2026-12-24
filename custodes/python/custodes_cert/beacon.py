@@ -110,7 +110,7 @@ DEFAULT_LOG = Path.home() / ".local" / "share" / "custodes" / "beacon" / "commit
 
 NO_SEED_TODAY = ("No seed can be drawn with what is installed today: the verifiers of the NIST signature (RSA) and of "
                  "the drand signature (BLS12-381) need a library that is not installed, and no witness service has "
-                 "been chosen. Every draw ends in a refusal.")
+                 "been chosen. No draw ends with a seed.")
 
 # ---- named refusal reasons ----
 R_DOMAIN = "unknown domain"
@@ -190,14 +190,37 @@ def _digits(s: str) -> int:
     return int(s)
 
 
+# Levels of objects and lists in one text; the records, the log and the answers of the beacons have at most four. The
+# limit is fixed because that of the parser is not enough: Python 3.14 parses values that it cannot print or write.
+MAX_NESTING = 16
+
+
+def _nested_deeper(doc: object, limit: int) -> bool:
+    """Whether `doc` has more than `limit` levels of objects and lists; goes level by level, without recursion."""
+    level: list[object] = [doc]
+    for _ in range(limit + 1):
+        inner: list[object] = []
+        found = False
+        for v in level:
+            if isinstance(v, (dict, list)):
+                found = True
+                inner += cast(Table, v).values() if isinstance(v, dict) else cast("list[object]", v)
+        if not found:
+            return False
+        level = inner
+    return True
+
+
 def load_object(data: str | bytes, what: str) -> Table:
     """The JSON object in `data`. Refuses text that is not UTF-8 or not JSON, a name used twice, NaN and
-    Infinity, longer whole numbers than any field holds, nesting beyond the parser's limit, and anything but an
-    object at the top."""
+    Infinity, longer whole numbers than any field holds, more than MAX_NESTING levels, and anything but an object
+    at the top."""
     try:
         text = data.decode("utf-8") if isinstance(data, bytes) else data
         doc: object = json.loads(text, object_pairs_hook=_pairs, parse_constant=_no_constant,
                                  parse_int=_digits)
+        if _nested_deeper(doc, MAX_NESTING):
+            raise ValueError(f"more than {MAX_NESTING} levels of objects and lists")
     except (ValueError, RecursionError) as e:
         raise BeaconError(R_RECORD, f"{what}: {type(e).__name__}: {e}") from e
     return _table(doc, what)
@@ -817,13 +840,30 @@ def _line_hash(line: bytes) -> str:
     return hashlib.sha256(line).hexdigest()
 
 
+def _cut_detail(data: bytes, cut: int) -> str:
+    """What is known of a last line without a line end, which begins at byte `cut`, and what can be done. Whether its
+    event was reported is not known: the write may have been interrupted, or the end was lost afterwards."""
+    head = f"the last {len(data) - cut} bytes, from byte {cut} on, have no line end"
+    try:
+        events, _ = _parse_log(data + b"\n")
+        campaigns(events)
+    except BeaconError:
+        return (f"{head} and are not a whole event that fits the log. The log cannot tell whether writing them was "
+                "interrupted or the rest was lost later, after a command had reported the event as recorded. If "
+                "another copy of the log holds the whole line, use that copy. If none does, keep a copy of this log "
+                "and remove exactly these bytes; what the event recorded is then no longer in the log")
+    ev = events[-1]
+    return (f"{head}, but they are a whole event ({ev['event']} for {ev['commitment_id'][:16]}) that fits the log. The "
+            "log cannot tell whether a command reported it as recorded. Remove nothing: keep a copy of the log and "
+            "add one line feed (byte 0x0a) at its end; the event then counts")
+
+
 def _parse_log(data: bytes) -> tuple[list[Table], str]:
     """(events, hash of the last line). Lines end with a line feed and with nothing else."""
     if data and not data.endswith(b"\n"):
         cut = data.rfind(b"\n") + 1
-        raise BeaconError(R_CUT, f"the last {len(data) - cut} bytes, from byte {cut} on, have no line end: writing them "
-                                 "was interrupted, and no command reported this event as recorded. Keep a copy of the "
-                                 "log, remove exactly these bytes, and run the interrupted command again")
+        campaigns(_parse_log(data[:cut])[0])           # a fault in an earlier line is named first
+        raise BeaconError(R_CUT, _cut_detail(data, cut))
     events: list[Table] = []
     prev = ZERO
     for n, line in enumerate(data.split(b"\n")[:-1]):
@@ -840,7 +880,7 @@ def _parse_log(data: bytes) -> tuple[list[Table], str]:
 
 def read_log(path: Path) -> list[Table]:
     """The log's events, each chained to the previous line by sha256; a broken chain raises R_LOG, an unfinished
-    last line R_CUT. A log that does not exist has no events."""
+    last line R_CUT, with what can be done about it (`_cut_detail`). A log that does not exist has no events."""
     if not path.exists():
         return []
     with path.open("rb", buffering=0) as fh, _locked(fh.fileno(), exclusive=False):

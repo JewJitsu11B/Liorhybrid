@@ -646,25 +646,57 @@ def test_line_separators_in_a_text_do_not_cut_the_log(tmp_path: Path) -> None:
 
 
 def test_a_log_cut_in_its_last_line_is_named_and_can_go_on(tmp_path: Path) -> None:
-    log, (a, _, _), _, _ = three_campaigns(tmp_path)
+    log, (a, _, c), _, _ = three_campaigns(tmp_path)
     whole = log.read_bytes()
     start = whole[:-1].rfind(b"\n") + 1
-    for end in (start + 1, start + 40, len(whole) - 1):               # the last one lacks nothing but the line end
-        log.write_bytes(whole[:end])
+    other = whole[start:].replace(c.encode(), b"0" * 64)              # an event, but for an id that is not in the log
+    assert other != whole[start:]
+    for tail, fits in ((b"{", False), (whole[start:start + 40], False), (whole[start:-2], False), (other[:-1], False),
+                       (whole[start:-1], True)):
+        cut = whole[:start] + tail
+        log.write_bytes(cut)
         for call in (lambda: bc.read_log(log),
                      lambda: bc.append_log(log, {"event": "abandoned", "commitment_id": a, "reason": "x"})):
             with pytest.raises(bc.BeaconError) as e:
                 call()
+            said = e.value.detail
             assert e.value.reason == bc.R_CUT
-            assert f"the last {end - start} bytes, from byte {start} on" in e.value.detail
-        assert log.read_bytes() == whole[:end]
-    log.write_bytes(whole[:start])                                    # what the refusal tells the user to do
+            assert said.startswith(f"the last {len(tail)} bytes, from byte {start} on, have no line end")
+            assert ("Remove nothing" in said and "add one line feed" in said) is fits
+            assert ("remove exactly these bytes" in said and "another copy of the log" in said) is not fits
+            assert "cannot tell whether" in said and "no command reported" not in said
+        assert log.read_bytes() == cut
+    log.write_bytes(whole[:start])                                    # advice for a line that is no whole event
     bc.append_log(log, {"event": "abandoned", "commitment_id": a, "reason": "x"})
     assert len(bc.read_log(log)) == 6
     log.write_bytes(b"{")
     with pytest.raises(bc.BeaconError) as e:
         bc.read_log(log)
     assert e.value.reason == bc.R_CUT and "the last 1 bytes, from byte 0 on" in e.value.detail
+    # a fault in an earlier line is named first: no advice about the last line would make this log readable
+    for early in (whole[:start].replace(b'"seq":1', b'"seq":7'), other):
+        log.write_bytes(early + b"{")
+        with pytest.raises(bc.BeaconError) as e:
+            bc.read_log(log)
+        assert e.value.reason == bc.R_LOG
+
+
+def test_an_event_whose_line_end_is_lost_later_is_not_given_up(tmp_path: Path,
+                                                               capsys: pytest.CaptureFixture[str]) -> None:
+    """The command ended with 0; then the log lost its last byte, as in an editor or a copy. The refusal once said
+    that no command had reported the event, and told the user to remove it."""
+    log, (a, _, _), _, _ = three_campaigns(tmp_path)
+    assert cli.main(["abandon", "--log", str(log), "--id", a, "--reason", "dropped"]) == 0
+    whole = log.read_bytes()
+    log.write_bytes(whole[:-1])
+    capsys.readouterr()
+    assert cli.main(["report", "--log", str(log)]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith(f"REFUSED: {bc.R_CUT}: ") and "Remove nothing" in err and "remove exactly" not in err
+    assert f"whole event (abandoned for {a[:16]})" in err
+    with log.open("ab") as fh:                                        # what the refusal tells the user to do
+        fh.write(b"\n")
+    assert log.read_bytes() == whole and bc.campaigns(bc.read_log(log))[a]["status"] == "abandoned"
 
 
 def test_an_event_that_cannot_be_written_in_full_leaves_the_log_as_it_was(
@@ -973,6 +1005,31 @@ def test_json_with_two_meanings_or_none_is_refused() -> None:
         with pytest.raises(bc.BeaconError) as e:
             bc.load_object(data, "the text")
         assert e.value.reason == bc.R_RECORD and e.value.detail.startswith("the text"), data[:20]
+
+
+def nested(depth: int, a: str, b: str) -> str:
+    return a * depth + "1" + b * depth
+
+
+NESTS = (("[", "]"), ('{"a":', "}"))
+
+
+def test_nesting_ends_at_a_fixed_depth_not_at_that_of_the_parser() -> None:
+    assert bc.MAX_NESTING == 16
+    for a, b in NESTS:
+        for more, ok in ((14, True), (15, True), (16, False), (17, False), (3000, False), (30000, False),
+                         (45000, False), (57000, False), (200000, False)):      # and one level for the object itself
+            text = '{"x": 1, "k": ' + nested(more, a, b) + ', "y": [[]]}'
+            if ok:
+                assert bc.load_object(text, "t")["x"] == 1
+                continue
+            with pytest.raises(bc.BeaconError) as e:
+                bc.load_object(text, "t")
+            assert e.value.reason == bc.R_RECORD and e.value.detail.startswith("t: "), (more, a)
+    for text in ('{"k": ' + nested(14, "[", "]").replace("1", "[]") + "}",):    # an empty list is a level as well
+        assert bc.load_object(text, "t")
+    with pytest.raises(bc.BeaconError, match="more than 16 levels"):
+        bc.load_object('{"k": ' + nested(15, "[", "]").replace("1", "[]") + "}", "t")
 
 
 def test_a_changed_field_never_agrees_and_never_crashes(tmp_path: Path) -> None:
@@ -1654,6 +1711,45 @@ def test_commit_with_unusable_answers_logs_nothing(tmp_path: Path, monkeypatch: 
     assert cli.head_commit() == "cd" * 20
 
 
+def test_deeply_nested_values_are_refused_by_every_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                           capsys: pytest.CaptureFixture[str]) -> None:
+    """Python 3.14 parses about 57,000 levels, but printing or writing such a value stops earlier with a
+    RecursionError. A report, a record and the answer of a beacon once ended a command in a traceback that way."""
+    c = Campaign(tmp_path, monkeypatch, capsys)
+    c.witness()
+    before, answers = c.log.read_bytes(), dict(c.net.answers)
+    f, info = tmp_path / "f.json", f"{bc.DRAND_BASE}/{bc.QUICKNET}/info"
+    row = {"commitment_id": c.cid, "status": "@@", "reason": ""}
+    rec: Table = json.loads((FIX / "draw_record.json").read_text(encoding="utf-8"))
+    for deep in (nested(45000, *NESTS[0]), nested(30000, *NESTS[1]), nested(50000, *NESTS[0])):
+        def put(v: Table, deep: str = deep) -> str:
+            text = json.dumps(v)
+            assert text.count('"@@"') == 1
+            return text.replace('"@@"', deep)
+
+        f.write_text(put({"schema": bc.SCHEMA_REPORT, "campaigns": [row]}), encoding="utf-8")
+        got = [c.run("report", "--check", str(f))]
+        f.write_text(put({**rec, "commitment_id": "@@"}), encoding="utf-8")
+        got.append(c.run("verify", str(f), "--log", str(c.log)))
+        for name in ("metadata", "hash"):
+            c.net.answers = {**answers, info: put({**c.w.info, name: "@@"})}
+            got.append(c.run("commit", "--purpose", str(c.purpose), "--commit", "ab" * 20))
+        for rc, out, err in got:
+            assert (rc, out) == (1, "") and err.startswith(f"REFUSED: {bc.R_RECORD}: "), err[:200]
+        assert c.log.read_bytes() == before
+    # a drand round of this form is an answer that came: the draw is refused, and its record says why
+    url = f"{bc.DRAND_BASE}/{FAKE_DRAND}/public/{c.body['drand']['round']}"
+    c.net.answers = {**answers, url: '{"round": ' + nested(45000, *NESTS[0]) + "}"}
+    rc, out, _ = c.run("draw", "--id", c.cid)
+    assert rc == 1 and out.startswith(f"REFUSED {c.cid[:16]}: no seed") and c.state()["status"] == "refused"
+
+
+def test_the_clock_of_the_commands_is_that_of_the_computer() -> None:
+    a = datetime.now(timezone.utc)
+    t = cli.now()
+    assert a <= t <= datetime.now(timezone.utc) and t.utcoffset() == timedelta(0)
+
+
 def test_what_is_printed_says_what_can_be_done_today(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                      capsys: pytest.CaptureFixture[str]) -> None:
     """With the verifiers as they are installed: no seed, and every text says so."""
@@ -1676,6 +1772,9 @@ def test_what_is_printed_says_what_can_be_done_today(tmp_path: Path, monkeypatch
     for doc in (text, " ".join((bc.__doc__ or "").split()), " ".join((cli.__doc__ or "").split())):
         assert "NO SEED CAN BE DRAWN WITH WHAT IS INSTALLED TODAY" in doc
         assert "RSA" in doc and "BLS12-381" in doc and "witness service" in doc
+        assert "always ends" not in doc
+    # a value that cannot be fetched ends a draw with UNRESOLVED, so not every draw ends in a refusal
+    assert bc.NO_SEED_TODAY.endswith("No draw ends with a seed.") and "or with UNRESOLVED" in text
     for cmd in ("commit", "witness", "draw", "verify", "abandon", "report"):
         with pytest.raises(SystemExit) as e:
             cli.main([cmd, "--help"])
