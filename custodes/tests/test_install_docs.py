@@ -183,3 +183,17 @@ def test_wheel_carries_the_package_data_and_leaves_steps_toml_alone(tmp_path: Pa
     assert shipped_steps == (REPO / "python/custodes_cert/data/workspace/steps.toml").read_bytes()
     assert _sha(REPO / "steps.toml") == before   # the checkout's registry is not what ships, and is unchanged
     assert not any(n.endswith("/steps.toml") and not n.startswith("custodes_cert/data/") for n in names)
+
+
+def test_every_rust_file_is_in_clippys_scope() -> None:
+    """Smoke lane 39 (24 December 2026): a new build.rs was compiled by Clippy and named by no scope, which showed only
+    in the lane. The scope patterns of the step are compared with the Rust files of the crates."""
+    line = re.search(r'^id = "clippy"$.*?^scope = \{ paths = \[(.*?)\]', (REPO / "steps.toml").read_text(encoding="utf-8"),
+                     re.M | re.S)
+    assert line is not None
+    patterns = re.findall(r'"([^"]+)"', line.group(1))
+    assert "rust/custodes-*/src/**/*.rs" in patterns
+    declared = {f for p in patterns for f in REPO.glob(p)}
+    present = {f for crate in REPO.glob("rust/custodes-*") for f in crate.rglob("*.rs") if "target" not in f.relative_to(REPO).parts}
+    assert present
+    assert sorted(str(f.relative_to(REPO)) for f in present - declared) == []

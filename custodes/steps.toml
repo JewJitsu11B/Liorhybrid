@@ -261,7 +261,7 @@ needs = ["clippy"]
 est_s = 6   # F7 (19 Dec 2026): ledger: at most 6.3 s
 timeout_s = 300   # A3: ledger max 6.3 s, x2, rounded up to a minute, floor 300 s
 interpreter = "cargo"
-scope = { paths = ["rust/custodes-*/src/**/*.rs", "rust/custodes-*/tests/**/*.rs"], families = ["clippy::default"], items = ["custodes-cert", "custodes-check", "custodes-cli", "custodes-core"], exclude = ["rust/fixtures/**", "rust/target/**"] }
+scope = { paths = ["rust/custodes-*/src/**/*.rs", "rust/custodes-*/tests/**/*.rs", "rust/custodes-*/build.rs"], families = ["clippy::default"], items = ["custodes-cert", "custodes-check", "custodes-cli", "custodes-core"], exclude = ["rust/fixtures/**", "rust/target/**"] }
 
 [[step]]
 id = "z3"
