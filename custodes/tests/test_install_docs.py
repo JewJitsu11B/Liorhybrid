@@ -170,7 +170,9 @@ def test_wheel_carries_the_package_data_and_leaves_steps_toml_alone(tmp_path: Pa
         shipped_steps = z.read("custodes_cert/data/workspace/steps.toml")
     for n in ("custodes_cert/data/workspace/steps.toml", "custodes_cert/data/workspace/custodiet.toml",
               "custodes_cert/data/lean_manifest.json", "custodes_cert/workspace.py", "custodes_cert/leansetup.py",
-              "custodes_cert/selftest_certs/det.json", "custodes_cert/selftest_certs/unitary.json"):
+              "custodes_cert/selftest_certs/det.json", "custodes_cert/selftest_certs/unitary.json",
+              "custodes_cert/beacon.py", "custodes_cert/data/beacon/nist_5b6386e6.pem",
+              "custodes_cert/data/beacon/drand_quicknet.json"):
         assert n in names, n
     # the version comes from pyproject.toml, so a release bump never needs a test edit (0.1.8.3 bump, 19 December 2026)
     pin = re.search(r'^version = "([^"]+)"', (REPO / "pyproject.toml").read_text(encoding="utf-8"), re.M)

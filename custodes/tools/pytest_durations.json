@@ -1,12 +1,12 @@
 {
- "note": "seconds per test file, summed from pytest's junit timings (set-up included) of one run of all of tests/ -m 'not lean_kernel' under beartype.claw in three parts side by side, nothing else heavy running, 23 Dec 2026, step 13b (2,001 s in all; in the smoke lane, beside its other steps, each file takes about 1.2 times as long); tests/test_beacon.py alone, provisional; read by tools/pytest_parts.py to balance the suite's parts; regenerate after large changes: a file that is not listed counts as the median, about 2 s; 0.0 is a file whose tests are all lean_kernel or take less than 0.05 s; tests/test_g3_wrapper_regression.py without the stored exports, which the smoke lane skips (CUSTODES_REGRESS_STORE): with those of the development machine it takes 695 s beside the other parts",
+ "note": "seconds per test file, summed from pytest's junit timings (set-up included) of one run of all of tests/ -m 'not lean_kernel' under beartype.claw in three parts side by side, nothing else heavy running, 23 Dec 2026, step 13b (2,001 s in all; in the smoke lane, beside its other steps, each file takes about 1.2 times as long); tests/test_beacon.py, tests/test_boost_flow.py and tests/test_mut_imaging_rules.py each measured alone, steps BC, PJ and 13c; read by tools/pytest_parts.py to balance the suite's parts; regenerate after large changes: a file that is not listed counts as the median, about 2 s; 0.0 is a file whose tests are all lean_kernel or take less than 0.05 s; tests/test_g3_wrapper_regression.py without the stored exports, which the smoke lane skips (CUSTODES_REGRESS_STORE): with those of the development machine it takes 695 s beside the other parts",
  "seconds": {
   "tests/test_alexandria.py": 25.1,
   "tests/test_allowed_signers.py": 0.1,
   "tests/test_attacks.py": 1.5,
   "tests/test_audit_fixtures.py": 31.7,
   "tests/test_audit_receipt.py": 0.2,
-  "tests/test_beacon.py": 8.7,
+  "tests/test_beacon.py": 25.3,
   "tests/test_beartype_claw.py": 0.7,
   "tests/test_beartype_failure_text.py": 0.0,
   "tests/test_boost_flow.py": 47.2,
