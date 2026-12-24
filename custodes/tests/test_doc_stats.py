@@ -80,7 +80,8 @@ def test_registry_folders_cover_every_release() -> None:
 
 
 RELEASED_RECIPES = {"fm17": "docs/manual/src/fm_rev17", "novelty06": "docs/manual/src/novelty_v0.6",
-                    "fm18": "docs/manual/src/fm_rev18"}
+                    "fm18": "docs/manual/src/fm_rev18", "fm20": "docs/manual/src/fm_rev20",
+                    "novelty07": "docs/manual/src/novelty_v0.7"}
 
 
 def _recipe_problems(papers: list[dict[str, str]], released: set[str], root: Path) -> list[str]:

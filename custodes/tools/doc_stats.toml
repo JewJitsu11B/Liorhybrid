@@ -89,7 +89,7 @@ out = "docs/SELFTEST.pdf"
 title = "The Custodiet Scientiam self-test"
 
 # No passage of a released edition is listed here, and no [[paper]] rebuilds one. Released editions (FM 3-21.LEAN
-# rev. 18 and rev. 17, the novelty review v0.6, and the deprecated rev. 16 and v0.5;
+# rev. 20, rev. 18 and rev. 17, the novelty review v0.7 and v0.6, and the deprecated rev. 16 and v0.5;
 # docs/manual/errata/released.toml) are
 # frozen: a wrong number in one is corrected through the errata SOP (docs/ERRATA_SOP.md, tools/errata.py), and
 # the living document is the next draft, which is listed here when it exists. doc_stats.py refuses (exit 2) any
