@@ -2,13 +2,13 @@
  "schema": "custodes.key-golden/1",
  "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
  "keys": {
-  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "4251b763ba8fe8093001359379d32d57a80aa7621f4d3f46aaa5a313f041feef",
-  "g3.pathb.fallback.Top": "ef947956199397f8fb08ae37b98c73665129da0aa83216b1ce786bab07e66f33",
-  "g3.pathb.library.Lib": "b5474655e33c61ee9ba8e7d47e5136a225937b42a4dd46fcf7ab0168249d163d",
-  "g3.pathb.library.Lib.A": "49e25737a9021d503341ab35ea0e2f9396840ba93edb1aa798450124f2e03fa7",
-  "g3.unit.cert": "aea9a63372121f2c976d1876a624e6c0acef6f2f75b5ac1a803cc5deffa57f65",
-  "g3.unit.fallback": "c1a13b55066ec61c26db86eb5886ec2a9a53512a5f1107c3a1cb491c8361d33f",
-  "g3.unit.library": "3e408e3f0bb2c8f75da6c703f3381357d7d74b18a4f934afeca05aae9f0aa3a0",
+  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "0e63f4c63edb9fb27b21f167723205d4d44860ca69c43e6cd945508fa77a820a",
+  "g3.pathb.fallback.Top": "6b67919a25b0c4938f65cae99e03b96202f00871752fb1010b642054d3213ed0",
+  "g3.pathb.library.Lib": "1c1ca783856130b8c2b6bc43146b552c02c58ab059513c1fe8fae474d11374cc",
+  "g3.pathb.library.Lib.A": "751d91812b0bd28bc9a99959e8f6646480bcbc0084b6eaf8799c073d0ed0a5d4",
+  "g3.unit.cert": "8afe06f3ed3264847984b7fb12c48cc274f4727a444112abd2be585ea52b583b",
+  "g3.unit.fallback": "b3a77258d2ad0627704b00637df17a438405191d6f3699d9525994ca1e1a7921",
+  "g3.unit.library": "649ca8b002f995fae173e43d075cd8597a101eb4946f143e955c71b53fad9a92",
   "selftest.input_names": "fdbb39273c06005ffed12a7947dd83e27e702fe7a63ac2f6ebde1810d5c769cc",
   "selftest.key": "8ddf7827733b274aea11dba66d0e57ced44028332c8f94bfd09839c7e20b1782"
  },
@@ -139,6 +139,22 @@
    ],
    "date": "2026-12-24T21:08:09+00:00",
    "reason": "declaration hashes cover the universe parameters and every other field of a declaration (custodes.declfacts/2, v0.1.9.1); the owner decided that every declaration is checked once more under the new key"
+  },
+  {
+   "kind": "key_break",
+   "previous": "70c8af90b7b7804c3cd1e542f3f1a3041cf7a89aa9f4713371add454d2dfc6d2",
+   "keys_sha": "f7eff3e44b047b497b32a4adc058c957c479501ebfa785d81cb1888d5b06e424",
+   "changed": [
+    "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-24T23:21:51+00:00",
+   "reason": "one line of gates/replay/OleanDigest.lean is written without a word G1 forbids in code; its output is the same. It lands with the other key changes of v0.1.9.1, before the owner's one full check of every declaration"
   }
  ]
 }

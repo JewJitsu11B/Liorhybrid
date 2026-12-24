@@ -12,7 +12,10 @@ Heartbeats (decision 4, v0.1.8.1 step 14): a `set_option maxHeartbeats N` is all
 certificate module whose sidecar `<Module>.meta.toml` names its generator and declares `max_heartbeats = N`,
 with N at most the ceiling of gates/heartbeat_policy.toml. Each refusal names its rule: heartbeats-undeclared,
 heartbeats-not-generated, heartbeats-mismatch, heartbeats-above-ceiling, heartbeats-bad-sidecar. Declared raises
-are noted in the report (the value belongs in the signed receipt). The scan reads the code only (gates/lean_text.py).
+are noted in the report (the value belongs in the signed receipt). The scan reads the code only (gates/lean_text.py);
+a source that cannot be read for certain is refused (heartbeats-unreadable). The word maxHeartbeats is a limit wherever it
+stands in the code, in every option name (`synthInstance.maxHeartbeats`): where no number can be read after it, its value
+is given as `?`, which no sidecar can declare.
 
 Emitted certificates (v0.1.8.1 step hb): when the target is the custodes checkout, every certificate JSON matched by
 `[emitted] cert_globs` of the policy is emitted through custodes_cert.emit with the limit its sidecar
@@ -27,7 +30,6 @@ from __future__ import annotations
 import json
 import re
 import sys
-from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable, Optional, Tuple, cast
@@ -36,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout
 from gates.common import (ALLOWED_AXIOMS, GateError, Report, Table, all_lean_files,  # noqa: E402
                           glob_files, lib_modules, load_target, main_wrapper, run_audit,
                           run_audit_file, target_arg, toml_loads, TOMLDecodeError)
-from gates.lean_text import code_only, own_symbols  # noqa: E402
+from gates.lean_text import host_of, read_all, read_text, refusal  # noqa: E402
 
 
 def check_decls(rep: Report, decls: list[Table], where: str) -> None:
@@ -65,17 +67,16 @@ def audit_ok(rep: Report, res: Table, where: str) -> bool:
 # ---------------------------------------------------------------- heartbeats (decision 4)
 
 HEARTBEAT_POLICY = Path(__file__).resolve().parent / "heartbeat_policy.toml"
-_HB = re.compile(r"\bset_option\s+maxHeartbeats\s+([^\s)]+)|\bunlock_limits\b")
+# Lean's tree gives a name whole and then part by part, so the parts may stand between the name and its value
+_HB = re.compile(r"(?P<set>\bset_option\s+)?(?:[\w.]+\.\s*)?\bmaxHeartbeats\b(?:\s+(?:\w+\s+)?maxHeartbeats\b)?(?:\s+(?P<value>[0-9]+)(?![\w.]))?"
+                 r"|\b(?P<all>unlock_limits)\b")
 
 
-def strip_lean_comments(text: str, symbols: Iterable[str] = ()) -> str:
-    """The code of a Lean source, as G1 reads it: comments, string and character literals as spaces."""
-    return code_only(text, symbols)
-
-
-def limits_set(text: str, symbols: Iterable[str] = ()) -> list[str]:
-    """Every heartbeat limit the code sets. The command `unlock_limits` sets it to 0, among others."""
-    return [m.group(1) or "0" for m in _HB.finditer(strip_lean_comments(text, symbols))]
+def limits_set(code: str) -> list[str]:
+    """Every heartbeat limit a code sets (`code` as gates/lean_text.py gives it), `?` where the word stands without a
+    `set_option` before it or a number after it. The command `unlock_limits` sets the limit to 0, among others."""
+    return ["0" if m.group("all") else m.group("value") if m.group("set") and m.group("value") else "?"
+            for m in _HB.finditer(code)]
 
 
 def load_heartbeat_policy(path: Path = HEARTBEAT_POLICY) -> int:
@@ -90,8 +91,9 @@ def load_heartbeat_policy(path: Path = HEARTBEAT_POLICY) -> int:
     return c
 
 
-def heartbeat_findings(files: list[Path], root: Path, ceiling: int) -> tuple[list[str], list[str]]:
-    """(failures, notes) for the heartbeat rule over these Lean files. A failure starts with its rule name."""
+def heartbeat_findings(files: list[Path], root: Path, ceiling: int, host: Path | None = None) -> tuple[list[str], list[str]]:
+    """(failures, notes) for the heartbeat rule over these Lean files. A failure starts with its rule name. `host`: the
+    Lake project in which Lean reads a file that is not plain; without one such a file is refused."""
     fails: list[str] = []
     texts: dict[Path, str] = {}
     notes: list[str] = []
@@ -100,12 +102,14 @@ def heartbeat_findings(files: list[Path], root: Path, ceiling: int) -> tuple[lis
             texts[p] = p.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as e:
             fails.append(f"heartbeats-bad-sidecar: {p}: unreadable ({e})")
-    symbols = {s for src in texts.values() for s in own_symbols(src)}     # a notation of one file holds in another
-    for p, src in texts.items():
+    for p, read in read_all(texts, host).items():
         before = len(fails)
-        used = limits_set(src, symbols)
-        side = p.with_name(p.stem + ".meta.toml")
         where = str(p.relative_to(root)) if p.is_relative_to(root) else str(p)
+        if read.refused:
+            fails.append(f"heartbeats-unreadable: {refusal(where, read)}")
+            continue
+        used = limits_set(read.code)
+        side = p.with_name(p.stem + ".meta.toml")
         declared: int | None = None
         gen: object = None
         if side.exists():
@@ -199,7 +203,11 @@ def emitted_heartbeat_findings(certs: list[Path], root: Path, ceiling: int, emit
         except Exception as e:   # anything the emitter refuses leaves no source to judge
             bad.append(f"heartbeats-unemittable: {where}: {type(e).__name__}: {e}")
             continue
-        used = limits_set(src)
+        read = read_text(src, root / "lean")
+        if read.refused:
+            bad.append(f"heartbeats-unreadable: {refusal(where, read)}")
+            continue
+        used = limits_set(read.code)
         for v in used:
             if declared is None:
                 bad.append(f"heartbeats-undeclared: {where}: the emitted source sets maxHeartbeats {v}; the "
@@ -239,7 +247,7 @@ def gate() -> int:
     total_decls = total_thms = 0
 
     ceiling = load_heartbeat_policy()
-    hb_fails, hb_notes = heartbeat_findings(all_lean_files(t), t.root, ceiling)
+    hb_fails, hb_notes = heartbeat_findings(all_lean_files(t), t.root, ceiling, host_of(t.root, lean))
     for f in hb_fails:
         rep.fail(f)
     for nline in hb_notes:

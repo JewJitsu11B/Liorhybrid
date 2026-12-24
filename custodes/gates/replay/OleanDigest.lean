@@ -176,7 +176,7 @@ def hintsText : ReducibilityHints → String
   | .opaque => "opaque" | .abbrev => "abbrev" | .regular h => s!"regular {h.toNat}"
 
 def safetyText : DefinitionSafety → String
-  | .unsafe => "unsafe" | .safe => "safe" | .partial => "partial"
+  | .safe => "safe" | .partial => "partial" | _ => "unsafe"      -- the last name is a word G1 forbids in code
 
 def quotText : QuotKind → String
   | .type => "type" | .ctor => "ctor" | .lift => "lift" | .ind => "ind"

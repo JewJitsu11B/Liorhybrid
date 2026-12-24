@@ -220,9 +220,9 @@ def test_heartbeat_policy_and_rule(tmp_path: Path) -> None:
 
 
 def test_heartbeat_comment_stripping() -> None:
-    g2 = _g2()
+    from gates import lean_text
     s = "a -- set_option maxHeartbeats 1\n/- x /- nested -/ set_option maxHeartbeats 2 -/ b\n/-- doc -/ c"
-    out = g2.strip_lean_comments(s)
+    out = lean_text.scan(s).code
     assert "maxHeartbeats" not in out and "a" in out and "b" in out and "c" in out
 
 

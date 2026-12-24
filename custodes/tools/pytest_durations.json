@@ -81,7 +81,7 @@
   "tests/test_lakepkgs.py": 2.8,
   "tests/test_lean_kernel_marker.py": 0.1,
   "tests/test_legal_pairs.py": 26.1,
-  "tests/test_lean_text.py": 0.8,
+  "tests/test_lean_text.py": 6.0,
   "tests/test_lemma_certify.py": 38.7,
   "tests/test_marginal_bounds.py": 7.0,
   "tests/test_meaning_rule.py": 13.9,
