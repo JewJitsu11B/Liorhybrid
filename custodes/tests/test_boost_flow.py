@@ -299,7 +299,7 @@ def test_a_comment_names_the_premises_of_its_statement(name: str) -> None:
 
 def test_every_statement_with_a_premise_on_a_number_or_a_determinant_is_in_the_list() -> None:
     """A theorem with a named hypothesis that ends in `≠ 0`, `= 0`, `= 1`, `= -1` or `.IsHermitian` or begins with `0 <` needs its words."""
-    asks = set()
+    asks = set[str]()
     for name, head in re.findall(r"^theorem ([\w.']+)(.*?):=", PIN.without_comments(lean_text()), re.S | re.M):
         said = re.findall(r"\(h\w* : ((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)", head)
         if any(re.search(r"^0 < |≠ 0$|= -?[01]$|\.IsHermitian$", x) for x in said):
