@@ -1,8 +1,8 @@
 """The public-beacon seed driver (python/custodes_cert/beacon.py; STRUCTURES_PLAN N6 items 2 and 7, P7 "The draw").
 
-Offline only: no test touches the network. Two kinds of material:
+Offline only: no test touches the network, and a test that tried would fail (`no_network`). Two kinds of material:
   - real archived pulses (tests/fixtures/beacon/): a NIST pulse, its predecessor and a drand quicknet round, fetched
-    once on 18 December 2026 by tools/beacon.py draw, stored as the raw responses. They pin the seed encoding (the
+    once on 18 December 2026 (MST; 19 December in the UTC times of the pulses) by tools/beacon.py draw, stored as the raw responses. They pin the seed encoding (the
     committed test vector), the NIST serialization (outputValue recomputes, the chain and precommitment links hold),
     the drand randomness binding, and that the default verifiers refuse: no pulse counts as verified and no seed
     is produced while no signature library and no witness are installed;
@@ -14,9 +14,15 @@ pulse or round other than the committed one, a commitment made after the target 
 witness receipt dated before the target, an abandoned commitment missing from the report, a broken NIST chain
 link, a broken precommitment, a forged outputValue, a forged drand randomness, a chained drand target, a drand
 round published before the NIST pulse, an unknown domain and an altered commitment. Each check is then disabled
-in a custodes_sabotage_tmp copy, and its planted case is no longer refused: the sabotage is caught."""
+in a custodes_sabotage_tmp copy, and its planted case is no longer refused: the sabotage is caught.
+
+The tests between the planted cases and the sabotage hold the commitments log (two writers at once, a cut last
+line, a full disk, every event after which the log could not be read), the forms of all values that are read, the
+two pinned files, the commands of tools/beacon.py from commit to report with answers that stand in for the beacons,
+and the network code with a handler that stands in for the network."""
 from __future__ import annotations
 
+import argparse
 import base64
 import copy
 import dataclasses
@@ -151,10 +157,11 @@ def der(tag: int, *parts: bytes) -> bytes:
     return bytes([tag]) + (bytes([len(b)]) if len(b) < 128 else b"\x82" + len(b).to_bytes(2, "big")) + b
 
 
-def fake_cert(key: bytes, not_before: bytes, not_after: bytes, tag: int = 0x17, version: bool = True) -> bytes:
+def fake_cert(key: bytes, not_before: bytes, not_after: bytes, tag: int = 0x17, version: bool = True,
+              issuer: int = 200) -> bytes:
     """The fields of an X.509 certificate as far as its dates, with `key` where the public key would stand."""
     head = [der(0xA0, der(2, b"\2"))] if version else []
-    return der(0x30, der(0x30, *head, der(2, b"\1"), der(0x30), der(0x30, b"\0" * 200),
+    return der(0x30, der(0x30, *head, der(2, b"\1"), der(0x30), der(0x30, b"\0" * issuer),
                          der(0x30, der(tag, not_before), der(tag, not_after)), der(4, key)))
 
 
@@ -542,7 +549,7 @@ def test_an_event_the_log_could_not_be_read_with_is_refused(tmp_path: Path) -> N
         (ev("completed", record_sha256=None), bc.R_EVENT, "record_sha256 is not hex"),
         (ev("witness", witness=None), bc.R_EVENT, "witness is not an object"),
         (ev("witness", witness={**wit, "claimed_time": "2026-12-19T03:56:00"}), bc.R_EVENT, "without zone"),
-        (ev("witness", witness={**wit, "receipt_b64": "a*b"}), bc.R_EVENT, "Error"),
+        (ev("witness", witness={**wit, "receipt_b64": "cg*=="}), bc.R_EVENT, "Error"),
         (ev("witness", witness={**wit, "receipt_b64": ""}), bc.R_EVENT, "kind or receipt is empty"),
         (ev("witness", witness={**wit, "kind": ""}), bc.R_EVENT, "kind or receipt is empty"),
         (ev("witness", witness={**wit, "kind": "\udc80"}), bc.R_EVENT, "surrogates"),
@@ -565,8 +572,41 @@ def test_an_event_the_log_could_not_be_read_with_is_refused(tmp_path: Path) -> N
     with pytest.raises(bc.BeaconError):
         bc.append_log(new, ev("abandoned", reason="x"))
     assert not new.parent.exists()                                     # a refused first event leaves no file
+    bc.append_log(new.parent / "deeper" / new.name, commit_event(body))
+    for cid, reason in (("bbbb", bc.R_UNKNOWN), (done, bc.R_CLOSED), (gone, bc.R_CLOSED)):
+        with pytest.raises(bc.BeaconError) as e:
+            bc.open_campaign(bc.read_log(log), cid)
+        assert e.value.reason == reason
+    assert bc.open_campaign(bc.read_log(log), a)["commitment"] == body
     bc.append_log(log, ev("abandoned", reason="ends"))                 # and the log can still be written
     assert bc.campaigns(bc.read_log(log))[a]["reason"] == "ends"
+
+
+def test_every_field_of_a_commitment_has_its_form_in_the_log(tmp_path: Path) -> None:
+    """A commitment that a later draw could not use is refused when it is logged, not when the pulse is there."""
+    body, _, _, _ = good(World(tmp_path))
+    log = tmp_path / "log.jsonl"
+    text, word, number, when = [None, 5], [None, 5, "x", "ab"], [None, "5", 5.0, True, -1, 1 << 64], [None, 5, "x"]
+    wrong: dict[str, list[Any]] = {
+        "schema": word, "commit": [*word, "ab" * 19, "ab" * 21], "purpose_sha256": word, "purpose_name": text,
+        "nist": when, "drand": when, "latest_nist": when, "created_at": [*when, "2026-12-19T03:56:00"],
+        "min_gap_s": number, "nist__chain": number, "nist__pulse": number, "nist__expected_time": when,
+        "nist__certificate_id": word, "drand__chain_hash": word, "drand__round": number, "drand__scheme": text,
+        "drand__expected_time": when, "latest_nist__chain": number, "latest_nist__pulse": number,
+        "latest_nist__timeStamp": when, "latest_nist__outputValue": word, "more": [1], "nist__more": [1],
+        "drand__more": [1], "latest_nist__more": [1]}
+    leaves = {k for k in body} | {f"{k}__{x}" for k in ("nist", "drand", "latest_nist") for x in body[k]}
+    assert leaves - set(wrong) == {"domain"}
+    for name, values in {**wrong, "drand__scheme": [*text, "\udc80"]}.items():
+        for v in values:
+            b = copy.deepcopy(body)
+            *top, last = name.split("__")
+            (b[top[0]] if top else b)[last] = v
+            with pytest.raises((bc.BeaconError, UnicodeEncodeError)) as e:
+                bc.append_log(log, {"event": "commit", "commitment_id": "00" * 32, "commitment": b})
+            assert isinstance(e.value, bc.BeaconError) and e.value.reason == bc.R_EVENT, (name, v, e.value)
+    assert not log.exists()
+    bc.append_log(log, commit_event(body))
 
 
 def test_what_a_campaign_goes_through(tmp_path: Path) -> None:
@@ -825,7 +865,7 @@ def test_pins_are_what_their_names_and_constants_say(tmp_path: Path) -> None:
         assert e.value.reason == bc.R_RECORD, v
     (tmp_path / "drand_x.json").unlink()
     assert bc.load_pins(tmp_path) == bc.Pins()
-    for text in (b"no certificate", pem.split(b"-----END")[0], pem.replace(b"MIIIA", b"MII*A"), b"\xff" + pem):
+    for text in (b"no certificate", pem.split(b"-----END")[0], pem.replace(b"MIIIA", b"MIIIA*"), b"\xff" + pem):
         (tmp_path / "nist_x.pem").write_bytes(text)
         with pytest.raises(bc.BeaconError) as e:
             bc.load_pins(tmp_path)
@@ -842,13 +882,31 @@ def test_certificate_dates() -> None:
     assert dates(b"491231235959Z", b"500101000000Z") == ["2049-12-31T23:59:59", "1950-01-01T00:00:00"]
     assert dates(b"261021000000Z", b"270320235959Z", version=False) == ["2026-10-21T00:00:00", "2027-03-20T23:59:59"]
     assert dates(b"20500101000000Z", b"20510101000001Z", tag=0x18) == ["2050-01-01T00:00:00", "2051-01-01T00:00:01"]
+    for n in (0, 1, 126, 127, 128, 129, 255, 256, 5000):              # lengths written in one byte or in more
+        assert dates(b"261021000000Z", b"270320235959Z", issuer=n) == ["2026-10-21T00:00:00", "2027-03-20T23:59:59"]
+    # 0x80 is no length: not 128, and not the open end that BER has for it
+    exact = next(c for c in (fake_cert(b"k" * n, b"261021000000Z", b"270320235959Z", issuer=0) for n in range(128))
+                 if c[1] == 127)
+    assert exact[1] == 127
+    open_end = b"\x30\x80" + exact[2:] + b"\0"
     real = bc.pem_der((bc.DATA / "nist_5b6386e6.pem").read_bytes())
     bad = [fake_cert(b"k", b"261321000000Z", b"270320235959Z"), fake_cert(b"k", b"2610210000Z", b"270320235959Z"),
-           fake_cert(b"k", b"261021000000Z", b"270320235959Z")[:-1], real[:-1], real[:200], b"", b"\x30", b"\x30\x00"]
+           fake_cert(b"k", b"261021000000Z", b"270320235959Z")[:-1], open_end, real[:-1], real[:200], b"", b"\x30", b"\x30\x00"]
     for b in bad:
         with pytest.raises(bc.BeaconError) as e:
             bc.cert_validity(as_pem(b))
         assert e.value.reason == bc.R_CERT and "unreadable certificate" in e.value.detail
+
+
+def test_hex_is_nothing_but_pairs_of_digits() -> None:
+    read: Callable[..., bytes] = getattr(bc, "_hx")
+    assert read("00fF", "x", 2) == read("00fF", "x", 1, 2) == b"\0\xff" and read("", "x") == b""
+    for v in ("0", "00 0", "0 00", " 00f", "00ff\n", "0x00", "\u0660\u0660", b"00", None, 0):
+        with pytest.raises(bc.BeaconError) as e:
+            read(v, "x")
+        assert e.value.reason == bc.R_RECORD and "x is not hex" in e.value.detail, v
+    with pytest.raises(bc.BeaconError, match="x is not hex of 1 or 3 bytes"):
+        read("00ff", "x", 1, 3)
 
 
 def test_json_with_two_meanings_or_none_is_refused() -> None:
@@ -959,6 +1017,22 @@ def test_a_pulse_of_another_form_is_refused_although_it_is_signed(tmp_path: Path
         assert [f.split(":")[0] for f in draw(ps[105])] == ([] if ok else [bc.R_CERT_DATES])
 
 
+def test_numbers_fill_their_bytes_and_no_more(tmp_path: Path) -> None:
+    """Each number of the two serializations, at the largest value its bytes hold and one above it."""
+    p = World(tmp_path).pulse(1, T_TARGET, b"\1" * 64, b"\1" * 64, "22" * 64)
+    info: Table = bc.load_pins().drand_chains[bc.QUICKNET]
+    signed: Callable[[Table], object] = bc.nist_signed_bytes
+    cases: list[tuple[Callable[[Table], object], Table, str, int]] = [
+        *((signed, p, k, 32) for k in ("cipherSuite", "period", "statusCode")), (signed, p, "chainIndex", 64),
+        (signed, p, "pulseIndex", 64), (lambda ext: signed({**p, "external": ext}), p["external"], "statusCode", 32),
+        (bc.drand_chain_hash, info, "period", 32), (bc.drand_chain_hash, info, "genesis_time", 63)]
+    for write, at, k, bits in cases:
+        assert write({**at, k: (1 << bits) - 1}) != write({**at, k: 0})
+        for v in (1 << bits, -1):
+            with pytest.raises(bc.BeaconError, match=f"{k} is not an unsigned {bits}-bit integer"):
+                write({**at, k: v})
+
+
 def test_chronology_to_the_second(tmp_path: Path) -> None:
     w = World(tmp_path)
     body, _, ps, _ = good(w)
@@ -997,6 +1071,9 @@ def test_only_true_from_a_verifier_and_only_the_witnessed_time_count(tmp_path: P
     def truthy(*a: object) -> Any:
         return 1
 
+    def no_zone(kind: str, digest: str, receipt: bytes) -> datetime:
+        return datetime(2026, 12, 19, 3, 56)
+
     def verify(rec: Table = rec, **v: Any) -> list[str]:
         return [f.line() for f in bc.verify_record(rec, w.pins, dataclasses.replace(w.ver, **v))]
 
@@ -1011,6 +1088,10 @@ def test_only_true_from_a_verifier_and_only_the_witnessed_time_count(tmp_path: P
     assert verify({**rec, "witness": later}) == [f"{bc.R_WITNESS}: the receipt's time is not the claimed time"]
     assert verify({**rec, "witness": {**wit, "kind": "other"}}) == [f"{bc.R_WITNESS}: receipt does not verify"]
     assert verify({**rec, "witness": 5}) == [f"{bc.R_WITNESS}: witness is not an object"]
+    # a verifier that answers with something that is no time with a zone has not attested a time
+    assert verify(witness=no_zone)[-1].startswith(f"{bc.R_RECORD}: TypeError")
+    # a certificate that only the commitment names is not a pinned one
+    assert [f.reason for f in bc.verify_record(rec, bc.Pins({}, w.pins.drand_chains), w.ver)] == [bc.R_CERT]
     # the record's own words count as well
     for change in ({"status": "refused"}, {"findings": ["x"]}):
         assert verify({**rec, **change})[0].startswith(bc.R_RECORD), change
@@ -1087,6 +1168,54 @@ def test_commit_targets_and_refusals(tmp_path: Path) -> None:
         assert e.value.reason == reason and detail in e.value.detail, (kw, str(e.value))
 
 
+# Refusals stand in stored records and logs by these words, so the words are held as well.
+REASONS = {
+    "R_DOMAIN": "unknown domain",
+    "R_RECORD": "malformed record",
+    "R_ALTERED": "commitment altered",
+    "R_PULSE": "pulse other than the committed one",
+    "R_ROUND": "round other than the committed one",
+    "R_CHAINED": "chained drand target refused",
+    "R_DRAND_CHAIN": "drand chain not pinned",
+    "R_CERT": "NIST certificate not pinned",
+    "R_CERT_DATES": "NIST certificate not valid at the pulse time",
+    "R_NIST_SIG": "bad NIST signature",
+    "R_NIST_SIG_UNAVAILABLE": "NIST signature verifier unavailable",
+    "R_DRAND_SIG": "bad drand signature",
+    "R_DRAND_SIG_UNAVAILABLE": "drand signature verifier unavailable",
+    "R_OUTPUT": "NIST outputValue does not match its pulse",
+    "R_CHAIN": "broken NIST chain link",
+    "R_PRECOMMIT": "broken NIST precommitment link",
+    "R_RANDOMNESS": "drand randomness does not match its signature",
+    "R_BEFORE": "commitment dated before its recorded latest pulse",
+    "R_AFTER": "commitment made after the target pulse was published",
+    "R_WITNESS": "commitment not witnessed before target",
+    "R_ORDER": "drand round published before the NIST pulse",
+    "R_SEED": "seed is not the derived seed",
+    "R_UNREPORTED": "logged commitment missing from the report",
+    "R_MISSTATED": "report misstates a campaign",
+    "R_LOG": "commitments log altered",
+    "R_CUT": "commitments log ends in an unfinished line",
+    "R_BUSY": "commitments log locked by another process",
+    "R_NO_LOG": "no commitment has been logged",
+    "R_IN_CHECKOUT": "commitments log inside the checkout",
+    "R_EVENT": "malformed event",
+    "R_UNKNOWN": "commitment not in the log",
+    "R_REPEATED": "commitment already in the log",
+    "R_CLOSED": "campaign already closed",
+    "R_UNLOGGED": "record and log disagree",
+}
+CLI_REASONS = {
+    "R_HOST": "host outside the two beacons",
+    "R_ANSWER": "unusable beacon answer",
+    "R_UNREACHABLE": "beacon value not available",
+    "R_COMMIT": "pinned commit unknown",
+    "R_SIZE": "file too large",
+    "R_EXISTS": "output file exists",
+    "R_FILE": "file cannot be read or written",
+}
+
+
 def test_constants_that_a_record_rests_on() -> None:
     """The names and numbers that stand in stored records or decide a check, written out a second time."""
     assert (bc.SCHEMA_COMMIT, bc.SCHEMA_DRAW, bc.SCHEMA_LOG, bc.SCHEMA_REPORT) == tuple(
@@ -1098,8 +1227,15 @@ def test_constants_that_a_record_rests_on() -> None:
     assert (bc.NIST_BASE, bc.DRAND_BASE) == ("https://beacon.nist.gov/beacon/2.0", "https://api.drand.sh")
     assert bc.ZERO == "0" * 64 and bc.LOCK_WAIT_S == 30.0
     assert bc.DEFAULT_LOG == Path.home() / ".local" / "share" / "custodes" / "beacon" / "commitments.jsonl"
-    names = [k for k in dir(bc) if k.startswith("R_")]
-    assert len({getattr(bc, k) for k in names}) == len(names) == 34    # no two reasons read the same
+    for mod, table in ((bc, REASONS), (cli, CLI_REASONS)):
+        assert {k: v for k, v in vars(mod).items() if k.startswith("R_")} == table
+    assert len({*REASONS.values(), *CLI_REASONS.values()}) == len(REASONS) + len(CLI_REASONS)   # no two read the same
+    # sizes and times that bound what the commands read and wait for
+    assert (cli.MAX_ANSWER, cli.MAX_ANSWER_S, cli.MAX_RECEIPT, cli.MAX_RECORD) == (262144, 60.0, 1048576, 8388608)
+    assert cli.ALLOWED_HOSTS == ("https://beacon.nist.gov/", "https://api.drand.sh/")
+    for v, name in ((bc.Finding("a", "b"), "reason"), (bc.Verifiers(), "nist"), (bc.Pins(), "nist_certs")):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(v, name, None)
     assert str(bc.BeaconError("a", "b")) == "a: b" and str(bc.BeaconError("a")) == "a"
 
 
@@ -1176,6 +1312,17 @@ def test_a_campaign_through_the_commands(tmp_path: Path, monkeypatch: pytest.Mon
                                          capsys: pytest.CaptureFixture[str]) -> None:
     c = Campaign(tmp_path, monkeypatch, capsys)
     assert (c.body["nist"]["pulse"], c.body["purpose_name"]) == (105, "ops.toml")
+    r = c.body["drand"]["round"]
+    assert c.printed[1].splitlines() == [
+        f"commitment {c.cid}", "  NIST chain 2 pulse 105 expected 2026-12-19T04:00:00.000Z",
+        f"  drand quicknet round {r} at 2026-12-19T04:03:00.000Z",
+        "  latest NIST pulse at commit: 99 (2026-12-19T03:54:00.000Z)", f"  log    {c.log}",
+        f"  record {c.log.parent / 'commitments' / c.cid}.json (a copy; the log holds the same)",
+        f"Nothing has to be done with it now. {bc.NO_SEED_TODAY}",
+        "Once there is a witness service, two steps of the operator follow here, before the target pulse:",
+        f"  1. register the sha256 {c.cid} with the witness and store its receipt with `beacon.py witness`;",
+        "  2. publish the record file as a signed commit of its own, through a pull request.",
+        "This program signs, registers and pushes nothing."]
     assert c.body["purpose_sha256"] == hashlib.sha256(b"ops").hexdigest()
     copy_ = c.log.parent / "commitments" / f"{c.cid}.json"
     assert hashlib.sha256(copy_.read_bytes()[:-1]).hexdigest() == c.cid
@@ -1186,6 +1333,7 @@ def test_a_campaign_through_the_commands(tmp_path: Path, monkeypatch: pytest.Mon
     record = c.log.parent / "draws" / f"{c.cid}.json"
     rec: Table = json.loads(record.read_text(encoding="utf-8"))
     assert rc == 0 and out == f"DRAWN {c.cid[:16]} seed {rec['seed']}\n  record {record}\n"
+    assert record.read_text(encoding="utf-8") == json.dumps(rec, indent=1, sort_keys=True) + "\n"
     assert "waiting until 2026-12-19T04:00:00.000Z" in err and c.net.t > T_TARGET + timedelta(minutes=3)
     assert rec["seed"] == bc.seed_of(rec) and rec["witness"]["claimed_time"] == "2026-12-19T03:57:00.000Z"
     assert c.state()["status"] == "completed"
@@ -1199,7 +1347,7 @@ def test_a_campaign_through_the_commands(tmp_path: Path, monkeypatch: pytest.Mon
     rc, out, _ = c.run("verify", str(record), "--log", str(tmp_path / "none"))
     assert rc == 1 and "the log has no commitment" in out
     rc, out, _ = c.run("report")
-    assert rc == 0
+    assert rc == 0 and out == json.dumps(bc.build_report(bc.read_log(c.log)), indent=1) + "\n"
     rep = tmp_path / "report.json"
     rep.write_text(out, encoding="utf-8")
     assert c.run("report", "--check", str(rep))[:2] == (0, "REPORT COMPLETE\n")
@@ -1254,7 +1402,12 @@ def test_the_commands_refuse_what_the_log_cannot_take(tmp_path: Path, monkeypatc
     inside = REPO / "never_written.jsonl"
     rc, _, err = c.run("abandon", "--id", c.cid, "--reason", "x", "--log", str(inside))
     assert rc == 1 and bc.R_IN_CHECKOUT in err and not inside.exists()
-    for s in ("nan", "inf", "-1", "x"):
+    assert (cli.seconds("0"), cli.seconds("1e7")) == (0.0, 1e7)
+    (tmp_path / "limit").write_bytes(b"12345")
+    assert cli.read_limited(str(tmp_path / "limit"), 5) == b"12345"
+    with pytest.raises(bc.BeaconError, match=f"^{cli.R_SIZE}: .*limit: more than 4 bytes$"):
+        cli.read_limited(str(tmp_path / "limit"), 4)
+    for s in ("nan", "inf", "-1", "10000001", "x"):
         with pytest.raises(SystemExit) as e:
             c.run("draw", "--id", c.cid, "--max-wait", s)
         assert e.value.code == 2
@@ -1266,6 +1419,38 @@ def test_the_commands_refuse_what_the_log_cannot_take(tmp_path: Path, monkeypatc
     rc, out, _ = c.run("abandon", "--id", c.cid, "--reason", "r\u00e9sum\u00e9")
     assert rc == 0 and out == f"abandoned {c.cid[:16]}: 'r\\xe9sum\\xe9'\n"
     assert (c.state()["status"], c.state()["reason"]) == ("abandoned", "r\u00e9sum\u00e9")
+
+
+def test_arguments_that_are_needed_and_the_values_without_them(monkeypatch: pytest.MonkeyPatch,
+                                                               capsys: pytest.CaptureFixture[str]) -> None:
+    seen: list[dict[str, Any]] = []
+
+    def note(a: argparse.Namespace) -> int:
+        seen.append(vars(a))
+        return 0
+
+    for cmd in ("commit", "witness", "draw", "verify", "abandon", "report"):
+        monkeypatch.setattr(cli, f"cmd_{cmd}", note)
+    log = str(bc.DEFAULT_LOG)
+    calls: list[tuple[list[str], dict[str, Any]]] = [
+        (["commit", "--purpose", "p"], {"domain": bc.DOMAIN_N6, "commit": "", "lead": 10, "min_gap": 180, "log": log}),
+        (["witness", "--id", "i", "--kind", "k", "--receipt", "r", "--claimed-time", "t"], {"log": log}),
+        (["draw", "--id", "i"], {"out": "", "max_wait": 3600.0, "log": log}), (["verify", "f"], {"log": ""}),
+        (["abandon", "--id", "i", "--reason", "r"], {"log": log}), (["report"], {"check": "", "log": log})]
+    for argv, defaults in calls:
+        seen.clear()
+        assert cli.main(argv) == 0
+        given = {k[2:].replace("-", "_"): v for k, v in zip(argv[1::2], argv[2::2])} or {"record": "f"}
+        assert seen == [{"cmd": argv[0], **(given if argv[0] != "report" else {}), **defaults}]
+        for i in range(1, len(argv), 2):                              # each argument left out, one at a time
+            with pytest.raises(SystemExit) as e:
+                cli.main(argv[:i] + argv[i + 2:])
+            assert e.value.code == 2, (argv, i)
+    for bad in ([], ["seed"], ["commit", "--purpose", "p", "--domain", "x"]):
+        with pytest.raises(SystemExit) as e:
+            cli.main(bad)
+        assert e.value.code == 2, bad
+    capsys.readouterr()
 
 
 def test_a_draw_never_overwrites_and_can_be_repeated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
@@ -1300,9 +1485,47 @@ def test_a_receipt_stored_while_a_draw_waits_is_used(tmp_path: Path, monkeypatch
                                                      capsys: pytest.CaptureFixture[str]) -> None:
     c = Campaign(tmp_path, monkeypatch, capsys)
     c.net.on_sleep.append(c.witness)
-    out_file = tmp_path / "new" / "record.json"
+    out_file = tmp_path / "new" / "folder" / "record.json"
     rc, out, _ = c.run("draw", "--id", c.cid, "--out", str(out_file))
     assert rc == 0 and f"record {out_file}" in out and c.state()["status"] == "completed"
+    assert c.state()["record_sha256"] == hashlib.sha256(out_file.read_bytes()).hexdigest()
+    assert not (c.log.parent / "draws").exists()
+
+
+def test_a_file_that_cannot_be_written_in_full_is_not_left(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Full(io.FileIO):
+        def write(self, b: Any, /) -> int:
+            super().write(b[:3])
+            raise OSError("no space left")
+
+    def full(self: Path, mode: str) -> Full:
+        assert mode == "xb"
+        return Full(str(self), "x")
+
+    f = tmp_path / "record.json"
+    with monkeypatch.context() as m:
+        m.setattr(Path, "open", full)
+        with pytest.raises(OSError, match="no space left"):
+            cli.write_new(f, b"0123456789")
+    assert not f.exists()
+
+
+def test_a_commitment_without_its_copy_is_still_logged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                       capsys: pytest.CaptureFixture[str]) -> None:
+    c = Campaign(tmp_path, monkeypatch, capsys)
+    for where, word in (("exists", cli.R_EXISTS), ("blocked", "Error")):
+        d = tmp_path / where
+        d.mkdir()
+        if where == "exists":
+            (d / "commitments").mkdir()
+            (d / "commitments" / f"{c.cid}.json").write_text("mine", encoding="utf-8")
+        else:
+            (d / "commitments").write_text("a file, no folder", encoding="utf-8")
+        rc, out, _ = c.run("commit", "--purpose", str(c.purpose), "--commit", "ab" * 20, "--lead", "5",
+                           "--log", str(d / "log.jsonl"))
+        assert rc == 0 and "  no copy of the record was written (" in out and "; the log holds it\n" in out, out
+        assert word in out or word == "Error" and "Errno" in out, out
+        assert list(bc.campaigns(bc.read_log(d / "log.jsonl"))) == [c.cid]
 
 
 def test_a_record_whose_event_is_refused_is_taken_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
@@ -1333,7 +1556,8 @@ def test_values_that_cannot_be_fetched_are_unresolved(tmp_path: Path, monkeypatc
         c.net.t = T_TARGET
         rc, out, err = c.run("draw", "--id", c.cid, "--max-wait", "100")
         assert rc == 3 and out == "" and f"UNRESOLVED {c.cid[:16]}: no seed: {cli.R_UNREACHABLE}: {url}" in err
-        assert c.state()["status"] == "unresolved" and url in c.state()["reason"]
+        assert c.state()["status"] == "unresolved" and c.state()["reason"].startswith(
+            f"a committed beacon value could not be fetched: {cli.R_UNREACHABLE}: {url}")
         assert T_TARGET + timedelta(seconds=180) < c.net.t <= T_TARGET + timedelta(seconds=280)
     c.net.answers = {**good_answers, urls[0]: bc.BeaconError(cli.R_ANSWER, "too long")}
     assert c.run("draw", "--id", c.cid)[0] == 3 and "too long" in c.state()["reason"]
@@ -1358,9 +1582,17 @@ def test_commit_with_unusable_answers_logs_nothing(tmp_path: Path, monkeypatch: 
             assert rc == 1 and out == "" and err.startswith(f"REFUSED: {reason}"), (url, a, err)
             assert c.log.read_bytes() == before
     c.net.answers = ok
-    monkeypatch.setenv("GIT_DIR", str(tmp_path / "none"))             # no repository, so no HEAD
-    rc, _, err = c.run("commit", "--purpose", str(c.purpose), "--log", str(tmp_path.parent / f"{tmp_path.name}.log"))
-    assert rc == 1 and cli.R_COMMIT in err
+    for name, value in (("GIT_DIR", str(tmp_path / "none")), ("PATH", str(tmp_path))):    # no repository; no git
+        with monkeypatch.context() as m:
+            m.setenv(name, value)
+            rc, _, err = c.run("commit", "--purpose", str(c.purpose), "--log", str(tmp_path / "other.jsonl"))
+        assert rc == 1 and cli.R_COMMIT in err, name
+    # without --commit it is the HEAD of the checkout that the program lies in
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, timeout=60)
+    (repo / ".git" / "HEAD").write_text("cd" * 20 + "\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "ROOT", repo)
+    assert cli.head_commit() == "cd" * 20
 
 
 def test_what_is_printed_says_what_can_be_done_today(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
@@ -1378,6 +1610,7 @@ def test_what_is_printed_says_what_can_be_done_today(tmp_path: Path, monkeypatch
     rec: Table = json.loads(next((c.log.parent / "draws").iterdir()).read_text(encoding="utf-8"))
     assert rec["seed"] is None and [f.split(":")[0] for f in rec["findings"]] == [
         bc.R_WITNESS, bc.R_NIST_SIG_UNAVAILABLE, bc.R_DRAND_SIG_UNAVAILABLE]
+    assert (c.state()["status"], c.state()["reason"]) == ("refused", "; ".join(rec["findings"]))
     with pytest.raises(SystemExit):
         cli.main(["--help"])
     text = " ".join(capsys.readouterr().out.split())
@@ -1440,13 +1673,17 @@ def test_fetch_refuses_other_hosts_and_answers_without_end(monkeypatch: pytest.M
     for path in ("404", "loop", "file"):
         with pytest.raises(cli.NotYet) as e:
             cli.fetch(n + path)
-        assert "HTTP " in e.value.detail
+        assert "HTTP " in e.value.detail and e.value.reason == cli.R_UNREACHABLE
     stub.asked.clear()
     for url in ("http://beacon.nist.gov/a", "https://beacon.nist.gov.example/a", "https://beacon.nist.gov@example.org/a",
                 "file:///etc/passwd", "https://example.org/https://api.drand.sh/", ""):
         with pytest.raises(bc.BeaconError) as e:
             cli.fetch(url)
         assert e.value.reason == cli.R_HOST
+    long = "ftp://" + "x" * 5000
+    with pytest.raises(bc.BeaconError) as e:
+        cli.check_host(long)
+    assert e.value.detail == repr(long[:200])                          # as much as a log line can take
     assert stub.asked == []
     # the opener that is really used holds the redirect rule
     monkeypatch.undo()
@@ -1485,19 +1722,55 @@ def test_a_broken_connection_is_not_yet(monkeypatch: pytest.MonkeyPatch) -> None
         assert e.value.reason == cli.R_UNREACHABLE and detail in e.value.detail, detail
     assert clock[0] == 62.0
 
+    class Exact(io.BytesIO):
+        def read1(self, size: int | None = -1, /) -> bytes:
+            clock[0] = 160.0
+            return super().read1(size)
 
-def test_waiting_doubles_its_delay_and_ends_at_the_deadline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    clock[0] = 100.0                                                   # whole at the last second that is allowed
+    monkeypatch.setattr(cli, "opener", lambda: Opener(lambda: Exact(b"whole")))
+    assert cli.fetch(url) == "whole" and clock[0] == 160.0
+
+
+def test_waiting_doubles_its_delay_and_ends_at_the_deadline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                            capsys: pytest.CaptureFixture[str]) -> None:
     net = Net(World(tmp_path), monkeypatch)
     net.t = start = T_TARGET - timedelta(seconds=90)
     calls: list[float] = []
+    at: list[datetime] = []
+    net.on_sleep.append(lambda: at.append(net.t))
 
     def get() -> str:
         calls.append((net.t - T_TARGET).total_seconds())
         raise cli.NotYet(cli.R_UNREACHABLE, "x")
 
     with pytest.raises(cli.NotYet):
-        cli.wait_fetch("v", get, T_TARGET, (T_TARGET + timedelta(seconds=500)).timestamp())
-    assert calls == [2.0, 7.0, 17.0, 37.0, 77.0, 157.0, 277.0, 397.0] and net.t > start
+        cli.wait_fetch("v", get, T_TARGET, (T_TARGET + timedelta(seconds=517)).timestamp())
+    assert calls == [2.0, 7.0, 17.0, 37.0, 77.0, 157.0, 277.0, 397.0, 517.0]      # the last one at the deadline itself
+    assert at == [start + timedelta(seconds=60)]                       # looks at the clock at least once a minute
+    lines = capsys.readouterr().err.splitlines()
+    assert lines[0] == "v: waiting until 2026-12-19T04:00:00.000Z"    # said once, although it slept twice
+    assert lines[1:] == [f"v: not yet (x); retry in {n} s" for n in (5, 10, 20, 40, 80, 120, 120, 120)]
+    net.t = T_TARGET                                                   # the very second: asked, not waited for
+    assert cli.wait_fetch("v", lambda: "now", T_TARGET, 0.0) == "now" and net.t == T_TARGET
+    assert capsys.readouterr().err == ""
+
+
+def test_the_file_runs_as_a_program(tmp_path: Path) -> None:
+    """As its help text says, but without PYTHONPATH, and for a terminal that cannot show every letter."""
+    body, _, _, _ = good(World(tmp_path))
+    log = tmp_path / "l\u00f6g.jsonl"
+    bc.append_log(log, commit_event(body))
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    rep = bc.build_report(bc.read_log(log))
+    rep["campaigns"][0]["status"] = "\u00f6pen"
+    (tmp_path / "r.json").write_text(json.dumps(rep), encoding="utf-8")
+    for what, more, rc, out in ((log, (), 0, bc.commitment_id(body)), (tmp_path / "n\u00f6ne", (), 1, "n\\xf6ne"),
+                                (log, ("--check", str(tmp_path / "r.json")), 1, "status '\\xf6pen', log 'open'")):
+        r = subprocess.run([sys.executable, "-B", str(REPO / "tools" / "beacon.py"), "report", "--log", str(what), *more],
+                           capture_output=True, text=True, timeout=120, check=False, cwd=tmp_path,
+                           env={**env, "PYTHONIOENCODING": "ascii"})
+        assert r.returncode == rc and out in r.stdout + r.stderr, r
 
 
 def test_the_modules_load_without_the_locks_of_linux() -> None:
@@ -1526,7 +1799,7 @@ SABOTAGE: dict[str, tuple[str, list[tuple[str, str]]]] = {
     "committed round": ("other_round", [(
         '    if _uint(dr["round"], "round") != cd["round"]:\n', "    if False:\n")]),
     "commitment before target": ("commitment_after_target", [(
-        " or t_last >= t_pulse or created >= t_pulse:\n", ":\n")]),
+        " or created >= t_pulse:\n", ":\n")]),
     "witnessed before target": ("witnessed_after_target", [(
         "            if attested >= t_pulse:\n", "            if False:\n")]),
     "NIST chain link": ("broken_chain_link", [(

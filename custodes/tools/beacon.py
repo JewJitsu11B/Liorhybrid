@@ -33,7 +33,6 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from datetime import datetime, timezone
-from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -225,14 +224,14 @@ def store_record(a: argparse.Namespace, log: Path, data: bytes) -> Path:
     if a.out:
         write_new(Path(a.out), data)
         return Path(a.out)
-    for n in count(1):
-        out = log.parent / "draws" / (f"{a.id}.json" if n == 1 else f"{a.id}.{n}.json")
+    n, out = 1, log.parent / "draws" / f"{a.id}.json"
+    while True:
         try:
             write_new(out, data)
             return out
-        except bc.BeaconError:
-            continue
-    raise AssertionError("unreachable")
+        except bc.BeaconError:                 # the name is taken: a record is never overwritten
+            n += 1
+            out = out.with_name(f"{a.id}.{n}.json")
 
 
 def cmd_draw(a: argparse.Namespace) -> int:

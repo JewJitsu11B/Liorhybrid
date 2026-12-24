@@ -292,11 +292,14 @@ class Pins:
     drand_chains: dict[str, Table] = field(default_factory=lambda: dict[str, Table]())
 
 
+_BEGIN = "-----BEGIN CERTIFICATE-----"
+
+
 def pem_der(pem: bytes) -> bytes:
     """The DER bytes of the first certificate in a PEM file."""
     try:
         text = pem.decode("ascii")
-        a = text.index("-----BEGIN CERTIFICATE-----") + len("-----BEGIN CERTIFICATE-----")
+        a = text.index(_BEGIN) + len(_BEGIN)
         b = text.index("-----END CERTIFICATE-----", a)
         return base64.b64decode("".join(text[a:b].split()), validate=True)
     except ValueError as e:
@@ -314,6 +317,8 @@ def _der(b: bytes, at: int) -> tuple[int, int, int]:
     at += 2
     if n >= 0x80:
         k = n - 0x80
+        if k == 0:
+            raise ValueError("a length that is not given")
         n = int.from_bytes(b[at:at + k], "big")
         at += k
     if at + n > len(b):
@@ -337,7 +342,7 @@ def cert_validity(pem: bytes) -> tuple[datetime, datetime]:
             tag, a, at = _der(der, at)
             s = der[a:at].decode("ascii")
             if tag == 0x17:                            # UTCTime: two digits of the year, 50 to 99 are 19xx
-                s = ("19" if s >= "50" else "20") + s
+                s = ("19" if s[:2] >= "50" else "20") + s
             if not re.fullmatch("[0-9]{14}Z", s):
                 raise ValueError(f"not a time: {s!r}")
             out.append(datetime.strptime(s, "%Y%m%d%H%M%SZ").replace(tzinfo=timezone.utc))
@@ -534,30 +539,28 @@ def make_commitment(*, domain: str, commit: str, purpose_sha256: str, purpose_na
     """The commitment record for the pulse `lead_pulses` after `created_at` and the first drand round published at
     least `min_gap_s` after that pulse's nominal time. Refuses an unknown domain, a malformed latest pulse, an
     unpinned certificate or one that is not valid at the target time, an unpinned or a chained drand chain."""
-    if domain not in DOMAINS:
-        raise BeaconError(R_DOMAIN, repr(domain))
     if lead_pulses < 1:
         raise BeaconError(R_RECORD, "lead must be at least one pulse")
     t_last = check_pulse(latest_nist, "latest pulse")
     cid = str(latest_nist["certificateId"]).lower()
     if cid not in pins.nist_certs:
         raise BeaconError(R_CERT, cid[:16])
-    chash = str(drand_info.get("hash", ""))
+    chash = str(drand_info.get("hash"))
     _check_drand_chain(chash, drand_info, pins)
     if created_at < t_last:
         raise BeaconError(R_BEFORE, f"this computer's clock says {fmt_time(created_at)}, the latest NIST pulse is of "
                                     f"{fmt_time(t_last)}")
-    bound_ms = NIST_PUBLICATION_PERIODS * int(latest_nist["period"])
-    if min_gap_s * 1000 < bound_ms:
-        raise BeaconError(R_ORDER, f"min gap {min_gap_s} s is shorter than the assumed NIST publication lag "
-                                   f"({bound_ms // 1000} s)")
     with _shaped():
+        per = timedelta(milliseconds=latest_nist["period"])
+        gap, lag = timedelta(seconds=min_gap_s), NIST_PUBLICATION_PERIODS * per
+        if gap < lag:
+            raise BeaconError(R_ORDER, f"min gap {min_gap_s} s is shorter than the assumed NIST publication lag "
+                                       f"({lag.total_seconds():.0f} s)")
         # The latest published pulse lags the clock (NIST_PUBLICATION_PERIODS), so the lead counts from now: the
         # target is the `lead_pulses`-th pulse whose timeStamp is after `created_at`.
-        per = timedelta(milliseconds=int(latest_nist["period"]))
         lead_pulses += (created_at - t_last) // per
         t_nist = t_last + per * lead_pulses
-        rnd = drand_round_at_or_after(drand_info, t_nist + timedelta(seconds=min_gap_s))
+        rnd = drand_round_at_or_after(drand_info, t_nist + gap)
         t_drand = drand_round_time(drand_info, rnd)
     _check_cert_dates(pins.nist_certs[cid], t_nist)
     return check_commitment({
@@ -660,7 +663,7 @@ def _checks(rec: Table, pins: Pins, ver: Verifiers, out: list[Finding]) -> None:
     created, t_last = parse_time(body["created_at"]), parse_time(lt["timeStamp"])
     if created < t_last:
         bad(R_BEFORE, f"created {body['created_at']}, latest pulse {lt['pulse']} at {lt['timeStamp']}")
-    if lt["chain"] != cn["chain"] or lt["pulse"] >= cn["pulse"] or t_last >= t_pulse or created >= t_pulse:
+    if lt["chain"] != cn["chain"] or lt["pulse"] >= cn["pulse"] or created >= t_pulse:
         bad(R_AFTER, f"created {body['created_at']}, latest pulse {lt['pulse']}, target pulse {cn['pulse']} at "
                      f"{p['timeStamp']}")
     if rec.get("witness") is None:
