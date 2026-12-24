@@ -182,8 +182,10 @@ draft is 67 pages). The figure files were read with their captions, 27 of 28 in 
 looked at.
 Correction, 24 December 2026: until this correction the record said that all 28 files had been read in full in this pass. That was
 not so: lines 40 to 77 of fig_runcost had not been read. They were read on 24 December 2026. The bar values agree with the sources named at
-the head of the file wherever that head gives them, and the parts add up (3,546 + 7,531 = 11,077 of 11,571 s). The one value that the head does not
-name, 6,216 s for the battery on ae804d5, and the logs behind the other values were not traced again.
+the head of the file wherever that head gives them, and the parts add up (3,546 + 7,531 = 11,077 of 11,571 s). The head does not
+cover every number in those lines. It does not name, for example, 6,216 s for the battery on ae804d5; the projected 100 s and 700 s, for which it
+gives only the sample counts and the time per sample; or counts in the labels (12 units, 124,523 keys, 55 bundles, three cold replays). These,
+and the logs behind the other values, were not traced again.
 Compared again on 24 December 2026 with the main branch at e6a623ba (pull request 162): no figure file changed there. RECHECKED now
 holds 52 specs, so "every spec" in fig_witness still holds; the counts of fig_orgchart and fig_roadmap belong to the commit or step they name.
 fig_roadmap does not mention pull request 162 either: incomplete, not false.
