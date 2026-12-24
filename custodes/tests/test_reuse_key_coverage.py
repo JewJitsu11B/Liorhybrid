@@ -27,7 +27,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3  # noqa: E402
-from gates.common import ALLOWED_AXIOMS, CUSTODES, ELAN_BIN, GateError, Report  # noqa: E402
+from gates.common import ALLOWED_AXIOMS, Report, CUSTODES, ELAN_BIN, GateError  # noqa: E402
 from custodes_cert import declcert, declledger as dl, declseed, sign  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
 from tests.test_declledger import PINS, TC, Env, cert_rows, certify_all, closure, deps  # noqa: E402
@@ -316,6 +316,23 @@ def axiom_export(p: Path, name: tuple[str | int, ...]) -> Path:
 def test_an_axiom_that_only_reads_like_a_permitted_one_is_refused(name: tuple[str | int, ...], tmp_path: Path) -> None:
     got = g3.unpermitted_axioms(g3.scan_export(axiom_export(tmp_path / "x.ndjson", name))["axioms"], set())
     assert got == [f"«{name[0]}»"]
+
+
+def test_the_check_program_of_the_planted_cases_compares_names_by_their_parts(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from gates import declledger_check as check
+    lines = check.EXPORT.read_text(encoding="utf-8").splitlines()
+    last = max(json.loads(x)["in"] for x in lines if x.startswith('{"in"'))
+    for part, code in ((None, 0), ("Classical.choice", 1)):
+        extra = [] if part is None else [
+            json.dumps({"in": last + 1, "str": {"pre": 0, "str": part}}, separators=(",", ":")),
+            json.dumps({"axiom": {"name": last + 1, "levelParams": [], "type": 0, "isUnsafe": False}}, separators=(",", ":"))]
+        monkeypatch.setattr(check, "EXPORT", tmp_path / f"{code}.ndjson")
+        check.EXPORT.write_text("\n".join(lines + extra) + "\n", encoding="utf-8")
+        rep = Report("declledger")
+        check.run_axioms_case({}, rep, tmp_path)
+        assert [f for f in rep.findings if "non-standard" in f] == (
+            ["non-standard axioms in the closure: «Classical.choice»"] if code else []), rep.findings
 
 
 def test_permitted_and_certified_axioms_pass_by_their_parts() -> None:

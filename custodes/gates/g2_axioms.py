@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable, Optional, Tuple, cast
@@ -35,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout
 from gates.common import (ALLOWED_AXIOMS, GateError, Report, Table, all_lean_files,  # noqa: E402
                           glob_files, lib_modules, load_target, main_wrapper, run_audit,
                           run_audit_file, target_arg, toml_loads, TOMLDecodeError)
-from gates.lean_text import code_only  # noqa: E402
+from gates.lean_text import code_only, own_symbols  # noqa: E402
 
 
 def check_decls(rep: Report, decls: list[Table], where: str) -> None:
@@ -64,12 +65,17 @@ def audit_ok(rep: Report, res: Table, where: str) -> bool:
 # ---------------------------------------------------------------- heartbeats (decision 4)
 
 HEARTBEAT_POLICY = Path(__file__).resolve().parent / "heartbeat_policy.toml"
-_HB = re.compile(r"\bset_option\s+maxHeartbeats\s+([^\s)]+)")
+_HB = re.compile(r"\bset_option\s+maxHeartbeats\s+([^\s)]+)|\bunlock_limits\b")
 
 
-def strip_lean_comments(text: str) -> str:
+def strip_lean_comments(text: str, symbols: Iterable[str] = ()) -> str:
     """The code of a Lean source, as G1 reads it: comments, string and character literals as spaces."""
-    return code_only(text)
+    return code_only(text, symbols)
+
+
+def limits_set(text: str, symbols: Iterable[str] = ()) -> list[str]:
+    """Every heartbeat limit the code sets. The command `unlock_limits` sets it to 0, among others."""
+    return [m.group(1) or "0" for m in _HB.finditer(strip_lean_comments(text, symbols))]
 
 
 def load_heartbeat_policy(path: Path = HEARTBEAT_POLICY) -> int:
@@ -87,14 +93,17 @@ def load_heartbeat_policy(path: Path = HEARTBEAT_POLICY) -> int:
 def heartbeat_findings(files: list[Path], root: Path, ceiling: int) -> tuple[list[str], list[str]]:
     """(failures, notes) for the heartbeat rule over these Lean files. A failure starts with its rule name."""
     fails: list[str] = []
+    texts: dict[Path, str] = {}
     notes: list[str] = []
     for p in files:
-        before = len(fails)
         try:
-            used = _HB.findall(strip_lean_comments(p.read_text(encoding="utf-8")))
+            texts[p] = p.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as e:
             fails.append(f"heartbeats-bad-sidecar: {p}: unreadable ({e})")
-            continue
+    symbols = {s for src in texts.values() for s in own_symbols(src)}     # a notation of one file holds in another
+    for p, src in texts.items():
+        before = len(fails)
+        used = limits_set(src, symbols)
         side = p.with_name(p.stem + ".meta.toml")
         where = str(p.relative_to(root)) if p.is_relative_to(root) else str(p)
         declared: int | None = None
@@ -190,7 +199,7 @@ def emitted_heartbeat_findings(certs: list[Path], root: Path, ceiling: int, emit
         except Exception as e:   # anything the emitter refuses leaves no source to judge
             bad.append(f"heartbeats-unemittable: {where}: {type(e).__name__}: {e}")
             continue
-        used = _HB.findall(strip_lean_comments(src))
+        used = limits_set(src)
         for v in used:
             if declared is None:
                 bad.append(f"heartbeats-undeclared: {where}: the emitted source sets maxHeartbeats {v}; the "

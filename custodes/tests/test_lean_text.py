@@ -11,7 +11,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
-from gates import common, g1_tokens as g1, g2_axioms as g2, g4_registry as g4  # noqa: E402
+from gates import common, g1_tokens as g1, g2_axioms as g2, g4_registry as g4, lean_text  # noqa: E402
 
 Q = '"'
 # source -> the forbidden tokens G1 must see in it
@@ -48,6 +48,37 @@ SEEN: dict[str, tuple[str, list[str]]] = {
     "the same with a string inside": ("my_log \"a {f \"x\" sorry} axiom\"", ["sorry"]),
     "an option name in quotes": ("set_option debug.«skipKernelTC» true in", ["skipKernelTC"]),
     "an attribute name in quotes": ("@[«implemented_by» f] def g := 1", ["implemented_by"]),
+    # the second round (v0.1.9.1): Lean 4.35 accepts each of these texts, or one with the names it needs declared
+    "a character right after #eval": ("#eval'\"' axiom a : False --\"", ["axiom"]),
+    "a character right after #check": ("#check'\"' theorem t : False := sorry --\"", ["sorry"]),
+    "a raw string right after #eval": ("#evalr\"\\\" axiom a : False --\"", ["axiom"]),
+    "one with marks after #eval": ("#evalr#\"\\\"# axiom a : False --\"", ["axiom"]),
+    "throwErrorAt, a term of more than one token": ("throwErrorAt x[0]! \"a {\"--\"} b\" axiom a : False", ["axiom"]),
+    "throwErrorAt, a term in parentheses": ("throwErrorAt (x) \"a {\"--\"} b\" axiom a : False", ["axiom"]),
+    "throwNamedError": ("throwNamedError lean.x \"a {\"--\"} b\" axiom a : False", ["axiom"]),
+    "logNamedWarning": ("logNamedWarning lean.x \"a {\"--\"} b\" axiom a : False", ["axiom"]),
+    "logNamedErrorAt": ("logNamedErrorAt x[0]! lean.x \"a {\"--\"} b\" axiom a : False", ["axiom"]),
+    "aesop_trace!": ("aesop_trace![debug] \"a {\"--\"} b\" axiom a : False", ["axiom"]),
+    "a prime of a symbol before a character": ("def y := x[0]''\\\"' axiom a : False --\"", ["axiom"]),
+    "a macro of the project": ("foo (1) \"a {\n\"/-\"} b\" axiom a : False", ["axiom"]),
+    "a string that stays open over lines": ("throwErrorAt (x) \"a {\"/-\"} b\"\n\naxiom a : False -- -/", ["axiom"]),
+    "a command with no space before the next": ("#whereaxiom a : False", ["axiom"]),
+    "a number with no space before the next": ("def x := 1axiom a : False", ["axiom"]),
+    "a binary number": ("def x := 0b1axiom a : False", ["axiom"]),
+    "a hexadecimal number before a raw string": ("infixl:0x32r\"\\\" => f axiom a : False --\"", ["axiom"]),
+    "a quoted name of two words right after": ("axiom«a b» : False", ["axiom"]),
+    "a letter-like symbol after a word": ("postfix:max \"²\" => id\ntheorem t : False := sorry²", ["sorry"]),
+    "a symbol of Mathlib that ends in a letter": ("def f := g →r\"\\\" axiom a : False --\"", ["axiom"]),
+    "text in JSX": ("open ProofWidgets.Jsx\ndef d := <p>\"</p> axiom a : False --\"", ["axiom"]),
+    "a symbol with a line mark": ("notation \"★--\" => 0\ndef d := ★-- axiom a : False", ["axiom"]),
+    "a symbol with a block mark": ("notation \"★/-\" => 0\ndef d := ★/- axiom a : False -- -/", ["axiom"]),
+    "a symbol with a quote": ("notation \"★\\\"\" => 0\ndef d := ★\" axiom a : False --\"", ["axiom"]),
+    "the same written as a raw string": ("notation r#\"★\"\"# => 0\ndef d := ★\" axiom a : False --\"", ["axiom"]),
+    "the same written by numbers": ("notation \"\\u2605\\x22\" => 0\ndef d := ★\" axiom a : False --\"", ["axiom"]),
+    "a symbol that begins a quoted name": ("notation \"★«\" => 0\ndef d := ★« axiom a : False --»", ["axiom"]),
+    "a symbol with a brace": ("notation \"★{\" => 0\ndef d := s!\"{★{} {\"--\"}\" axiom a : False", ["axiom"]),
+    "a symbol that begins as a name": ("notation \"foo--\" => 0\ndef d := foo-- axiom a : False", ["axiom"]),
+    "a symbol that ends in letters": ("notation \"★ab\" => 0\ndef d := ★abaxiom a : False", ["axiom"]),
     "nothing": ("def «sorry, not a word» := \"sorry\" -- axiom\n/-- unsafe -/", []),
 }
 
@@ -61,8 +92,25 @@ def test_g1_sees_code_and_only_code(case: str) -> None:
     src, want = SEEN[case]
     code = g1.strip_comments_and_strings(src)
     assert forbidden(code) == want, code
-    assert len(code) == len(src) and [i for i, c in enumerate(code) if c == "\n"] == [
-        i for i, c in enumerate(src) if c == "\n"]
+    assert code.count("\n") == src.count("\n")
+
+
+def test_every_word_of_g1_is_set_apart() -> None:
+    assert set(g1.FORBIDDEN) <= set(lean_text.WATCHED)
+    for word in lean_text.WATCHED:
+        assert re.search(rf"\b{word}\b", lean_text.code_only(f"def x := 1{word}² 2")), word
+
+
+def test_a_text_with_too_many_readings_is_shown_whole() -> None:
+    src = 'f "{" ' * 400 + "-- axiom"
+    assert forbidden(lean_text.code_only(src)) == ["axiom"]
+
+
+def test_g1_reads_a_symbol_that_another_file_declares(tmp_path: Path) -> None:
+    (tmp_path / "A.lean").write_text('notation "★--" => 0\n', encoding="utf-8")
+    (tmp_path / "B.lean").write_text("import A\ndef d := ★-- axiom a : False\n", encoding="utf-8")
+    code, out = run("g1_tokens.py", tmp_path, BASE)
+    assert code == 1 and "B.lean:2: forbidden token `axiom`" in out, out
 
 
 RAISE = "set_option maxHeartbeats 0 in\n"
@@ -70,12 +118,21 @@ RAISE = "set_option maxHeartbeats 0 in\n"
 
 @pytest.mark.parametrize(("before", "after"), [
     ('def s := "/-"\n', ""), ('def s := "--" ', ""), ("def s := '\"' ", ""), ('def s := r"\\" ', 'def e := "'),
-    ('def s := "/-"\n', 'def e := "-/"')], ids=["block mark", "line mark", "character", "raw string", "both marks"])
+    ('def s := "/-"\n', 'def e := "-/"'), ("#eval'\"' ", ' --"'), ("#where", ""), ("def x := 1", "")],
+    ids=["block mark", "line mark", "character", "raw string", "both marks", "a character after #eval", "no space after #where",
+         "no space after a number"])
 def test_g2_sees_a_raise_after_a_string(before: str, after: str, tmp_path: Path) -> None:
     f = tmp_path / "M.lean"
     f.write_text(before + RAISE + after, encoding="utf-8")
     fails, _ = g2.heartbeat_findings([f], tmp_path, 400000)
     assert [x.split(":")[0] for x in fails] == ["heartbeats-undeclared"]
+
+
+@pytest.mark.parametrize("text", ["unlock_limits\n", "#whereunlock_limits\n", "set_option maxHeartbeats 0theorem t : 1 = 1 := rfl\n"])
+def test_g2_sees_the_other_ways_to_lift_the_limit(text: str, tmp_path: Path) -> None:
+    (tmp_path / "M.lean").write_text(text, encoding="utf-8")
+    fails, _ = g2.heartbeat_findings([tmp_path / "M.lean"], tmp_path, 400000)
+    assert len(fails) == 1 and "maxHeartbeats 0 is not declared" in fails[0]
 
 
 def test_g2_reads_no_raise_out_of_a_string_and_sees_a_quoted_option(tmp_path: Path) -> None:
