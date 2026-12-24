@@ -56,19 +56,52 @@ from gates.common import toml_loads  # noqa: E402
 CERTS = ROOT / "python" / "custodes_cert" / "selftest_certs"
 RELEASED = ROOT / "docs" / "manual" / "errata" / "released.toml"
 
+# The family of a bundled certificate, read from its file name. A name that fits none is refused, so a new family is
+# named in the documents and never counted as algebra.
+ALGEBRA = frozenset({"det", "det_pivot", "inverse", "monoid_z4", "nullity_hodge", "posdef", "posdef_qi", "singular",
+                     "spin_boost", "unique_solve", "unitary"})
+FAMILY_PREFIXES = (("lp", "lp_"), ("games", "game_"), ("voting", "vote_"), ("marginal", "marg_"),
+                   ("coalitions", "coop_"), ("moderation", "mod_"), ("sat", "sat_"), ("sat", "arrow_"),
+                   ("imaging", "img_"))
+
 
 MEASURED = "\0"   # stands for a time or a date that only a run can give; matches any text in its place
 # a document that says which version is the current one: a row of a release table, or a sentence
 _V = r"\**`?v?(?P<v>\d+(?:\.\d+){2,3})`?\**"
+_NEW = r"(?:current|latest|newest)"
+_REL = rf"{_NEW}\s+(?:(?:PyPI|published|public)\s+)?(?:version|release)\b"
+# whose version it is: this package's, never "the latest release of ruff"
+_OURS = r"(?:\s+(?:on\s+(?:PyPI|GitHub)|of\s+(?:the\s+package|this\s+package|Custod\w+(?:\s+Scientiam)?)))*"
+_CELL = rf"[ \t*_]*(?:the\s+)?(?:{_REL}|{_NEW}){_OURS}[ \t*_:]*"
 CURRENT = tuple(re.compile(p, re.I | re.M) for p in (
     rf"^\|\s*{_V}\s*\|[^\n]*\((?:[^()\n]*,\s*)?current\)",
-    rf"{_V}(?:\s+\([^)]*\))?\s+is\s+(?:now\s+|still\s+)?(?:the\s+)?(?:current|latest|newest)\b",
-    rf"\b(?:current|latest|newest)\s+(?:PyPI\s+|published\s+|public\s+)?(?:version|release)\b[\s,:(]*(?:is\s+|of\s+)?{_V}",
-    rf"{_V}\s*\((?:[^()\n]*,\s*)?(?:current|latest)\)"))
+    rf"{_V}(?:\s+\([^)]*\))?\s+is\s+(?:now\s+|still\s+|currently\s+)?(?:the\s+)?{_NEW}\b",
+    rf"\b{_REL}{_OURS}[\s,:(*_\[]*(?:is\s+|of\s+)?(?:now\s+)?{_V}",
+    rf"\b{_NEW}[ \t*_]*:[ \t*_\[]*{_V}",
+    rf"{_V},\s+(?:now\s+|still\s+)?(?:the\s+)?{_REL}(?!\s+(?:until|then|before|at\s+(?:the|that)\s+time)\b)",
+    rf"{_V}\s*\((?:[^()\n]*,\s*)?(?:the\s+)?(?:{_REL}|{_NEW})(?:,[^()\n]*)?\)",
+    rf"\|{_CELL}\|[ \t]*{_V}[ \t]*\|",
+    rf"^[ \t]*\|[ \t]*{_V}[ \t]*\|(?:[^\n]*\|)?{_CELL}\|"))
 
 
 def num(n: int) -> str:
     return f"{n:,}"
+
+
+def families(names: list[str]) -> dict[str, int]:
+    """How many of the bundled certificates belong to each family."""
+    out = {"algebra": 0, **{f: 0 for f, _ in FAMILY_PREFIXES}}
+    unknown: list[str] = []
+    for n in names:
+        fam = "algebra" if n in ALGEBRA else next((f for f, p in FAMILY_PREFIXES if n.startswith(p)), None)
+        if fam is None:
+            unknown.append(n)
+        else:
+            out[fam] += 1
+    if unknown:
+        raise SystemExit(f"refused: bundled certificates of no known family: {', '.join(unknown)}; name the family in "
+                         "tools/doc_stats.py and in the README entry of tools/doc_stats.toml")
+    return out
 
 
 def stats(results: Path) -> dict[str, Any]:
@@ -84,12 +117,10 @@ def stats(results: Path) -> dict[str, Any]:
     if len(a_rows) != len(bundled):
         raise SystemExit(f"refused: {results} has {len(a_rows)} known-correct certificates but {len(bundled)} are bundled "
                          f"in {CERTS.relative_to(ROOT)}; rerun the self-test (`python -m custodes_cert.selftest`) first")
-    lp = sum(1 for b in bundled if b.startswith("lp_"))
-    games = sum(1 for b in bundled if b.startswith("game_"))
     total, accept, refuse = int(s["certificates"]), int(s["should_accept"]), int(s["should_refuse"])
     chk = s["layers"]["check"]
     return {
-        "bundled": len(bundled), "bundled_lp": lp, "bundled_games": games, "bundled_core": len(bundled) - lp - games,
+        "bundled": len(bundled), **{f"bundled_{f}": n for f, n in families(bundled).items()},
         "corrupted": total - len(bundled), "total": total, "should_accept": accept, "should_refuse": refuse,
         "still_true": accept - len(bundled), "false_accepts": int(chk["false_accepts"]),
         "false_rejects": int(chk["false_rejects"]), "seconds10": int(round(float(s["seconds"]) / 10) * 10),
@@ -114,9 +145,8 @@ def static_stats() -> dict[str, Any]:
         for _, label, _ in selftest.variants(json.loads(p.read_text(encoding="utf-8"))):
             copies += 1
             still += selftest.still_true(p.stem, label) is not None
-    lp, games = (sum(p.stem.startswith(x) for p in names) for x in ("lp_", "game_"))
     n, refuse = len(names), copies - still
-    return {"bundled": n, "bundled_lp": lp, "bundled_games": games, "bundled_core": n - lp - games,
+    return {"bundled": n, **{f"bundled_{f}": k for f, k in families([p.stem for p in names]).items()},
             "corrupted": copies, "total": n + copies, "should_accept": n + still, "should_refuse": refuse,
             "still_true": still, "false_accepts": 0, "false_rejects": 0, "seconds10": MEASURED,
             "should_refuse_tex": num(refuse).replace(",", "{,}"), "corrupted_tex": num(copies).replace(",", "{,}"),

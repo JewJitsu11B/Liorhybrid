@@ -24,7 +24,7 @@ deleted, when they are done.
 | v0.1.8.1 | [V0.1.8.1_PLAN.md](V0.1.8.1_PLAN.md) | [v017_spikes](v017_spikes/) (v0.1.7, merged into v0.1.8.1) | released |
 | v0.1.8.2 | [versions/v0.1.8.2/PLAN.md](versions/v0.1.8.2/PLAN.md) | [ITERATION_TIME_PLAN.md](versions/v0.1.8.2/ITERATION_TIME_PLAN.md) | release in progress |
 | v0.1.9 | [V0.1.9_PLAN.md](V0.1.9_PLAN.md) (rev. 2) | [rev. 1](versions/v0.1.9/PLAN_rev1.md), [figures](versions/v0.1.9/figures/), [HELDOUT_MATH_INVENTORY.md](HELDOUT_MATH_INVENTORY.md), [IMAGING_FIDELITY_PLAN.md](IMAGING_FIDELITY_PLAN.md) | step 0 built on branches |
-| v0.1.10 | [CERT_LIBRARY_OF_ALEXANDRIA_PLAN.md](CERT_LIBRARY_OF_ALEXANDRIA_PLAN.md) | [versions/v0.1.10/PREFLIGHT_PLAN.md](versions/v0.1.10/PREFLIGHT_PLAN.md), [ALEXANDRIA_INVENTORY.md](ALEXANDRIA_INVENTORY.md), [ONDEMAND_INVENTORY.md](ONDEMAND_INVENTORY.md) | planned |
+| v0.1.10 | [CERT_LIBRARY_OF_ALEXANDRIA_PLAN.md](CERT_LIBRARY_OF_ALEXANDRIA_PLAN.md) | [versions/v0.1.10/PREFLIGHT_PLAN.md](versions/v0.1.10/PREFLIGHT_PLAN.md), [versions/v0.1.10/ABDUCTION_PLAN.md](versions/v0.1.10/ABDUCTION_PLAN.md), [ALEXANDRIA_INVENTORY.md](ALEXANDRIA_INVENTORY.md), [ONDEMAND_INVENTORY.md](ONDEMAND_INVENTORY.md) | planned |
 | v0.2 | [V0.2_PLAN.md](V0.2_PLAN.md) | [LOCAL_WORKBENCH_PLAN.md](LOCAL_WORKBENCH_PLAN.md), [STRUCTURES_PLAN.md](versions/v0.2/STRUCTURES_PLAN.md), [RETRO_DISCOVERY_PLAN.md](versions/v0.2/RETRO_DISCOVERY_PLAN.md), [ALEXANDRIA_ADDRESSING_PLAN.md](versions/v0.2/ALEXANDRIA_ADDRESSING_PLAN.md) | planned |
 | v0.2.1 | [versions/v0.2.1/PAPER_STANDARDS_PLAN.md](versions/v0.2.1/PAPER_STANDARDS_PLAN.md) | | planned |
 

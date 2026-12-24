@@ -11,17 +11,24 @@ A verification stack and SOP for proof-carrying scientific computation.
 Python computes, a Lean kernel certifies, and every gate in the pipeline is tested against planted
 violations.
 
-*How these documents are written. The field manual, the novelty review and this page were compiled by an AI assistant (Claude, Anthropic) at the author's direction, from the project's code, run records and earlier editions. The prose is not the evidence: proofs are re-checked by Lean's kernel and an independent checker, computations are re-run by the gates, and quoted counts come from signed run records, which govern wherever the text disagrees with them.*
+*How these documents are written. The field manual, the novelty review and this page were compiled by an AI assistant (Claude, Anthropic) at the author's direction, from the project's code, run records and earlier editions. The prose is not the evidence: proofs are re-checked by Lean's kernel and an independent checker, computations are re-run by the gates, and quoted counts come from run records, signed ones for the release runs, which govern wherever the text disagrees with them.*
 
 Status: Phase 0 (gates) and Phase 1 (exact certificates; the algebras of the target) in place, plus two
 certificate families merged for v0.1.6: F1 linear programs (optimum, infeasibility, unboundedness, each with a
-witness) and F2 finite games (14 claim kinds, from Nash equilibria to interval games that abstain). Every
-accepted proof, with its closure, is replayed by Lean's `leanchecker` and the independent kernel nanoda (G3),
-side by side, and only with binaries whose sha256 matches the pins for the toolchain.
+witness) and F2 finite games (14 claim kinds, from Nash equilibria to interval games that abstain). G3
+replays the library and every certificate in the target's certificate folders, with their closures, in Lean's
+`leanchecker` and the independent kernel nanoda, side by side, and only with binaries whose sha256 matches the pins
+for the toolchain; a warm run takes signed certificates of earlier replays instead.
 v0.1.8 (released 17 December 2026) hardens the trust chain without adding a family: signed tool certificates,
 run reports, receipts and declaration certificates; owner-signed challenge statements that G4 compares with the
 proofs; a sandbox for builds and producers; and an attack catalog of 31 entries, every one refused for its
 named reason.
+v0.1.9 (released 24 December 2026) adds an independent Rust re-check for every one of the 52 claim specs, a check at
+publication, and new content: how a sign is read, when a signal can carry information, how faithfully an image is
+converted, and seven ideas of legal procedure with their exact counterparts. Its signed release run passed before it
+was published: 32 of 32 deciding steps, 32 of 32 cataloged attacks refused, and none of 3,450 wrong certificates let
+through by the self-test. G3 took its verdict in that run from signed certificates of earlier kernel runs; a cold
+release run is planned for v0.2.
 Plan: [`docs/PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/PLAN.md). Reports: [`docs/P0_REPORT.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/P0_REPORT.md), [`docs/P1_REPORT.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/P1_REPORT.md).
 
 ```
@@ -122,10 +129,10 @@ custodiet selftest          # or: custodiet --selftest
 ```
 
 Run this right after installing (pip itself cannot run anything during an install). It is a full-system
-A/B test: it takes 53 certificates known to be correct (31 matrix and algebra certificates, 4 linear programs, 18 finite games) and 3,585 copies of them with planted mistakes (wrong numbers, wrong types, sloppy encodings,
+A/B test: it takes 53 certificates known to be correct (11 of exact algebra, 4 linear programs, 18 finite games, 7 of voting, 5 marginal problems, 2 of coalitions, 2 of moderation, 2 SAT refutations, 2 of imaging) and 3,585 copies of them with planted mistakes (wrong numbers, wrong types, sloppy encodings,
 wrong shapes, broken paperwork, swapped rows, swapped or transposed payoff tables), most of them
 with a freshly recomputed fingerprint so the tool cannot rely on it, and runs them all through every
-checking layer available. About 300 seconds later (on a 12-thread machine, Lean included) it writes
+checking layer available. Some minutes later (with 12 jobs and Lean: about 300 seconds in the project's own battery, 727 in a clean install where other steps ran beside it) it writes
 `custodiet-selftest-report.md`, which says in
 plain English whether everything behaved as designed, how many wrong certificates got through and how
 many false alarms it raised, and, for anything that went wrong, where and why. The Lean layer is used
@@ -201,7 +208,7 @@ determined. See [`LICENSE.md`](https://github.com/JewJitsu11B/custodiet-scientia
 
 ## Roadmap
 
-As of 2026-12-17, in the labels of FM 3-21.LEAN rev. 17, the release edition for v0.1.8 ([`docs/manual/FM_3-21_LEAN_rev17.pdf`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/manual/FM_3-21_LEAN_rev17.pdf); earlier editions listed in [`docs/manual/README.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/manual/README.md)): *verified* means in the main branch with the checks named for it run; *in progress* means begun, measured in a development copy or a prototype; *future work* means planned, with nothing claimed. Plans are specifications, not results; a release ships only what its battery certifies.
+As of 2026-12-24, in the labels of FM 3-21.LEAN rev. 20, the edition for v0.1.9 ([`docs/manual/FM_3-21_LEAN_rev20.pdf`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/manual/FM_3-21_LEAN_rev20.pdf); earlier editions listed in [`docs/manual/README.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/manual/README.md)): *verified* means in the main branch with the checks named for it run; *in progress* means begun, measured in a development copy or a prototype; *future work* means planned, with nothing claimed. Plans are specifications, not results; a release ships only what its battery certifies.
 
 | Release | Focus | Status | Plan |
 | --- | --- | --- | --- |
@@ -209,19 +216,32 @@ As of 2026-12-17, in the labels of FM 3-21.LEAN rev. 17, the release edition for
 | v0.1.6 | New certificate families: F1 linear programs, F2 finite games (Nash, dominance, Pareto, correlated equilibria, zero-sum values, interval games with accept / reject / abstain); pinned, hash-locked dependencies | released (pull request 62, on PyPI) | [`V0.1.6_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.1.6_PLAN.md) |
 | v0.1.8 | Hardening, no new family: a second export path for G3 (nanoda pinned by hash), trusted challenge statements with a sandboxed producer, signed run certificates, the gate decision policy proved in Lean, an attack-catalog harness | released 2026-12-17 (pull request 63, on PyPI): ssh-keygen signing with battery, release and owner keys; G3 path B and the export-to-.olean cross-check; signed reuse of G3 verdicts (never in release runs, REUSED never PASS); bubblewrap sandbox; 83 of 83 challenge statements proved as stated against the owner-signed lock; on-demand certification of imported declarations; release decision compiled from Lean; attack catalog 31 of 31 refused. Release battery: cold, release key, 25/25 steps PASS | [`V0.1.8_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.1.8_PLAN.md) |
 | v0.1.8.1 | Operation Catch Up (decided 2026-12-17: the v0.1.7 families merged in). Release tooling: a runner preflight of signing permissions and key-file form before any heavy step; a record-only step kind so the advanced self-test on the papers runs inside each release battery without blocking it (zero paper failures is the v0.2 line); declared timeouts for every long step; the release principal checked in code; an incident log; the papers' baseline fixes. Families: F3 collective decision, F3b social-choice impossibility by SAT (LRAT checked in Lean), coalitions, minimal infeasibility, F4 moderation, marginal problems (certified bounds on joint quantities from given marginals) | released 2026-12-18 (pull request 79, on PyPI): all 18 build steps in the main branch (pull requests 73, 75, 76, 77, 78); Arrow's base case for three voters and three alternatives closed in Lean (`ArrowBase.arrow_3x3`, standard axioms only); the release key's fingerprint pinned outside every checkout; a pass ledger of signed verdicts (never read or written in release runs or G0); the papers' self-test record-only in every battery. The owner's signed release run, after publication, was refused (G8, one tool certificate) | [`V0.1.8.1_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.1.8.1_PLAN.md) |
-| v0.1.8.3 | A plain install that works without a clone, and a G3 that checks each declaration once | released 2026-12-19 (on PyPI, current), on the owner's sign-off, not on a release battery. It supersedes v0.1.8.2, published in error the same day and withdrawn | |
-| v0.1.9 | Semiotics as fixture corpora on shipped families: local-to-global readings (gluing certificates), semantic holonomy along histories (S3 certificates), signaling games (F2), exposure effects (inference layer), an adversarial corpus of persuasion claims. Certificates hold only under stated interpretive constraints | future work | [`V0.2_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.2_PLAN.md) |
+| v0.1.8.3 | A plain install that works without a clone, and a G3 that checks each declaration once | released 2026-12-19 (on PyPI), on the owner's sign-off, not on a release battery. It supersedes v0.1.8.2, published in error the same day and withdrawn | |
+| v0.1.9 | The checking chain repaired (a Rust re-check for every spec, reuse keys that follow the real imports, a check at publication, a ledger that records an override before it runs), and new content. Semiotics: local-to-global readings, readings carried along histories, signaling games, exposure effects, evolution and networks. Imaging fidelity: error bounds and budgets for a chain of stages, tiles and pyramid levels, pairwise registrations, a synthetic corpus of 13 entries. Seven ideas of legal procedure and their exact counterparts | released 2026-12-24 (on PyPI, current): signed release run on commit `6cd8b6d`, warm, 32 of 32 deciding steps PASS, before publication. Certificates hold only under the stated constraints. The persuasion examples are constructed; no published claim is judged. No real slide was used. The legal modules are not legal advice | [`FM rev. 20`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/manual/FM_3-21_LEAN_rev20.pdf) |
+| v0.1.9.1 | Repairs found by reading v0.1.9 after its release, and more of the decisions about a run moved into Lean | planned next | |
+| v0.1.10 | The rest of the Cert Library of Alexandria (a first interface, `custodiet api`, ships in v0.1.9; planned: stored certificates addressable by content), abduction as a certified step | future work | [`docs/plans/versions/v0.1.10`](https://github.com/JewJitsu11B/custodiet-scientiam/tree/main/docs/plans/versions/v0.1.10) |
 | v0.2 | Public alpha, a milestone, not a date. Graduation requires (each may ship earlier): every attack in a published catalog refused for its named reason; paper review (an arXiv ID or PDF in, every claim reported as verified, refuted, not extracted or out of scope); local files in the GUI; clean install; hosted CI green | goal | [`V0.2_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.2_PLAN.md) |
 | after F3b | Certificate composition: a verified result becomes an admissible input to a later computation, keeping its assumptions, dependencies, scope and provenance. Scope never widens, assumptions accumulate, trust is the weakest link, provenance is transitive | future work | [`V0.2_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.2_PLAN.md) |
 | after v0.2 | F5 nonlinear optimization and dynamics (duality gaps, sum-of-squares with abstention, branch-and-bound with interval leaves, Lyapunov and barrier certificates; a KKT point is never cited as a global optimum), entropy bounds, causal families re-checked from DoWOPRCalc | future work | [`V0.2_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.2_PLAN.md) |
 
 ## Releasing
 
-Bump `version` in `pyproject.toml` and push to `main` (the version is static there since v0.1.8.1, because a four-part
-version such as 0.1.8.1 is not valid in Cargo; `rust/Cargo.toml` keeps the three-part crate version). The `pypi` workflow sees a version that has no tag yet,
-builds and smoke-tests every wheel, waits for the maintainer's approval on the `pypi` environment, publishes to
-PyPI, and only then tags the commit `v<version>` and attaches the CLI binaries to the GitHub release. A push that
-does not change the version releases nothing. Nobody creates tags by hand (pushing one still works). v0.1.6, v0.1.8 and v0.1.8.1 were released through this path.
+Publishing rests on a signed release decision, and the files that were checked are the files that are published:
+
+1. Bump `version` in `pyproject.toml` and merge it to `main` (the version is static there since v0.1.8.1, because a
+   four-part version such as 0.1.8.1 is not valid in Cargo; `rust/Cargo.toml` keeps the three-part crate version). The
+   `pypi` workflow sees a version without a tag and builds and smoke-tests the wheels and the source archive. A build
+   publishes nothing.
+2. The release battery runs on that commit with those files. Its receipt, signed with the release key, records the
+   commit, the decision and the sha256 of every file.
+3. `tools/release_attach.py` checks them again and creates the GitHub release `v<version>` with the receipt, the
+   report, their signatures and the files.
+4. The published release starts the workflow again. It verifies the signatures, the commit, the decision and every
+   file, waits for the maintainer's approval on the `pypi` environment, and uploads only those files.
+
+A release may instead carry the owner's signed-off manifest; it is then recorded as OWNER-SIGNED, never as PASS
+(v0.1.8.3). A release with neither is refused. Details:
+[`.github/workflows/pypi.yml`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/.github/workflows/pypi.yml).
 
 ## Repository status
 

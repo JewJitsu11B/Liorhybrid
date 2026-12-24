@@ -1,0 +1,11 @@
+% One old record, two orders of translation: each keeps everything, and they disagree. Invented codes.
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,
+  b/.style={draw,rounded corners=2pt,minimum height=6.5mm,minimum width=17mm,align=center},
+  lab/.style={font=\scriptsize\itshape}]
+  \node[b,fill=orange!12] (s) at (0,0) {code 1}; \node[lab,anchor=south] at (0,0.4) {old record};
+  \node[b] (u) at (4,0.8) {code 2}; \node[b,fill=blue!8] (v) at (8,0.8) {code 3};
+  \node[b] (p) at (4,-0.8) {code 1}; \node[b,fill=blue!8] (q) at (8,-0.8) {code 2};
+  \draw[->] (s) -- node[lab,above,sloped] {exchange 1, 2} (u); \draw[->] (u) -- node[lab,above] {exchange 2, 3} (v);
+  \draw[->] (s) -- node[lab,below,sloped] {exchange 2, 3} (p); \draw[->] (p) -- node[lab,below] {exchange 1, 2} (q);
+  \node[red!60!black] at (8,0) {$\ne$}; \node[lab,anchor=west] at (9.1,0) {read today};
+\end{tikzpicture}

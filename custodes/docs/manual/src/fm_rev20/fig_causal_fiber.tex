@@ -1,0 +1,22 @@
+% The counterfactual coupling fiber for two binary outcomes with fixed marginals P(Y1=1)=0.7, P(Y0=1)=0.4.
+% Joint success s = P(Y1=1,Y0=1) ranges over [max(0,0.7+0.4-1), min(0.7,0.4)] = [0.1, 0.4].
+% benefit = P(Y1=1,Y0=0) = 0.7 - s; harm = P(Y1=0,Y0=1) = 0.4 - s; net = benefit - harm = 0.3 for every s.
+\begin{tikzpicture}
+\begin{axis}[width=9.5cm,height=4.2cm,xmin=0.07,xmax=0.43,ymin=-0.04,ymax=0.7,
+  xlabel={joint success $s=P(Y_1{=}1,\,Y_0{=}1)$ (the free coordinate of the fiber)},
+  ylabel={probability},tick label style={font=\scriptsize},label style={font=\footnotesize},
+  xtick={0.1,0.25,0.4},ytick={0,0.15,0.3,0.45,0.6},grid=major,grid style={gray!20},
+  legend style={at={(0.5,1.04)},anchor=south,font=\scriptsize,draw=gray!50,legend columns=1},
+  legend cell align=left]
+\addplot[blue!70!black,thick] coordinates {(0.1,0.6)(0.4,0.3)};
+\addlegendentry{benefit $P(Y_1{=}1,Y_0{=}0)=0.7-s$}
+\addplot[red!70!black,thick] coordinates {(0.1,0.3)(0.4,0.0)};
+\addlegendentry{harm $P(Y_1{=}0,Y_0{=}1)=0.4-s$}
+\addplot[black,very thick] coordinates {(0.1,0.3)(0.4,0.3)};
+\addlegendentry{net effect $=0.30$ everywhere}
+\addplot[dashed,gray,forget plot] coordinates {(0.25,-0.04)(0.25,0.7)};
+\addplot[only marks,mark=*,mark size=1.8pt,blue!70!black,forget plot] coordinates {(0.25,0.45)};
+\addplot[only marks,mark=*,mark size=1.8pt,red!70!black,forget plot] coordinates {(0.25,0.15)};
+\addplot[only marks,mark=*,mark size=1.8pt,black,forget plot] coordinates {(0.25,0.3)};
+\end{axis}
+\end{tikzpicture}

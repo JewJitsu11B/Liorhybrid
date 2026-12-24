@@ -88,6 +88,19 @@ harder to fool.
   reused from earlier runs, and sealed with the release key. For 0.1.8 that run passed all 25 of its
   steps.
 
+## More kinds of questions (version 0.1.9)
+
+Version 0.1.9, released on 24 December 2026, added new kinds of questions and faster repeat checks.
+
+- **Group decisions.** Who wins a vote under a stated rule, and when no rule can be fair in every way asked for.
+- **Images.** How far a picture can drift from the original after a chain of processing steps, and whether
+  overlapping tiles fit together.
+- **Not grading the same page twice.** A proof that was already checked, and has not changed, can be accepted from
+  its sealed record. The release run of 0.1.9 did this for the main proof library and said so in its report. All 32 of
+  its required steps passed.
+- **Known gap.** When a whole group of proofs is accepted that way, the tool does not notice if one of the stored record
+  files is missing or altered. The repair belongs to the next version.
+
 ## The self-test
 
 Anyone can watch the guards being guarded on their own computer. After installing, type:
@@ -96,13 +109,13 @@ Anyone can watch the guards being guarded on their own computer. After installin
 custodiet selftest
 ```
 
-It works like a teacher testing a new grader. It takes 28 answer sheets that are known to be perfect,
-makes 1,901 copies with planted mistakes (a wrong number, a smudged digit, a missing row, a
+It works like a teacher testing a new grader. It takes 53 answer sheets that are known to be perfect,
+makes 3,585 copies with planted mistakes (a wrong number, a smudged digit, a missing row, a
 page in the wrong order), and hands the whole pile to the tool without saying which is which. Most of
 the copies even get a fresh, valid seal, so the tool cannot just check the seal; it has to read the
 math.
 
-About a minute and a half later, a short report appears. Its first line says whether everything behaved as
+A short report appears at the end: within seconds without Lean, and after five to twelve minutes with it. Its first line says whether everything behaved as
 designed. Then it counts the two ways a checker can fail: letting a wrong answer through, and raising a
 false alarm on a right one. If anything went wrong, it says where and why. The full explanation is in
 [`docs/SELFTEST.md`](docs/SELFTEST.md).
@@ -142,7 +155,7 @@ itself, because math cannot test a model against nature. Everything else is chec
 
 Optimization problems and games can already be checked (version 0.1.6), and the tool already attacks
 itself with a public list of tricks (version 0.1.8). Small fixes to the release process, voting and the
-fairness of group decisions came with version 0.1.8.1; version 0.1.8.3 is the current one. Its biggest real-world test is the
+fairness of group decisions came with version 0.1.8.1, and images with version 0.1.9, the current one. Its biggest real-world test is the
 math in its author's own research papers. Version 0.1.8 was run against all of it right after the release, and
 0.1.8.1 inside its release run, without blocking it. Version 0.1.8.3 had no release run; when the test was run
 for it three days later, two faults of the test itself made it fail, and they are repaired. Mistakes found there are fixed in the papers, and version 0.2 is declared only when that run finds none. Alongside that, it will

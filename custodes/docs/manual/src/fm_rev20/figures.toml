@@ -1,0 +1,212 @@
+# Sources and reviews of this edition's figures, read by tools/figures_check.py (which explains the fields).
+# A review date is the day someone compared the figure's status words with the repository and the package index.
+schema = "custodes.figures/1"
+paper = "fm20"
+begun = "2026-12-18"
+
+[[figure]]
+label = "fig:orgchart"
+source = "the main branch at 6cd8b6d with its merged pull requests, the signed release run of v0.1.9 for the counts, and the departments' draft plans of 19 December 2026"
+paths = ["tools/audit/feature_audit.py"]
+cited = "Sources: the main branch"
+reviewed = "2026-12-24"
+status = ["in progress", "planned"]
+
+[[figure]]
+label = "fig:flow"
+source = "gates/, python/custodes_cert/runner.py, sandbox.py and releasegate.py, lean/Custodes/Policy/Gate.lean"
+paths = ["python/custodes_cert/runner.py", "python/custodes_cert/releasegate.py", "lean/Custodes/Policy/Gate.lean"]
+cited = "Sources: the gate programs"
+
+[[figure]]
+label = "fig:verdict"
+source = "the verdict rule of lean/Custodes/Inference/KanBounds.lean, on illustrative intervals"
+paths = ["lean/Custodes/Inference/KanBounds.lean"]
+cited = "KanBounds.lean"
+
+[[figure]]
+label = "fig:kan"
+source = "python/check_inference_figs.py, which computes the envelopes"
+paths = ["python/check_inference_figs.py"]
+cited = "check_inference_figs.py"
+generated = [{ file = "fig_kan.tex", check = "python/check_inference_figs.py", copy_of = "docs/explainer/fig_kan.tex" }]
+
+[[figure]]
+label = "fig:lp"
+source = "three certificates of python/corpus/lp"
+paths = ["python/corpus/lp/textbook_2x2.json", "python/corpus/lp/farkas_two_rows.json", "python/corpus/lp/unbounded_ray.json"]
+cited = "textbook_2x2"
+
+[[figure]]
+label = "fig:review"
+source = "the review summary of 18 December 2026, ~/paper-review-0181/SUMMARY.tex"
+cited = "Source: the review summary"
+reviewed = "2026-12-23"
+status = ["pending"]
+
+[[figure]]
+label = "fig:bench"
+source = "the review summary of 18 December 2026, ~/paper-review-0181/SUMMARY.tex"
+cited = "Counts from the review summary"
+
+[[figure]]
+label = "fig:witness"
+source = "docs/plans/V0.1.6_PLAN.md, section 1, and rust/custodes-check/src/recheck.rs"
+paths = ["docs/plans/V0.1.6_PLAN.md", "rust/custodes-check/src/recheck.rs"]
+cited = "Sources: V0.1.6_PLAN.md"
+
+[[figure]]
+label = "fig:roadmap"
+source = "the releases on the package index, the merged pull requests on main and docs/plans"
+paths = ["docs/plans/V0.1.9_PLAN.md", "docs/plans/V0.2_PLAN.md"]
+cited = "Sources: the package index"
+reviewed = "2026-12-24"
+status = ["planned"]
+
+[[figure]]
+label = "fig:g3cost"
+source = "the v0.1.8.1 battery's run log and docs/plans/ONDEMAND_INVENTORY.md, sections 4 and 5"
+paths = ["docs/plans/ONDEMAND_INVENTORY.md"]
+cited = "ONDEMAND_INVENTORY.md"
+
+[[figure]]
+label = "fig:g3time"
+source = "the G3 logs of the v0.1.8.1 release run and of the battery of 18 December 2026"
+cited = "Source: the two battery logs"
+reviewed = "2026-12-24"
+
+[[figure]]
+label = "fig:runcost"
+source = "docs/plans/ONDEMAND_INVENTORY.md and the logs the figure file names, line by line"
+paths = ["docs/plans/ONDEMAND_INVENTORY.md"]
+cited = "Sources: ONDEMAND_INVENTORY.md"
+
+[[figure]]
+label = "fig:address"
+source = "ALEXANDRIA_ADDRESSING_PLAN.md, 18 December 2026"
+cited = "Source: ALEXANDRIA_ADDRESSING_PLAN.md"
+reviewed = "2026-12-23"
+status = ["planned", "nothing built"]
+
+[[figure]]
+label = "fig:games"
+source = "the two games of the F2 corpus, best responses worked out by hand"
+cited = "produced and kernel-checked by the F2 corpus"
+
+[[figure]]
+label = "fig:synth"
+source = "synthesis/eval/audit.md and baselines.md of ~/paper-review-0181, 18 December 2026"
+cited = "Source: synthesis/eval/audit.md"
+
+[[figure]]
+label = "fig:duties"
+source = "PAPER_STANDARDS_PLAN.md, 18 December 2026"
+cited = "Source: PAPER_STANDARDS_PLAN.md"
+reviewed = "2026-12-23"
+status = ["planned", "nothing built"]
+
+[[figure]]
+label = "fig:pipeline"
+source = "the gate programs in gates/"
+paths = ["gates/g3_replay.py", "python/custodes_cert/declledger.py"]
+cited = "drawn from the gate programs"
+
+[[figure]]
+label = "fig:torus"
+source = "the Lean matrices, through python/gen_explainer_figs.py"
+paths = ["lean/Custodes/Algebra/NonAbelianLieExamples.lean"]
+cited = "check_explainer_figs.py"
+generated = [{ file = "fig_torus.tex", check = "python/check_explainer_figs.py", copy_of = "docs/explainer/fig_torus.tex" }]
+
+[[figure]]
+label = "fig:mediation"
+source = "python/check_inference_figs.py, which computes the envelopes and the interval"
+paths = ["python/check_inference_figs.py"]
+cited = "check_inference_figs.py"
+generated = [{ file = "fig_mediation.tex", check = "python/check_inference_figs.py", copy_of = "docs/explainer/fig_mediation.tex" }]
+
+[[figure]]
+label = "fig:band"
+source = "the rules of PAPER_STANDARDS_PLAN.md, on illustrative values"
+cited = "Source of the rules drawn: PAPER_STANDARDS_PLAN.md"
+
+[[figure]]
+label = "fig:causal-mediation"
+source = "the composition law stated in the text beside it; no data"
+cited = "drawn from the composition law"
+
+[[figure]]
+label = "fig:causal-moderation"
+source = "three hypothetical values, bounded by the rule stated in the text beside it"
+cited = "hypothetical numbers"
+
+[[figure]]
+label = "fig:causal-fiber"
+source = "the two marginals the caption gives, by the bounds it states"
+cited = "bounds"
+
+[[figure]]
+label = "fig:runs"
+source = "the run directories, through runs_v0182.py; rows without one are declared there"
+cited = "runs_v0182.py"
+generated = [{ file = "fig_runs_data.tex", check = "docs/manual/src/fm_rev20/runs_v0182.py --check", sha256 = "8b8d39047753cba6a80241939aec6f8ff107f2c9f5bb306e6189c8be9f59739a", needs = ["~/battery_v0182", "~/battery_v0182_release", "~/battery_v0182_records", "~/battery_v0182_g3now", "~/battery_v0182_stfull"] }]
+
+[[figure]]
+label = "fig:loop"
+source = "the pipeline's own stages, as the text beside it describes them; no data"
+cited = "(concept)"
+
+[[figure]]
+label = "fig:snap"
+source = "a toy problem; the coordinates are in the drawing"
+cited = "toy problem"
+
+[[figure]]
+label = "fig:ratchet"
+source = "a conceptual illustration; no data"
+cited = "Conceptual illustration, not measured data"
+
+[[figure]]
+label = "fig:rungs"
+source = "the three rungs listed in the text beside it; no data"
+cited = "(concept)"
+
+[[figure]]
+label = "fig:elements"
+source = "an invented case; the rule that a match needs every element, jointly, is stated in the text beside it"
+cited = "Illustration (concept)"
+reviewed = "2026-12-23"
+status = ["open"]
+
+[[figure]]
+label = "fig:support"
+source = "the five numbers the caption gives, by the formula in the text beside it"
+cited = "Hypothetical numbers"
+
+[[figure]]
+label = "fig:synthesis"
+source = "an invented case; the smallest combinations are found and tested for completeness by the check program of the plan"
+paths = ["docs/plans/versions/v0.1.10/ABDUCTION_PLAN.md"]
+cited = "invented case (concept)"
+reviewed = "2026-12-23"
+status = ["open"]
+
+[[figure]]
+label = "fig:abduction"
+source = "the framework's four kinds of analytics and the plan item"
+paths = ["docs/plans/versions/v0.1.10/ABDUCTION_PLAN.md"]
+cited = "four kinds of analytics"
+reviewed = "2026-12-23"
+status = ["planned", "open"]
+
+[[figure]]
+label = "fig:caseroutes"
+source = "an invented case; both orders are recomputed by narrowing.py of the paper draft and proved as code_order"
+cited = "invented case, concept"
+reviewed = "2026-12-23"
+status = ["open"]
+
+[[figure]]
+label = "fig:run019"
+source = "the log of the signed release run of v0.1.9, run 41921cb7, 24 December 2026"
+cited = "Source: the log of that run"
