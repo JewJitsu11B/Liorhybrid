@@ -216,6 +216,17 @@ def test_each_stage_and_each_run_is_measured_against_the_ideal_that_its_text_nam
         assert [(c["ideal"], c["e"]) for c in claims] == rows, name
 
 
+def test_each_run_starts_from_the_slide_that_its_entry_names() -> None:
+    """Also the level of a pyramid and the claim about it: a mean that rounds to 0 hides another slide."""
+    for name in RAW:
+        built = run_corpus.RECIPES[name]()
+        if built.entry["slide"] != "none":
+            slide = gen_slides.slide(built.entry["slide"])
+            starts = {k: v == slide for k, v in built.images.items()
+                      if k in ("stage_0_input.raw", "chain_input.raw", "base.raw", "slide.raw")}
+            assert starts and all(starts.values()), (name, starts)
+
+
 def test_what_is_asked_of_the_decoders(monkeypatch: Patch) -> None:
     """Two stand-ins for the readers show the file and the settings they get; a sample that comes back changed is refused."""
     ramp, checker = gen_slides.slide("ramp_gray16"), gen_slides.slide("checker_rgb8")
