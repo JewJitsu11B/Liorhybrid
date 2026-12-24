@@ -1,0 +1,15 @@
+# provenance for pyramid_chained.json (not part of the hashed certificate)
+spec_id = "Q.img_stack"
+source = "constructed (synthetic slide)"
+citation_status = "constructed"
+assumptions = "rounding, half up, costs at most 1/2 each time; M is measured on this slide"
+claim = "level 3, made from level 2, is at most 3/2 from the exact halvings; measured is 7/8, so the budget of 1 lies between the two"
+scope = "every input whose stages are as recorded; nothing about a program or a file"
+expected = "ACCEPT"
+expected_verdict = "abstain"
+claim_kind = "pyramid_level"
+slide = "impulse_gray8"
+slide_sha256 = "19915f23ff44effe06d051570fadae4f05fad21d4ec0b7d94a980d1dcaa949db"
+reader = "none"
+checked_by = "Lean kernel and python/check_imaging_specs.py (certificate); python/check_imaging.py (samples)"
+stages = ["halve 1, rounded: L = 1, e = 1/2 (proved)", "halve 2, rounded: L = 1, e = 1/2 (proved)", "halve 3, rounded: L = 1, e = 1/2 (proved)"]

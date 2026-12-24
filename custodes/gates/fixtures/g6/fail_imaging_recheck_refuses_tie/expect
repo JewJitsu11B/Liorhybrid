@@ -1,0 +1,2 @@
+fail
+imaging certificate bad.json: verdict_mismatch: reported 'pass', decided 'abstain'

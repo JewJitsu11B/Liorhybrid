@@ -1,6 +1,10 @@
 DOC: docs/manual/FM_3-21_LEAN_rev20.pdf
-CREATED: 2026-12-23T20:59:25Z
+CREATED: 2026-12-24T20:30:45Z
 SOURCE: docs/manual/src/fm_rev20
+
+Figure review of the final edition of rev. 20, 24 December 2026. The review of the third draft (23 December 2026) is kept below; the
+points on the final edition stand first in each section. For the final edition the pages with the five figures that differ from rev. 19 and
+with fig_run019 were rendered and looked at (pages 7, 17, 18, 19, 29, 66). The other figure files were not looked at again.
 
 Figure review of the third draft of rev. 20 (the first draft's review with the changes of the later drafts marked), which accompanies the work on v0.1.9. Its source starts from the last text
 of rev. 19, whose figures were reviewed one by one earlier the same day against the main branch at 49c427a (tenth pass
@@ -10,6 +14,16 @@ between 49c427a and 746992c (pull requests 158 to 160) were read as a list again
 that recompute figure values were run again.
 
 ## Currency
+
+Final edition:
+
+- fig_orgchart: CHANGED. States v0.1.9 on main at 6cd8b6d: 445 planted cases, 32 of 32 attacks, 52 specs with a Rust re-check, 131,522
+  certified keys. It names the known gap on certificate files. It replaces the count of 417 named below.
+- fig_roadmap: CHANGED. v0.1.9 is drawn as released, v0.1.10 and later as planned.
+- fig_run019: NEW. The twelve longest steps of the signed release run.
+- fig_review, fig_witness, fig_g3cost: wording corrected; the re-check covers every spec, the ledger does not notice a missing certificate file.
+
+Third draft:
 
 - fig_roadmap: CHANGED. The semiotics and imaging boxes said what was planned; steps of both are now built or checked on
   branches. The boxes give those states and the caption says what yellow and purple stand for. It goes out of date
@@ -58,6 +72,11 @@ that recompute figure values were run again.
 
 ## Accuracy
 
+Final edition: the counts of fig_orgchart and the claims of fig_roadmap and fig_g3cost were compared with the release records by a separate fact check
+(24 December 2026); its findings are applied. The bars of fig_run019 were written by a script from the run log of run 41921cb7.
+
+Third draft:
+
 - fig_roadmap: each state was compared with the reports of the independent checks of steps 1 to 3, 5, 6, 8, 10 and 11
   and with the build reports of steps 4b, 4c and 7. "Checked" stands only where a check ended with the verdict sound.
   The page was rendered and looked at: no box overlaps another in the v0.1.9 column.
@@ -72,6 +91,10 @@ that recompute figure values were run again.
 
 ## Relevance
 
+Final edition: no figure was removed. fig_run019 shows where the time of a release run goes, which the text gives only as numbers.
+
+Third draft:
+
 - Every figure of rev. 19 is still referenced. The passage that rev. 20 drops, the day-by-day record of updates, held no
   figure, so none lost its place.
 
@@ -83,4 +106,4 @@ that recompute figure values were run again.
 
 - Considered and not added: a chart of the v0.1.9 steps by state. The table in the new section carries the same facts
   together with what each step decides, and the states change within hours; the roadmap shows the summary.
-- To add when the v0.1.9 battery has run: its row in fig_runs and its step times in fig_runcost.
+- Final edition: the v0.1.9 release run has its own figure, fig_run019. fig_runs and fig_runcost keep the dated runs they name.

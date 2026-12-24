@@ -11,4 +11,8 @@ sixty_forty_tie.json: ACCEPT
 specker_no_joint.json: ACCEPT
 poc_3var.json: ACCEPT
 arrow_2x3.json: ACCEPT
-corruptions: 36/36 caught as expected
+hawk_dove_mixed.json: ACCEPT
+two_roads.json: ACCEPT
+stack_tie_upper.json: ACCEPT
+grid_small.json: ACCEPT
+corruptions: 48/48 caught as expected

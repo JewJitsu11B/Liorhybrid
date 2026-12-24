@@ -115,11 +115,12 @@ def _is_obj(v: object) -> TypeGuard[dict[Any, Any]]:
     return isinstance(v, dict)
 
 CERTS = Path(__file__).resolve().parent / "selftest_certs"
-N_BUNDLED = 47   # 11 linear-algebra and monoid certificates, one of each linear-programming kind and one of
+N_BUNDLED = 53   # 11 linear-algebra and monoid certificates, one of each linear-programming kind and one of
                  # each finite-game kind (v0.1.6: 14 kinds); v0.1.8.1: one of each coalition (2), moderation (2),
                  # collective-decision (7), minimal-infeasibility (1), marginal-problem (5) and Boolean (2:
                  # B.sat_unsat, the pigeonhole 4 into 3 refutation; B.arrow_base, Arrow for 2 voters and 3
-                 # alternatives) kind
+                 # alternatives) kind; v0.1.9: one of each kind of evolutionary stability (2), exact potentials (2)
+                 # and imaging (2)
 LAYERS = ("validate", "recheck", "check")
 FAMS = ["integrity", "numeric", "type", "encoding", "shape", "schema", "semantic"]
 FAM_DESC = {
@@ -174,6 +175,7 @@ def _num(x: str | int) -> Fraction:
 
 
 VERDICTS = ("accept", "reject", "abstain")
+IMG_VERDICTS = ("pass", "fail", "abstain")     # of the kinds Q.img_
 # (spec id prefix, corruption label prefix): shape or schema changes the decoder leaves to the kernel (see variants).
 LEFT_TO_KERNEL = (("Q.vote_", "ballots: drop last row"), ("Q.vote_", "ballots: drop last column"),
                   ("Q.vote_", "ballots: extra row"), ("Q.vote_", "ballots: ragged"), ("Q.vote_", "winners: vector"),
@@ -184,7 +186,9 @@ LEFT_TO_KERNEL = (("Q.vote_", "ballots: drop last row"), ("Q.vote_", "ballots: d
                   # another CNF in the same form, and a proof without its last step is another proof; whether
                   # the CNF is refuted and the empty clause derived is the kernel's (Rup.check).
                   ("B.", "cnf: drop last row"), ("B.", "cnf: drop last column"), ("B.", "cnf: extra row"),
-                  ("B.", "cnf: ragged"), ("B.", "lrat: drop last row"))
+                  ("B.", "cnf: ragged"), ("B.", "lrat: drop last row"),
+                  # a stage may list any number of weights, none included: fewer weights are another chain
+                  ("Q.img_stack", "kernel: drop last column"), ("Q.img_stack", "kernel: ragged"))
 
 
 def _is_q(x: object) -> bool:
@@ -267,8 +271,9 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
         # Only numbers are bumped: a word leaf (a verdict, a rule name, "inf") is not a rational. A changed
         # verdict is a different claim in the same form (semantic).
         ps = [p for p in ps if _is_q(_get(v, p))]
-        if k == "verdict" and v in VERDICTS:
-            for w in VERDICTS:
+        words = IMG_VERDICTS if cert["spec_id"].startswith("Q.img_") else VERDICTS
+        if k == "verdict" and v in words:
+            for w in words:
                 if w != v:
                     mk("semantic", f"verdict {v} changed to {w}", setkey("verdict", w))
         if not ps:
@@ -320,6 +325,8 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
              "Q.game_pure_nash": "Q.game_pareto_efficient", "Q.game_pareto_efficient": "Q.game_pure_nash",
              "Q.game_correlated": "Q.game_not_correlated", "Q.game_not_correlated": "Q.game_correlated",
              "Q.game_interval_accept": "Q.game_interval_reject", "Q.game_interval_reject": "Q.game_interval_accept",
+             "Q.game_ess": "Q.game_not_ess", "Q.game_not_ess": "Q.game_ess",
+             "Q.game_potential": "Q.game_no_potential", "Q.game_no_potential": "Q.game_potential",
              # v0.1.8.1 families (step 18). A pair whose data keys differ is still a change of claim: the
              # relabelled certificate must be refused, by the decoder or by the kernel.
              "Q.coop_core_member": "Q.coop_core_empty", "Q.coop_core_empty": "Q.coop_core_member",
@@ -333,6 +340,8 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
              "Q.marg_nonidentified": "Q.marg_no_joint", "Q.marg_no_joint": "Q.marg_nonidentified",
              # F3b (step 18, s18c): the two Boolean kinds carry different data keys, so a relabel is refused
              "B.sat_unsat": "B.arrow_base", "B.arrow_base": "B.sat_unsat",
+             # imaging: other data keys as well
+             "Q.img_stack": "Q.img_grid", "Q.img_grid": "Q.img_stack",
              }.get(cert["spec_id"])
     if other:
         mk("semantic", f"spec_id relabelled to {other}", lambda c: c.__setitem__("spec_id", other))
@@ -523,6 +532,29 @@ _STILL_TRUE_ALL: list[tuple[str, str, str | None]] = [
     ("sat_unsat", "cnf: drop last column", "every clause loses its last literal, so each is stronger: the unit clauses -1 and -2 already falsify the row 1 or 2"),
     ("sat_unsat", "cnf: extra row", "the added row repeats a clause of the formula: the same constraints, still unsatisfiable"),
     ("sat_unsat", "cnf: ragged", "the row 1 or 2 or 3 becomes 1 or 2, a stronger clause: still unsatisfiable"),
+    # Evolutionary stability and exact potentials (v0.1.9 stage 2, step 4c). Each entry was accepted by the Lean kernel and
+    # re-decided TRUE by python/check_evolution.py and by Z3 (tools/independent/z3_certs.py --cert). game_ess and
+    # game_potential had none. game_not_ess: A = (2,0;0,1), y = strategy 0. game_no_potential: matching pennies, the loop of
+    # players 0 and 1 from (0,0), whose gains add up to -8.
+    ("game_not_ess", "A first entry +1", "strategy 0 then earns 1 against x = (1/3,2/3), more than the 7/9 of x itself: it enters by the first condition"),
+    ("game_no_potential", "u first entry +1", "u0(0,0) = 2: the loop from (0,0) then adds up to -9"),
+    ("game_no_potential", "u last entry +1", "u1(1,1) = 0: the loop from (0,0) then adds up to -7"),
+    ("game_no_potential", "u sign flip of a nonzero entry", "u0(0,0) = -1: the loop from (0,0) then adds up to -6"),
+    ("game_no_potential", "u nonzero entry halved", "u0(0,0) = 1/2: the loop from (0,0) then adds up to -15/2"),
+    ("game_no_potential", "players' payoff tables swapped", "matching pennies with the roles exchanged: the loop from (0,0) then adds up to 8"),
+    # Imaging (v0.1.9 stage 2, step 8). img_stack is a chain of three stages, errors 1, 1/2, 1/2, factors 1, 3, 1, start
+    # error 0: U = 4, M = 2, t = 5. Each entry was accepted by the Lean kernel and re-decided TRUE by
+    # python/check_imaging_specs.py and by Z3 (tools/independent/z3_certs.py --cert). img_grid had none.
+    ("img_stack", "L first entry +1", "the first factor meets only the start error, which is 0: the bound stays 4, and its weight 1 stays covered"),
+    ("img_stack", "kernel sign flip", "a factor covers the absolute weights: each of them is still covered by the factor of its stage"),
+    ("img_stack", "kernel nonzero entry halved", "smaller absolute weights: each of them is still covered by the factor of its stage"),
+    ("img_stack", "kernel: drop last column", "one weight fewer in every stage: each of them is still covered by the factor of its stage, and the first stage then lists none"),
+    ("img_stack", "kernel: ragged", "the first stage lists no weights any more: its factor is then taken as stated"),
+    ("img_stack", "M first entry +1", "M = 3 is still at most U = 4 and below t = 5: pass"),
+    ("img_stack", "M last entry +1", "M = 3 is still at most U = 4 and below t = 5: pass"),
+    ("img_stack", "M nonzero entry halved", "M = 1 is still at most U = 4 and below t = 5: pass"),
+    ("img_stack", "t first entry +1", "a budget of 6 is still above U = 4: pass"),
+    ("img_stack", "t last entry +1", "a budget of 6 is still above U = 4: pass"),
 ]
 STILL_TRUE = [t for t in _STILL_TRUE_ALL if t[2]]
 

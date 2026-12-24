@@ -16,7 +16,7 @@ only inside `run_lane`, so there is no cycle).
    generated files current, the claw's scope against the beartype step's declared scope, the mutation step's stage
    and its list of equivalent mutants against the current code, the paper's counts), then
    every step's cheap form (the
-   runner over the cheap steps, plus a reduced mutation run), in under 15 minutes on 4 CPUs, ending in a smoke
+   runner over the cheap steps, plus a reduced mutation run), in under 15 minutes on 5 slots, ending in a smoke
    receipt. Exit 0 only when every check passed.
 
 Smoke receipt (schema custodes.smoke/1, unsigned JSON, `smoke.receipt.json` in the report folder). The release launch
@@ -69,7 +69,8 @@ RECEIPT_NAME = "smoke.receipt.json"
 CHEAP_LIMIT_S = 600          # a step estimated at or under this is cheap: it runs before any longer one
 MUTATION_GLOB = "gates.g8_scope.x_match__mutmut_*"   # equals tools/mutmut_step.py PLANT_GLOB (tests check)
 BUDGET_S = 15 * 60           # the lane's wall-time promise
-DEFAULT_JOBS = 4             # at most 4 CPUs
+DEFAULT_JOBS = 5             # 5 slots; at most 12 threads together (THREADS)
+THREADS = 12                 # what the slots and the reduced mutation run beside them may use at the same moment
 DECIDING = "decide"
 # cheap forms that change what a step runs, through its environment: tests/test_g3_wrapper_regression.py replays the
 # 18 Dec exports of the machine-local Alexandria store (about 12 minutes of one process, and a result that depends on the
@@ -85,8 +86,8 @@ FAIL_FAST = "FAIL-FAST: "     # the run line that names the step that stopped it
 # suite but the lean_kernel tests, in three, and the merge reads their results)
 RUNNER_STEPS: tuple[str, ...] = (
     "g0", "g1", "g2", "g4", "g5", "g6", "g7", "mypy", "pyright", "z3", "arb_enclosures", "arb_mediation_exact",
-    "cadabra_tensors", "sage_homology", "clippy", "beartype_part1", "beartype_part2", "beartype_part3", "beartype",
-    "pytest_scripts", "g8")
+    "cadabra_tensors", "sage_homology", "imaging", "clippy", "beartype_part1", "beartype_part2", "beartype_part3",
+    "beartype_part4", "beartype", "pytest_scripts", "g8")
 # the preflight runs by itself, in process, first, whenever a heavy step is selected
 AUTO_STEPS: tuple[str, ...] = ("preflight",)
 # reduced forms, run by the lane beside the runner: id -> what runs
@@ -100,7 +101,7 @@ SKIPPED_BY_DESIGN: dict[str, str] = {
     "g3": "the independent kernel replay: hours, and certified work the lane must not repeat",
     "selftest": "needs the Rust CLI built (a release cargo build) and runs about 4 minutes on top",
     "docstats": "rewrites README.md and docs/SELFTEST.md from the self-test's results, so it needs the self-test",
-    "pytest_lean": "the lean_kernel tests: Lean and kernel runs, about 8 minutes on top; G3's cold and incremental "
+    "pytest_lean": "the lean_kernel tests: Lean and kernel runs, about 40 minutes on top; G3's cold and incremental "
                    "runs are certified work",
     "crosshair": "symbolic search with a fixed 690 s budget, no reduced form",
     "sandboxbuild": "builds the Lean library in the bubblewrap sandbox; the cold build is the runner's own build",

@@ -390,3 +390,34 @@ source = "docs/manual/src/fm_rev20/fm_rev20.tex"
 version = "2026-12-23"
 date = "2026-12-23"
 sha256 = "7f294e94f92a806584fb35c5cbba87e88bc4dfb32b3beb8e53a4bbaae269e6c6"
+
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-23.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-23.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-23"
+date = "2026-12-23"
+sha256 = "ce2f78209b884c2ffb7c3d8b26772792dbea26b4f446d28956e9fa003321c2eb"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-23-2.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-23-2.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-23-2"
+date = "2026-12-23"
+sha256 = "cf2be6d587d869eb8eb81d3dcfa818da446eb08f1b52f2902949f869a91cfc99"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-23-3.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-23-3.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-23-3"
+date = "2026-12-23"
+sha256 = "d0404b186a261e8a0e34285831e73c5b9a79b1fb781131ef3de1f658f3d4c9ff"

@@ -1,4 +1,4 @@
-% FM rev. 20, 23 December 2026: v0.1.9 content steps drawn as in progress (states of sec_v019.tex); the rest as in rev. 19.
+% FM rev. 20, 24 December 2026: v0.1.9 drawn as released (pull requests 147 to 167; PyPI 12:35 MST); the rest as in rev. 19.
 % Rev. 19 figure: releases through v0.2.1 in two rows of five columns (rev. 18 had one row of eight,
 % illegible when scaled to the line width). Row 1: releases made or being made; row 2: planned.
 % Each row follows the order of work. Version numbers name the content, not the order.
@@ -61,15 +61,13 @@
   \node[done] at (4*\dx,-4*\dy) {\textbf{Git maintenance}; CI type checks; smoke lane (pull requests~97, 101, 133)};
   % legend (row 1, left, under v0.1.5; moved from the right to make room for the v0.1.8.2 items)
   \node[key,fill=green!14,draw=green!45!black] (k1) at (-1.5,-2.85*\dy) {};\node[right] at (k1.east) {released};
-  \node[key,fill=yellow!22,draw=orange!70!black] (k2) at (-1.5,-2.85*\dy-0.45) {};\node[right] at (k2.east) {in progress};
-  \node[key,fill=black!4,draw=black!50] (k3) at (-1.5,-2.85*\dy-0.9) {};\node[right] at (k3.east) {future work};
-  \node[key,fill=green!14,draw=blue!50!black,thick] (k4) at (-1.5,-2.85*\dy-1.35) {};\node[right] at (k4.east) {hardening (released)};
-  \node[key,fill=violet!7,draw=violet!60!black] (k7) at (-1.5,-2.85*\dy-1.8) {};\node[right] at (k7.east) {semiotics corpora};
-  \node[key,fill=cyan!6,draw=cyan!45!black,very thick] (k5) at (-1.5,-2.85*\dy-2.25) {};\node[right] at (k5.east) {v0.2 requirement};
-  \node[key,draw=black!50,dashed] (k6) at (-1.5,-2.85*\dy-2.7) {};\node[right] at (k6.east) {aspiration};
-  \node[key,fill=orange!6,draw=orange!80!black,dash dot,thick] (k8) at (-1.5,-2.85*\dy-3.15) {};\node[right] at (k8.east) {design candidate};
+  \node[key,fill=black!4,draw=black!50] (k3) at (-1.5,-2.85*\dy-0.45) {};\node[right] at (k3.east) {future work};
+  \node[key,fill=green!14,draw=blue!50!black,thick] (k4) at (-1.5,-2.85*\dy-0.9) {};\node[right] at (k4.east) {hardening (released)};
+  \node[key,fill=cyan!6,draw=cyan!45!black,very thick] (k5) at (-1.5,-2.85*\dy-1.35) {};\node[right] at (k5.east) {v0.2 requirement};
+  \node[key,draw=black!50,dashed] (k6) at (-1.5,-2.85*\dy-1.8) {};\node[right] at (k6.east) {aspiration};
+  \node[key,fill=orange!6,draw=orange!80!black,dash dot,thick] (k8) at (-1.5,-2.85*\dy-2.25) {};\node[right] at (k8.east) {design candidate};
   % ================= row 2: planned =================
-  \node[rowlab] at (-1.7,\rtwo+1.75) {Planned (in the order of work)};
+  \node[rowlab] at (-1.7,\rtwo+1.75) {v0.1.9 released; then planned (in the order of work)};
   \draw[->,thick,black!50] (-1.8,\rtwo+0.95) -- (4*\dx+1.9,\rtwo+0.95);
   \node[rel] at (0,\rtwo+1.0) {v0.1.9};
   \node[rel] at (\dx,\rtwo+1.0) {v0.1.10};
@@ -77,13 +75,13 @@
   \node[rel] at (3*\dx,\rtwo+1.0) {v0.2.1: standards};
   \node[rel] at (4*\dx,\rtwo+1.0) {after v0.2};
   % v0.1.9
-  \node[prog] at (0,\rtwo) {\textbf{Step 0}: audit gaps closed (Z3, planted faults, mutation scope): merged (147, 150)};
-  \node[prog] at (0,\rtwo-\dy) {\textbf{Step 0}: \textbf{Rust re-check} for all 46 specs; image apart from dynamics: merged (147, 156)};
-  \node[sem] at (0,\rtwo-2*\dy) {\textbf{Semiotics}: readings, histories, signaling games: checked, not merged};
-  \node[sem] at (0,\rtwo-3*\dy) {\textbf{Semiotics}: evolution, networks, exposure: checked; persuasion claims: sources open};
-  \node[prog] at (0,\rtwo-4*\dy) {\textbf{Imaging fidelity}: bounds, budgets, tiles, registrations, pixels: checked; corpus open};
+  \node[done] at (0,\rtwo) {\textbf{Released 24 December 2026}: PyPI, after a signed run with 32 of 32 deciding steps passed};
+  \node[hard] at (0,\rtwo-\dy) {\textbf{Audit gaps closed}; \textbf{Rust re-check} for all 52 specs; publish check; override ledger};
+  \node[done] at (0,\rtwo-2*\dy) {\textbf{Semiotics}: readings, histories, signaling, exposure, evolution, networks};
+  \node[done] at (0,\rtwo-3*\dy) {\textbf{Imaging fidelity}: bounds, budgets, tiles, registrations, pixels (synthetic slides)};
+  \node[done] at (0,\rtwo-4*\dy) {\textbf{Legal pairs}: seven ideas of procedure; \textbf{motion under a boost}; beacon driver};
   % v0.1.10
-  \node[plan] at (\dx,\rtwo) {\textbf{Cert Library of Alexandria}: find what is certified, fail-fast checks, lint drafts};
+  \node[plan] at (\dx,\rtwo) {\textbf{Cert Library of Alexandria}: the rest (a first interface is in v0.1.9); lint drafts};
   \node[plan] at (\dx,\rtwo-\dy) {\textbf{Its lemma certificates}: Mathlib and Physlib replayed on first use, signed, reused};
   \node[plan] at (\dx,\rtwo-2*\dy) {\textbf{Addressing} (planned): derived address; namespace \texttt{cert.cat.kan.left}; SQLite index};
   \node[plan] at (\dx,\rtwo-3*\dy) {\textbf{Abduction}: elements matched jointly, gaps covered, list of explanations complete};

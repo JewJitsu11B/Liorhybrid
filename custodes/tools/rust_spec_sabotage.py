@@ -201,6 +201,32 @@ RECHECK_CASES: list[tuple[str, str, str, str, str]] = [
      "planted [sat_unsat: no empty clause]"),
     ("arrow CNF: one IIA clause direction dropped", R + "sat.rs",
      "f.push(vec![lit(r1, x, y), neg(lit(r2, x, y))]);", "", "arrow CNF 2x3"),
+    # evolutionary stability and exact potentials
+    ("game_ess: replies not compared", R + "evolution.rs", "if b != tied {", "if false {",
+     "planted [game_ess: a best reply left out]"),
+    ("game_ess: pivots unchecked", R + "evolution.rs", "dv.iter().find(|p| **p <= Q::zero())", "dv.iter().find(|_| false)",
+     "planted [game_ess: a mixture that others enter]"),
+    ("game_ess: above the diagonal unread", R + "evolution.rs", "for j in i..m {", "for j in i..=i {",
+     "planted [game_ess: an entry above the diagonal]"),
+    ("game_not_ess: second condition unchecked", R + "evolution.rs", "(first == own && second >= other)", "first == own",
+     "planted [game_not_ess: y ties and loses against itself]"),
+    ("game_potential: only player 0 checked", R + "evolution.rs", "for i in 0..q.len() {", "for i in 0..1 {",
+     "planted [game_potential: off for player 1 alone]"),
+    ("game_potential: maximum unchecked", R + "evolution.rs", "pot.iter().find(|v| *v > here)", "pot.iter().find(|_| false)",
+     "planted [game_potential: p not a maximizer]"),
+    ("game_no_potential: loop sum unchecked", R + "evolution.rs", "if total.is_zero() {", "if false {",
+     "planted [game_no_potential: one payoff table for both]"),
+    # imaging
+    ("img_stack: scope unchecked", R + "imaging.rs", '(scope == "all_inputs",', '(false && scope == "all_inputs",',
+     "planted [img_stack: measured error, all inputs]"),
+    ("img_stack: factor unchecked", R + "imaging.rs", "if total > l[i] && !kernel[i].is_empty() {", "if false {",
+     "planted [img_stack: a weight above the factor]"),
+    ("img_stack: bound unchecked", R + "imaging.rs", "if bound != u {", "if false {", "planted [img_stack: U off]"),
+    ("img_grid: cell start unchecked", R + "imaging.rs", "if s != before {", "if false {",
+     "planted [img_grid: column gap]"),
+    ("img_grid: level factor unchecked", R + "imaging.rs",
+     "if f * Q::from_integer(part.into()) != Q::from_integer(size.into()) {", "if false {",
+     "planted [img_grid: column factor off]"),
 ]
 
 

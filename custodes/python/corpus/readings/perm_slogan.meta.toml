@@ -1,0 +1,16 @@
+# provenance for a theorem of lean/Custodes/Semiotics/Readings.lean; there is no certificate file
+family = "semiotics_readings"
+module = "lean/Custodes/Semiotics/Readings.lean"
+decl = "Custodes.Semiotics.Readings.perm_slogan"
+kind = "relabeling"
+edges = [[0, 1], [1, 2], [0, 2]]
+values = ["sr0", "sr1", "1"]
+witness = { loop = "r1", without_01 = [0, 1, 0], without_12 = [0, 0, 0], without_02 = [2, 1, 0] }
+order = "the relabeling of the edge (i, j) carries what stands at j into the terms of i; a product along a path is taken from left to right and carries what stands at the end of the path back to its start"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "three communities; one sign; the readings 0, 1, 2; the table of relabelings as stated; r k turns x into x - k, sr k turns x into k - x, modulo 3"
+claim = "the relabelings (sr0, sr1, 1) on the overlaps 01, 12, 02 have a common reading two overlaps at a time and none on all three: the loop 0, 1, 2, 0 is r1, which keeps no reading"
+scope = "This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it so, or why. That nobody understands the sign is not claimed."
+expected = "ACCEPT"
+expected_verdict = "no_common_reading"

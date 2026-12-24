@@ -34,6 +34,7 @@ GATE = ROOT / "gates" / "famscope_check.py"
 FS = ROOT / "gates" / "fixtures" / "famscope"
 LEAN = ROOT / "lean" / "Custodes" / "Dynamics" / "ImageDynamics.lean"
 DECL = toml_loads((ROOT / "gates" / "g8_family_scope.toml").read_text(encoding="utf-8"))
+IMAGE = next(f for f in DECL["library_family"] if f["id"] == "image_dynamics")
 
 
 def load(path: Path, name: str) -> ModuleType:
@@ -256,12 +257,11 @@ def test_the_gate_with_the_rule_disabled_is_caught(tmp_path: Path) -> None:
     assert r.returncode == 1 and "image-not-dynamics: " in r.stdout, r.stdout
     assert _famscope(GATE, FS / "pass_image_cited_with_clock").returncode == 0
     src = GATE.read_text(encoding="utf-8")
-    old = "        for v in scope_rules.image_dynamics_violations("
+    old = "getattr(scope_rules, function)(text, tex=p.suffix == \".tex\")"
     assert src.count(old) == 1
     sab = tmp_path / f"famscope_check_{SBT}_sabotage_tmp.py"
     try:
-        sab.write_text(sbt.stub(src.replace(old, "        for v in [] and scope_rules.image_dynamics_violations("), GATE),
-                       encoding="utf-8")
+        sab.write_text(sbt.stub(src.replace(old, f'[] if rule == "image-not-dynamics" else {old}'), GATE), encoding="utf-8")
         r = _famscope(sab, case)
     finally:
         sab.unlink(missing_ok=True)
@@ -277,14 +277,15 @@ def findings(decl: dict[str, object]) -> list[str]:
 
 
 def changed(**kw: object) -> dict[str, object]:
-    return {"library_family": [{**DECL["library_family"][0], **kw}]}
+    """The shipped declarations with this change of the family image_dynamics."""
+    return {"library_family": [{**f, **kw} if f is IMAGE else f for f in DECL["library_family"]]}
 
 
 def test_the_declaration_names_what_the_rule_reads() -> None:
-    fam = DECL["library_family"][0]
-    assert len(DECL["library_family"]) == 1 and fam["id"] == "image_dynamics"
-    assert tuple(fam["theorems"]) == sr.IMAGE_THEOREMS and tuple(fam["clock_theorems"]) == sr.CLOCK_THEOREMS
-    assert fam["scope_rule"] in sr.RULES
+    ids = [f["id"] for f in DECL["library_family"]]
+    assert len(set(ids)) == len(ids)
+    assert tuple(IMAGE["theorems"]) == sr.IMAGE_THEOREMS and tuple(IMAGE["clock_theorems"]) == sr.CLOCK_THEOREMS
+    assert IMAGE["scope_rule"] == "image-not-dynamics" and {f["scope_rule"] for f in DECL["library_family"] if "scope_rule" in f} == set(sr.RULES)
     assert all(callable(getattr(sr, fn)) for fn in sr.RULES.values())
     assert findings(DECL) == []
 
@@ -298,6 +299,7 @@ def test_the_declaration_names_what_the_rule_reads() -> None:
     ({"recheck": "python/check_lp.py"}, "has no planted fault (PLANTED of python/check_lp.py)"),
     ({"claims": " "}, "states no claim or no limit"),
     ({"limits": []}, "states no claim or no limit"),
+    ({"no_scope_rule": "a stated reason"}, "has the scope rule 'image-not-dynamics' and a reason for having none"),
 ])
 def test_a_broken_declaration_is_refused(change: dict[str, object], line: str) -> None:
     out = findings(changed(**change))
@@ -305,18 +307,69 @@ def test_a_broken_declaration_is_refused(change: dict[str, object], line: str) -
 
 
 def test_a_missing_or_unknown_rule_is_refused() -> None:
-    assert findings({}) == ["library_family: no [[library_family]] declares the scope rule image-not-dynamics"]
+    assert findings({}) == [f"library_family: no [[library_family]] declares the scope rule {rule}" for rule in sorted(sr.RULES)]
     out = findings(changed(scope_rule="image-is-dynamics"))
     assert len(out) == 2 and "which custodes_cert/scope_rules.py does not define" in out[1], out
 
 
-def test_the_messages_claim_a_text_check_and_no_proof(tmp_path: Path) -> None:
+# v0.1.9 step 13a: a family that no known wording overstates says so in place of a scope rule
+REASON = "no wording is known that cites these theorems for more than they say"
+NO_REASONS: list[object] = ["", "  ", "\t\n", "\u200b", "\u00a0", "...", "-", [], ["a reason"], {"why": "a reason"}, 5, 0, True, False, 1.5]
+
+
+def planted(**rule: object) -> dict[str, object]:
+    """The shipped declarations and one family more, with these keys about its rule."""
+    fam = {k: v for k, v in IMAGE.items() if k != "scope_rule"}
+    return {"library_family": [*DECL["library_family"], {**fam, "id": "planted", **rule}]}
+
+
+def test_a_stated_reason_stands_in_place_of_a_rule() -> None:
+    rep = Report("FAMSCOPE")
+    fc.check_library_families(planted(no_scope_rule=REASON), ROOT, rep)
+    assert rep.findings == [] and f", no scope rule: {REASON}, " in rep.notes[-1] and "planted" in rep.notes[-1], rep.findings + rep.notes
+    for rule in ({}, {"scope_rule": ""}, {"scope_rule": "no-such-rule"}):
+        out = findings(planted(**rule))
+        assert len(out) == 1 and "planted names the scope rule" in out[0] and "does not define" in out[0], out
+
+
+@pytest.mark.parametrize("reason", NO_REASONS, ids=repr)
+def test_a_reason_that_states_nothing_is_refused(reason: object) -> None:
+    out = findings(planted(no_scope_rule=reason))
+    assert len(out) == 1 and "planted has a no_scope_rule that states no reason" in out[0], out
+    assert len(findings(planted(no_scope_rule=reason, scope_rule="image-not-dynamics"))) == 2
+
+
+@pytest.mark.parametrize("rule", ["image-not-dynamics", "no-such-rule", "", REASON])
+def test_a_rule_beside_a_reason_is_refused(rule: str) -> None:
+    out = findings(planted(no_scope_rule=REASON, scope_rule=rule))
+    assert len(out) == 1 and f"planted has the scope rule {rule!r} and a reason for having none" in out[0], out
+
+
+@pytest.mark.parametrize("case,old,new", [
+    ("fail_library_family_without_rule_or_reason", "stated = isinstance(reason, str) and any(ch.isalnum() for ch in reason)", "stated = True"),
+    ("fail_library_family_with_rule_and_reason", '            if "scope_rule" in f:\n', "            if False:\n"),
+])
+def test_the_gate_without_a_condition_on_the_reason_is_caught(case: str, old: str, new: str, tmp_path: Path) -> None:
+    r = _famscope(GATE, FS / case)
+    assert r.returncode == 1 and r.stdout.count("FAIL  FAMSCOPE: ") == 1 and "library_family: planted has " in r.stdout, r.stdout
+    src = GATE.read_text(encoding="utf-8")
+    assert src.count(old) == 1
+    sab = tmp_path / f"famscope_check_{SBT}_sabotage_tmp.py"
+    try:
+        sab.write_text(sbt.stub(src.replace(old, new), GATE), encoding="utf-8")
+        r = _famscope(sab, FS / case)
+    finally:
+        sab.unlink(missing_ok=True)
+    assert r.returncode == 0, f"sabotage not caught by the fixture: {r.stdout}"
+
+
+def test_the_messages_claim_a_text_check_and_no_proof(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A module that states the theorems and proves none of them passes this check, so the note must not say more."""
-    fam = DECL["library_family"][0]
+    monkeypatch.setattr(sr, "RULES", {k: v for k, v in sr.RULES.items() if k == IMAGE["scope_rule"]})   # no other family here
     (tmp_path / "m.lean").write_text("".join(f"theorem {n} : False := by sorry\n" for n in
                                              (*sr.IMAGE_THEOREMS, *sr.CLOCK_THEOREMS)), encoding="utf-8")
     rep = Report("FAMSCOPE")
-    fc.check_library_families({"library_family": [{**fam, "module": "m.lean", "recheck": str(SCRIPT)}]}, tmp_path, rep)
+    fc.check_library_families({"library_family": [{**IMAGE, "module": "m.lean", "recheck": str(SCRIPT)}]}, tmp_path, rep)
     assert rep.findings == [] and len(rep.notes) == 1
     assert "7 theorems stated (text check, no proof checked)" in rep.notes[0], rep.notes
     assert not re.search(r"\bprove[sdn]?\b", " ".join([*rep.notes, *findings(changed(theorems=["no_such"]))]))
@@ -330,9 +383,8 @@ def test_the_module_does_not_call_the_shared_image_a_circle() -> None:
 def test_a_theorem_named_in_a_comment_is_not_stated(tmp_path: Path) -> None:
     (tmp_path / "m.lean").write_text("/- theorem image_count : True -/\n-- theorem speed_diag : True\n", encoding="utf-8")
     rep = Report("FAMSCOPE")
-    fc.check_library_families({"library_family": [{**DECL["library_family"][0], "module": "m.lean",
-                                                   "theorems": ["image_count"], "clock_theorems": ["speed_diag"]}]},
-                              tmp_path, rep)
+    fc.check_library_families({"library_family": [{**IMAGE, "module": "m.lean", "theorems": ["image_count"],
+                                                   "clock_theorems": ["speed_diag"]}]}, tmp_path, rep)
     assert sum("does not state" in x for x in rep.findings) == 2, rep.findings
 
 
@@ -584,7 +636,8 @@ run_cmd Elab.Command.liftTermElabM do
     print s!"{if n.isInternalDetail then "part" else kind} {n}" c.type short
     for e in parts c do
       print s!"explicit {n}" e [`pp.all]
-    if c matches .defnInfo _ && !n.isInternalDetail then
+    -- Lean refuses the equations of some helpers it makes for a structure or an inductive type; this is its own test for them
+    if c matches .defnInfo _ && !n.isInternalDetail && (← getEnv).areRealizationsEnabledForConst n then
       for q in (← getEqnsFor? n).getD #[] do
         print s!"equation {n}" (← getConstInfo q).type short
 end

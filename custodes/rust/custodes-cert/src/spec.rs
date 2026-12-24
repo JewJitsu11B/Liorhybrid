@@ -17,7 +17,7 @@ use num_traits::{One, Zero};
 use serde_json::{Map, Value};
 
 /// The known spec ids, with their field. Keep in step with `SPECS` in `custodes_cert/specs.py`.
-pub const SPECS: [(&str, &str); 46] = [
+pub const SPECS: [(&str, &str); 52] = [
     ("Q.unique_solve", "Q"),
     ("Q.inverse", "Q"),
     ("Q.det", "Q"),
@@ -70,6 +70,14 @@ pub const SPECS: [(&str, &str); 46] = [
     // F3b Boolean certificates, field B (v0.1.8.1 step 14; custodes_cert/specs_sat.py)
     ("B.sat_unsat", "B"),
     ("B.arrow_base", "B"),
+    // evolutionary stability and exact potentials (custodes_cert/specs_evolution.py)
+    ("Q.game_ess", "Q"),
+    ("Q.game_not_ess", "Q"),
+    ("Q.game_potential", "Q"),
+    ("Q.game_no_potential", "Q"),
+    // imaging (lean/Custodes/Imaging)
+    ("Q.img_stack", "Q"),
+    ("Q.img_grid", "Q"),
 ];
 
 /// Limits on a game certificate, as in `custodes_cert/specs.py` (the kernel sums over every profile).
@@ -269,12 +277,17 @@ fn mixed(data: &Map<String, Value>, s: &[usize]) -> Result<(), SchemaError> {
 
 /// A player `i` and one of their strategies `a`. Returns s[i].
 fn player(data: &Map<String, Value>, s: &[usize]) -> Result<usize, SchemaError> {
-    let i = nat(data, "i")?;
+    player_key(data, s, "i", "a")
+}
+
+/// As `player`, reading the player from `who` and the strategy from `what`.
+fn player_key(data: &Map<String, Value>, s: &[usize], who: &str, what: &str) -> Result<usize, SchemaError> {
+    let i = nat(data, who)?;
     if i >= s.len() {
-        return err("i out of range");
+        return err(format!("{who} out of range"));
     }
-    if nat(data, "a")? >= s[i] {
-        return err("a out of range");
+    if nat(data, what)? >= s[i] {
+        return err(format!("{what} out of range"));
     }
     Ok(s[i])
 }
@@ -672,6 +685,112 @@ fn arrow_nvars(voters: u64, alts: u64) -> u64 {
     fact.pow(voters as u32) * (alts * alts.saturating_sub(1) / 2)
 }
 
+/// Evolutionary stability and exact potentials (`python/custodes_cert/specs_evolution.py`): a symmetric game is one
+/// square table `A` of at most 16 strategies. Whether `x` is a mixture, the list of best replies is complete, the
+/// factors fit or the loop fails to close is the kernel's question.
+const EVO_MAX_STRATEGIES: usize = 16;
+
+/// The table `A` and the mixture `x`. Returns the number of strategies.
+fn evo_core(data: &Map<String, Value>) -> Result<usize, SchemaError> {
+    let n = sq(data, "A", dec_q, None)?.len();
+    if n > EVO_MAX_STRATEGIES {
+        return err(format!("A must have 1 to {EVO_MAX_STRATEGIES} rows"));
+    }
+    vec_of(data, "x", dec_q, n)?;
+    Ok(n)
+}
+
+/// `B`: at least one of the strategies 0 to n - 1, strictly increasing. Returns how many follow the first.
+fn evo_replies(data: &Map<String, Value>, n: usize) -> Result<usize, SchemaError> {
+    let listed: Option<Vec<u64>> = data["B"].as_array().and_then(|b| b.iter().map(Value::as_u64).collect());
+    match listed {
+        Some(b) if !b.is_empty() && b.windows(2).all(|w| w[0] < w[1]) && b[b.len() - 1] < n as u64 => Ok(b.len() - 1),
+        _ => err(format!("B must list at least one of the strategies 0 to {}, strictly increasing", n - 1)),
+    }
+}
+
+/// Imaging (`python/custodes_cert/specs_imaging.py`): at most 64 stages, 400 weights in all stages together, 4096
+/// cells on each axis and 32 levels; sizes up to 2^53 - 1, the largest whole number that every JSON reader keeps
+/// exactly. Whether the bound, the labels, the verdict, the cells and the factors are right is the kernel's question.
+const IMG_MAX_STAGES: u64 = 64;
+const IMG_MAX_WEIGHTS: usize = 400;
+const IMG_MAX_CELLS: usize = 4096;
+const IMG_MAX_LEVELS: usize = 32;
+const IMG_MAX_SIZE: u64 = (1 << 53) - 1;
+
+fn img_word(v: &Value, what: &str, words: &[&str]) -> Result<(), SchemaError> {
+    match v.as_str() {
+        Some(w) if words.contains(&w) => Ok(()),
+        _ => err(format!("{what} must be one of {}, got {v}", words.join(", "))),
+    }
+}
+
+fn img_list<'a>(data: &'a Map<String, Value>, k: &str, lo: usize, hi: usize) -> Result<&'a Vec<Value>, SchemaError> {
+    match data[k].as_array() {
+        Some(v) if (lo..=hi).contains(&v.len()) => Ok(v),
+        _ => err(format!("{k} must be a list of {lo} to {hi} entries")),
+    }
+}
+
+fn img_stack(data: &Map<String, Value>) -> Result<(), SchemaError> {
+    let known = ["n", "d0", "kind", "e_source", "e", "L", "kernel", "U", "M", "t", "dominant", "scope", "verdict"];
+    keys(data, &known, &[])?;
+    let n = int_in(&data["n"], "n", 1, IMG_MAX_STAGES)? as usize;
+    for (k, words) in [("kind", ["exact", "round", "other"]), ("e_source", ["proved", "declared", "measured"])] {
+        for (i, w) in img_list(data, k, n, n)?.iter().enumerate() {
+            img_word(w, &format!("{k}[{i}]"), &words)?;
+        }
+    }
+    for k in ["e", "L"] {
+        for (i, x) in img_list(data, k, n, n)?.iter().enumerate() {
+            nonneg_q(x, &format!("{k}[{i}]"))?;
+        }
+    }
+    let mut weights = 0;
+    for (i, row) in img_list(data, "kernel", n, n)?.iter().enumerate() {
+        let Some(row) = row.as_array() else { return err(format!("kernel[{i}] must be a list of weights")) };
+        weights += row.len();
+        for w in row {
+            q_at(w, &format!("kernel[{i}]"))?;
+        }
+    }
+    if weights > IMG_MAX_WEIGHTS {
+        return err(format!("kernel holds more than {IMG_MAX_WEIGHTS} weights"));
+    }
+    for k in ["d0", "U", "M", "t"] {
+        nonneg_q(&data[k], k)?;
+    }
+    int_in(&data["dominant"], "dominant", 0, IMG_MAX_STAGES - 1)?;
+    img_word(&data["scope"], "scope", &["all_inputs", "listed_inputs"])?;
+    img_word(&data["verdict"], "verdict", &["pass", "fail", "abstain"])
+}
+
+fn img_grid(data: &Map<String, Value>) -> Result<(), SchemaError> {
+    keys(data, &["W", "H", "x0", "x1", "y0", "y1", "lw", "lh", "fx", "fy"], &[])?;
+    for k in ["W", "H"] {
+        int_in(&data[k], k, 1, IMG_MAX_SIZE)?;
+    }
+    for (lo, hi) in [("x0", "x1"), ("y0", "y1")] {
+        let cells = img_list(data, lo, 1, IMG_MAX_CELLS)?.len();
+        img_list(data, hi, cells, cells)?;
+        for k in [lo, hi] {
+            for (i, v) in img_list(data, k, cells, cells)?.iter().enumerate() {
+                int_in(v, &format!("{k}[{i}]"), 0, IMG_MAX_SIZE)?;
+            }
+        }
+    }
+    let levels = img_list(data, "lw", 0, IMG_MAX_LEVELS)?.len();
+    for k in ["lw", "lh"] {
+        for (i, v) in img_list(data, k, levels, levels)?.iter().enumerate() {
+            int_in(v, &format!("{k}[{i}]"), 1, IMG_MAX_SIZE)?;
+        }
+    }
+    for k in ["fx", "fy"] {
+        vec_of(data, k, dec_q, levels)?;
+    }
+    Ok(())
+}
+
 pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Result<(), SchemaError> {
     let Some(&(_, want)) = SPECS.iter().find(|(s, _)| *s == spec_id) else {
         return err(format!("unknown spec_id {spec_id:?}"));
@@ -865,6 +984,31 @@ pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Resu
             }
             profile(data, "p", &s)?;
         }
+        "Q.game_ess" => {
+            keys(data, &["A", "x", "B", "L", "dv"], &[])?;
+            let n = evo_core(data)?;
+            let m = evo_replies(data, n)?;
+            mat(data, "L", dec_q, Some(m), Some(m))?;
+            vec_of(data, "dv", dec_q, m)?;
+        }
+        "Q.game_not_ess" => {
+            keys(data, &["A", "x", "y"], &[])?;
+            let n = evo_core(data)?;
+            vec_of(data, "y", dec_q, n)?;
+        }
+        "Q.game_potential" => {
+            keys(data, &["s", "u", "pot", "p"], &[])?;
+            let (s, profiles) = game_core(data)?;
+            vec_of(data, "pot", dec_q, profiles)?;
+            profile(data, "p", &s)?;
+        }
+        "Q.game_no_potential" => {
+            keys(data, &["s", "u", "p", "i", "a", "j", "b"], &[])?;
+            let (s, _) = game_core(data)?;
+            profile(data, "p", &s)?;
+            player(data, &s)?;
+            player_key(data, &s, "j", "b")?;
+        }
         "Q.coop_core_member" => {
             keys(data, &["n", "v", "x"], &[])?;
             let n = coop_core(data)?;
@@ -1011,6 +1155,8 @@ pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Resu
             let mut lits = 0usize;
             sat_lrat(data, arrow_nvars(voters, alts).max(1), 0, &mut lits)?;
         }
+        "Q.img_stack" => img_stack(data)?,
+        "Q.img_grid" => img_grid(data)?,
         _ => unreachable!(),
     }
     Ok(())

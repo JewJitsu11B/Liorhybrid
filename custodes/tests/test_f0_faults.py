@@ -65,7 +65,7 @@ def test_faults_and_sabotage_python_layers() -> None:
     assert "sabotage [" in r.stdout
     assert not list((REPO / "python").rglob(f"*_{SBT}_sabotage_tmp*"))
     # every re-check script a fault names had its in-process answer held against a process of its own
-    named = {str(f["spec_id"]) for src in ("f0", "marginal", "alone")
+    named = {str(f["spec_id"]) for src in ("f0", "marginal", "alone", "evolution", "imaging")
              for f in toml_loads((REPO / "python" / "faults" / src / "faults.toml").read_text(encoding="utf-8"))["fault"]
              if "recheck" in f["refused_by"]}
     from custodes_cert import api

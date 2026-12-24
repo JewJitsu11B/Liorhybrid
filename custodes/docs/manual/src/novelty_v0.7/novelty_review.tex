@@ -1,0 +1,865 @@
+% Custodiet Scientiam: novelty review, v0.7 (case file 01), the release edition for v0.1.9, the executive companion to FM 3-21.LEAN rev. 20.
+% From a copy of the v0.6 source, 24 December 2026; v0.6 stays as released.
+% Theme borrowed from docs/mathifesto/build.py (cream page, navy and red frame, gold pull quotes,
+% Franklin Gothic Heavy Italic display) and docs/brand/BRAND.md (mottos, eye-in-octagon emblem).
+% Build: bash build.sh   (lualatex, two passes)
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=24mm,top=30mm,bottom=26mm]{geometry}
+\usepackage{fontspec,xcolor,graphicx,tikz,eso-pic,fancyhdr,booktabs,array,microtype,tabularx,enumitem,amsmath,amssymb}
+\usepackage[most]{tcolorbox}
+\usepackage[normalem]{ulem}
+\usepackage{needspace}
+\usepackage{afterpage}
+\usepackage{xltabular}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{shapes.geometric,shapes.symbols,arrows.meta,patterns.meta,calc,positioning,decorations.pathmorphing}
+\setmainfont{TeX Gyre Pagella}
+\setsansfont{TeX Gyre Heros Cn}
+\newfontfamily\display[Path=/mnt/c/Windows/Fonts/]{FRAHVIT.TTF}% Franklin Gothic Heavy Italic, the posters' face
+
+% ---- palette (docs/mathifesto/build.py) -----------------------------------------------------------
+\definecolor{cream}{HTML}{F6EBCF}\definecolor{navy}{HTML}{14284B}\definecolor{red}{HTML}{B3221F}
+\definecolor{gold}{HTML}{F2C230}\definecolor{ink}{HTML}{1E1A16}\definecolor{dusk}{HTML}{343F50}
+\pagecolor{cream}\color{ink}
+
+\AddToShipoutPictureBG{\begin{tikzpicture}[remember picture,overlay]
+  \draw[red,line width=3pt] ([xshift=9mm,yshift=-9mm]current page.north west) rectangle ([xshift=-9mm,yshift=9mm]current page.south east);
+  \draw[navy,line width=0.8pt] ([xshift=11.5mm,yshift=-11.5mm]current page.north west) rectangle ([xshift=-11.5mm,yshift=11.5mm]current page.south east);
+\end{tikzpicture}}
+
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\display\color{red}\small CASE FILE 01: WHERE THE NOVELTY RESIDES}
+\fancyhead[R]{\sffamily\color{navy}\small CUSTODIET SCIENTIAM \textbullet\ v0.1.9 \textbullet\ REVIEW v0.7}
+\fancyfoot[C]{\parbox[b]{\linewidth}{\centering\pathsshort\\[1pt]\sffamily\color{navy}\small page \thepage\ of the case file \textbullet\ review v0.7 runs parallel to FM 3-21.LEAN rev.\ 20}}
+\setlength{\parskip}{0.5em}\setlength{\parindent}{0pt}
+\setlist{itemsep=0.15em,topsep=0.2em}
+
+% ---- house elements ----------------------------------------------------------------------------
+\newcommand{\exhibit}[2]{\par\needspace{12\baselineskip}\medskip\noindent\colorbox{red}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+  \display\color{cream}\Large EXHIBIT #1 \textbullet\ \MakeUppercase{#2}}}\par\smallskip}
+\newcommand{\sub}[1]{\par\needspace{6\baselineskip}\smallskip{\sffamily\bfseries\color{navy}\large #1}\par}
+\newcommand{\pullquote}[1]{\begin{tcolorbox}[enhanced,colback=navy,colframe=gold,boxrule=1.2pt,arc=2mm,left=6mm,right=6mm,top=2.5mm,bottom=2.5mm]
+  \centering\display\color{gold}\large #1\end{tcolorbox}}
+\newtcolorbox{filecard}[1]{enhanced,colback=cream!70!white,colframe=navy,boxrule=0.9pt,arc=1mm,
+  title={\display #1},coltitle=cream,colbacktitle=navy,fonttitle=\large,left=3mm,right=3mm,top=1.5mm,bottom=1.5mm}
+\newcommand{\stampnode}[4]{% position, angle, colour, text
+  \node[rotate=#2,draw=#3,double=cream,double distance=1.2pt,line width=1.6pt,inner sep=2.2mm,text=#3,fill=cream,opacity=0.97,text opacity=1]
+    at #1 {\display\large #4};}
+% the BRAND.md emblem: an eye inside an octagonal perimeter (recursive oversight)
+\newcommand{\emblem}[2]{% scale, colour
+  \begin{tikzpicture}[scale=#1,every node/.style={transform shape,anchor=center}]
+    \node[regular polygon,regular polygon sides=8,draw=#2,line width=2.2pt,minimum size=3cm,rotate=22.5] (o) at (0,0) {};
+    \node[regular polygon,regular polygon sides=8,draw=#2,line width=0.6pt,minimum size=2.62cm,rotate=22.5] at (0,0) {};
+    \draw[#2,line width=1.8pt] (-1.02,0) .. controls (-0.4,0.62) and (0.4,0.62) .. (1.02,0) .. controls (0.4,-0.62) and (-0.4,-0.62) .. (-1.02,0);
+    \fill[#2] (0,0) circle (0.3);\fill[navy] (0,0) circle (0.13);\fill[cream] (0.09,0.09) circle (0.045);
+  \end{tikzpicture}}
+% capability marks
+\newcommand{\dyes}{\tikz[baseline=-0.6ex]\fill[navy] (0,0) circle (1.25mm);}
+\newcommand{\dpart}{\tikz[baseline=-0.6ex]{\draw[navy,line width=0.6pt] (0,0) circle (1.25mm);\fill[navy] (0,-1.25mm) arc (-90:90:1.25mm) -- cycle;}}
+\newcommand{\dno}{\tikz[baseline=-0.6ex]\draw[red,line width=0.9pt] (0,0) circle (1.25mm);}
+\newcommand{\dunk}{{\sffamily\bfseries\color{dusk!70}?}}
+
+% the worked envelope: d(x,y)=|x-y|, f(0)=1, f(4)=3, so U(x)=min(1+x,7-x), L(x)=|x-1|
+\newcommand{\kanchart}[4][1]{% [labels on], x unit, y unit, label size
+\begin{tikzpicture}[x=#2,y=#3,font=\sffamily#4,every node/.style={anchor=center}]
+  \foreach \y in {0,...,5}{\draw[navy!18] (0,\y)--(4,\y); \ifnum#1=1\node[left,text=navy] at (0,\y) {\y};\fi}
+  \foreach \x in {0,...,4}{\ifnum#1=1\node[below,text=navy] at (\x,-0.05) {\x};\fi}
+  \fill[gold!45] (0,1)--(1,0)--(4,3)--(3,4)--cycle;
+  \draw[navy,line width=1.6pt] (0,1)--(3,4)--(4,3);
+  \draw[ink,line width=1.6pt] (0,1)--(1,0)--(4,3);
+  \draw[red,line width=1.2pt,dash pattern=on 4pt off 3pt] (0,2.4)--(4,2.4);
+  \ifnum#1=1\node[above right,text=red,font=\sffamily\bfseries#4] at (0.02,2.42) {threshold $\tau = 12/5$};\fi
+  \ifnum#1=1\node[above,text=navy,font=\sffamily\bfseries#4] at (3,4.02) {$U$, greatest admissible};\fi
+  \ifnum#1=1\node[text=ink,font=\sffamily\bfseries#4] at (2.75,0.55) {$L$, least admissible};\fi
+  \draw[navy!60,densely dotted,thick] (1.4,-0.5)--(1.4,2.4) (3.4,-0.5)--(3.4,2.4);
+  \fill[ink] (0,1) circle (1.6pt); \ifnum#1=1\node[font=\sffamily\bfseries#4] at (0.42,1.78) {$f(0)=1$};\fi
+  \fill[ink] (4,3) circle (1.6pt); \ifnum#1=1\node[right,font=\sffamily\bfseries#4] at (4,3) {$f(4)=3$};\fi
+  \fill[red]  (0,-0.95) rectangle (1.4,-0.6);  \node[text=cream,font=\display#4] at (0.7,-0.775) {REJECT};
+  \fill[dusk] (1.4,-0.95) rectangle (3.4,-0.6); \node[text=cream,font=\display#4] at (2.4,-0.775) {ABSTAIN};
+  \fill[gold] (3.4,-0.95) rectangle (4,-0.6);   \node[text=ink,font=\display#4] at (3.7,-0.775) {ACCEPT};
+\end{tikzpicture}}
+
+% the mediated Kan extension (FM 3-21.LEAN fig. mediation; same data, house palette): the expected gain g(m)
+% measured at m = 0, 4, 10; U and L the greatest and least admissible responses; NIE certified in [89/80, 273/80]
+\newcommand{\mediationchart}{%
+\begin{tikzpicture}[font=\sffamily\tiny,every node/.style={anchor=center}]
+\begin{scope}[x=0.34cm,y=0.27cm]
+  \fill[gold!45] (0,2) -- (1,3) -- (2,4) -- (3,5) -- (4,5) -- (5,6) -- (6,7) -- (7,6.75) -- (8,6.5) -- (9,6.25) -- (10,6) -- (9,5) -- (8,4) -- (7,4.25) -- (6,4.5) -- (5,4.75) -- (4,5) -- (3,4) -- (2,3) -- (1,2) -- cycle;
+  \draw[navy,->] (-0.2,0) -- (10.6,0); \node[text=navy,below=5pt] at (5,0) {study hours $m$};
+  \draw[navy,->] (0,-0.2) -- (0,7.9); \node[text=navy,above] at (0,7.9) {$\mathbb E[Y(0,m)]$};
+  \foreach \t in {0,5,10} \node[text=navy,below] at (\t,0) {\t};
+  \draw[navy,line width=1.2pt] (0,2) -- (1,3) -- (2,4) -- (3,5) -- (4,5) -- (5,6) -- (6,7) -- (7,6.75) -- (8,6.5) -- (9,6.25) -- (10,6);
+  \draw[ink,line width=1.2pt] (0,2) -- (1,2) -- (2,3) -- (3,4) -- (4,5) -- (5,4.75) -- (6,4.5) -- (7,4.25) -- (8,4) -- (9,5) -- (10,6);
+  \fill[red] (0,2) circle (1.6pt) (4,5) circle (1.6pt) (10,6) circle (1.6pt);
+  \node[text=navy,font=\sffamily\bfseries\tiny,above] at (6,7) {$U$};
+  \node[text=ink,font=\sffamily\bfseries\tiny,below] at (7,4.25) {$L$};
+\end{scope}
+\begin{scope}[xshift=4.25cm,y=0.62cm]
+  \draw[navy,->] (0,-0.1) -- (0,3.6); \node[text=navy,font=\sffamily\bfseries\tiny,above] at (0,3.6) {NIE};
+  \fill[gold!60,draw=navy] (-0.12,1.1125) rectangle (0.12,3.4125);
+  \node[left,text=navy] at (-0.12,1.1125) {$\tfrac{89}{80}$};
+  \node[left,text=navy] at (-0.12,3.4125) {$\tfrac{273}{80}$};
+  \foreach \t/\v/\c in {0/accept/navy,1/accept/navy,2/abstain/red}{\draw[\c] (-0.08,\t) -- (0.08,\t); \node[right,text=\c] at (0.08,\t) {$>\t$: \v};}
+\end{scope}
+\end{tikzpicture}}
+
+\newcommand{\triangles}[2][\small]{%
+\begin{tikzpicture}[scale=#2,font=\sffamily#1,every node/.style={anchor=center}]
+  \coordinate (a) at (0,0);\coordinate (b) at (2,0);\coordinate (c) at (1,1.6);
+  \draw[navy,line width=1.4pt] (a)--(b)--(c)--cycle; \foreach \p in {a,b,c}\fill[ink] (\p) circle (2pt);
+  \node[text=red,font=\sffamily\bfseries] at (1,-0.4) {$\dim H^1 = 1$};
+  \node[text=dusk] at (1,-0.8) {hollow: does not glue};
+  \begin{scope}[xshift=3.2cm]
+  \coordinate (a) at (0,0);\coordinate (b) at (2,0);\coordinate (c) at (1,1.6);
+  \fill[gold!50] (a)--(b)--(c)--cycle;\draw[navy,line width=1.4pt] (a)--(b)--(c)--cycle; \foreach \p in {a,b,c}\fill[ink] (\p) circle (2pt);
+  \node[text=navy,font=\sffamily\bfseries] at (1,-0.4) {$H^1 = 0$};
+  \node[text=dusk] at (1,-0.8) {filled: glues};
+  \end{scope}
+\end{tikzpicture}}
+
+% the aspiration, drawn as a constellation: m agents (gold stars), n lemmas (cream), higher-order links (dashed)
+\newcommand{\gamesky}{%
+\begin{tikzpicture}[x=1mm,y=1mm,every node/.style={anchor=center}]
+  \foreach \i in {0,...,3}{\coordinate (a\i) at ({6+11*\i},19);}
+  \foreach \j in {0,...,4}{\coordinate (l\j) at ({2+10*\j},4);}
+  \foreach \i/\j in {0/0,0/2,1/1,1/2,1/3,2/2,2/4,3/3,3/4,0/1,2/0}{\draw[cream!70,line width=0.5pt] (a\i)--(l\j);}
+  \draw[gold,line width=0.7pt,dash pattern=on 2pt off 1.5pt] (a0) to[bend left=35] (a2);
+  \draw[gold,line width=0.7pt,dash pattern=on 2pt off 1.5pt] (a1) to[bend left=35] (a3);
+  \draw[gold,line width=0.7pt,dash pattern=on 2pt off 1.5pt] (a0) to[bend left=50] (a3);
+  \foreach \i in {0,...,3}{\node[star,star points=5,star point ratio=2.3,fill=gold,minimum size=3.4mm,inner sep=0] at (a\i) {};}
+  \foreach \j in {0,...,4}{\node[circle,fill=cream,minimum size=2.1mm,inner sep=0] at (l\j) {};}
+\end{tikzpicture}}
+% ---- reading paths: footer links to each path's next stop; recap footnotes at the end of each stop
+\usepackage{refcount,etoolbox}
+\newcommand{\pathstops}[2]{\csdef{pathstops@#1}{#2}}
+\newcommand{\pathcheck}[1]{\ifdefempty{\pathnextlabel}{\ifnum\getpagerefnumber{#1}>\value{page}\relax\def\pathnextlabel{#1}\fi}{}}
+\newcommand{\pathgo}[2]{\def\pathnextlabel{}\edef\pathlist{\csuse{pathstops@#1}}%
+  \expandafter\forcsvlist\expandafter\pathcheck\expandafter{\pathlist}%
+  \ifdefempty{\pathnextlabel}{#2\,end}{\textcolor{blue!60!black}{\expandafter\hyperref\expandafter[\pathnextlabel]{#2\,p.\,\getpagerefnumber{\pathnextlabel}}}}}
+\pathstops{M}{nov:ex0,nov:exA,nov:exD,nov:exE,nov:exF,nov:exG}
+\pathstops{C}{nov:exA,nov:exB,nov:exC,nov:exD,nov:exH}
+\pathstops{P}{nov:exA,nov:exB,nov:exC,nov:exE,nov:exH}
+\pathstops{G}{nov:exA,nov:exC,nov:exD,nov:exG}
+\pathstops{R}{nov:ex0,nov:exA,nov:exC,nov:exE,nov:exF,nov:exG}
+\newcommand{\pathsshort}{{\scriptsize\sffamily Paths: \pathgo{M}{\textbf{M}}, \pathgo{C}{\textbf{C}}, \pathgo{P}{\textbf{P}}, \pathgo{G}{\textbf{G}}, \pathgo{R}{\textbf{R}}}}
+\newcounter{pathfn}
+\newcommand{\pathname}[1]{\ifstrequal{#1}{M}{Program manager}{\ifstrequal{#1}{C}{Category theorist}{\ifstrequal{#1}{P}{Physicist}{\ifstrequal{#1}{G}{Game theorist}{Risk and decision}}}}}
+\newcommand{\pathfn}[3]{\stepcounter{pathfn}\begingroup\renewcommand{\thefootnote}{#1}\renewcommand{\theHfootnote}{pathfn.\arabic{pathfn}}%
+  \footnote{\scriptsize\pathname{#1}: #2\ \ifstrempty{#3}{\textit{End of path #1.}}{\textcolor{blue!60!black}{\hyperref[#3]{Next for #1: p.\,\getpagerefnumber{#3}}}}}%
+  \addtocounter{footnote}{-1}\endgroup}
+\newcommand{\pathrecap}[1]{\par\nopagebreak\hfill{\scriptsize\sffamily\color{blue!60!black}Recap for the reading path}#1\par}
+\begin{document}
+
+% =================================================================================================
+% POSTER 0 (cover): illustrated. Art: art/cover_2x.png (FLUX.1-schnell, seed 1, Real-ESRGAN x2; art/runs.jsonl).
+% The art carries no lettering; every word on this page is set here.
+% =================================================================================================
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \node[inner sep=0,anchor=north west] at ([yshift=-10mm]current page.north west) {\includegraphics[width=\paperwidth,height=\paperheight]{art/cover_2x.jpg}};
+  % title band: the project name first
+  \fill[navy] (current page.north west) rectangle ([yshift=-52mm]current page.north east);
+  \fill[red] ([yshift=-52mm]current page.north west) rectangle ([yshift=-54mm]current page.north east);
+  \node[anchor=north west,align=left] at ([xshift=12mm,yshift=-7mm]current page.north west)
+    {\sffamily\bfseries\color{gold}\small A NOVELTY REVIEW \textbullet\ CASE FILE 01 \textbullet\ v0.1.9\\[2.5mm]
+     \display\color{cream}\fontsize{38}{38}\selectfont CUSTODIET \color{gold}SCIENTIAM\\[3mm]
+     \display\color{cream}\Large WHERE THE NOVELTY RESIDES\\[1.5mm]
+     \sffamily\bfseries\color{gold}\small MINIMAL-TO-ZERO TRUST EXPEDITIONARY MATHEMATICS.\ \\[0.8mm]{\sffamily\mdseries\color{cream}Build the rope bridge so that you don't waste the concrete on a bridge to nowhere.}};
+  \node[anchor=north east] at ([xshift=-12mm,yshift=-5mm]current page.north east) {\emblem{0.62}{gold}};
+  % left column of insets: the aspiration in the sky, then the two guarantees
+  \node[anchor=north west,fill=navy,fill opacity=0.9,text opacity=1,draw=gold,line width=1pt,inner sep=2.2mm,text width=54mm,align=center]
+    at ([xshift=10mm,yshift=-59mm]current page.north west)
+    {{\display\color{gold}ON THE HORIZON}\\[0.2mm]
+     {\sffamily\bfseries\scriptsize\color{cream}HIGHER-ORDER GAME THEORY}\\[0.8mm]
+     \gamesky\\[0.3mm]
+     {\sffamily\scriptsize\color{cream}emergent {\color{gold}$m$-agent}, $n$-lemma interactions}\\
+     {\sffamily\tiny\color{gold!80}an aspiration, not a claim}};
+  \node[anchor=north west,fill=cream,fill opacity=0.95,text opacity=1,draw=navy,line width=1pt,inner sep=2mm,text width=54mm,align=center]
+    at ([xshift=10mm,yshift=-115mm]current page.north west)
+    {{\display\color{red}SHARP BOUNDS THAT ABSTAIN}\\[1mm]
+     \kanchart[0]{1.15cm}{0.4cm}{\tiny}\\[0.5mm]
+     {\sffamily\tiny\color{navy}every admissible world lies in the band; a tie abstains}};
+  \node[anchor=north west,fill=cream,fill opacity=0.95,text opacity=1,draw=navy,line width=1pt,inner sep=2mm,text width=54mm,align=center]
+    at ([xshift=10mm,yshift=-163mm]current page.north west)
+    {{\display\color{red}IMPOSSIBILITY, WITNESSED}\\[1mm]
+     \triangles[\tiny]{0.82}};
+  % right: the mediated Kan extension, from the paper's worked inference example
+  \node[anchor=north east,fill=cream,fill opacity=0.95,text opacity=1,draw=navy,line width=1pt,inner sep=2mm,text width=50mm,align=center]
+    at ([xshift=-10mm,yshift=-59mm]current page.north east)
+    {{\display\color{red}MEDIATED, AND BOUNDED}\\[0.8mm]
+     \resizebox{50mm}{!}{\mediationchart}\\[0.6mm]
+     {\sffamily\tiny\color{navy}three measurements; every admissible response lies between $L$ and $U$; the indirect effect is certified in $[\tfrac{89}{80},\tfrac{273}{80}]$, so ``above 1'' is accepted and ``above 2'' abstains}};
+  % right: tested scope so far, over the rooftops
+  \node[anchor=north east,fill=cream,fill opacity=0.95,text opacity=1,draw=red,line width=1.4pt,text width=56mm,inner sep=2.2mm,align=left]
+    at ([xshift=-10mm,yshift=-148mm]current page.north east)
+    {{\display\color{red}TESTED SO FAR}\\[0.6mm]
+     \sffamily\scriptsize\color{navy}
+     \textbf{53 bundled certificates:} 11 of exact algebra, 4 linear programs (F1), 18 finite games (F2), 20 of later families (voting, marginal problems, coalitions, moderation, SAT, imaging).\\[0.4mm]
+     \textbf{Faults:} integrity, numeric, type, encoding, shape, schema, semantic; for games, payoff tables swapped and transposed. Almost all re-sealed.\\[0.4mm]
+     \textbf{3 layers:} form, re-check, Lean kernel.\\[0.4mm]
+     \textbf{Result, 24 Dec:} 0 of 3,450 wrong certificates through; 0 false alarms on 188 correct ones.\\[0.4mm]
+     {\color{dusk}Release run of v0.1.9: 32 of 32 deciding steps, 32 of 32 cataloged attacks refused. Not yet: claims outside the built families.\par}};
+  \stampnode{([xshift=108mm,yshift=-203mm]current page.north west)}{-6}{red}{REVIEWED WITHIN SCOPE}
+  % evidence ribbon
+  \fill[cream,opacity=0.96] ([yshift=-212mm]current page.north west) rectangle ([yshift=-228mm]current page.north east);
+  \foreach \i/\n/\lab in {0/{19\,/\,19}/accepted,1/{185\,/\,185}/corruptions caught,2/{445\,/\,445}/gate cases as expected,3/{0\,/\,3{,}450}/forgeries through,4/{8{,}813}/mutants killed or equivalent}{
+    \node[font=\display\large,text=navy] at ([xshift={(\i-2)*38mm},yshift=-217.5mm]current page.north) {\n};
+    \node[font=\sffamily\scriptsize\bfseries,text=red] at ([xshift={(\i-2)*38mm},yshift=-224mm]current page.north) {\MakeUppercase{\lab}};}
+  % the five stages
+  \fill[navy,opacity=0.97] ([yshift=-229mm]current page.north west) rectangle ([yshift=-271mm]current page.north east);
+  \foreach \i/\t/\d/\g in {0/COMPUTE/{An untrusted producer does the work.}/anyone,1/CERTIFY/{Every result ships as an exact certificate.}/G5,2/AUDIT/{Two kernels replay; the gates themselves are attacked.}/{G0 to G8},3/COMPOSE/{Local results glue, or a witness proves they cannot.}/Lean,4/DECIDE/{Sharp bounds, and abstention when they straddle.}/KanBounds}{
+    \node[anchor=north,draw=gold,line width=0.8pt,text width=31mm,minimum height=36mm,inner sep=2mm,align=center]
+      at ([xshift={(\i-2)*37mm},yshift=-232mm]current page.north)
+      {{\display\large\color{gold}\t}\\[1mm]{\sffamily\small\color{cream}\d}\\[1mm]{\sffamily\scriptsize\bfseries\color{red!60!gold}\g}};
+    \ifnum\i<4 \node[text=gold,font=\display\Large] at ([xshift={(\i-2)*37mm+18.5mm},yshift=-250mm]current page.north) {$\rightarrow$};\fi}
+  % motto and footer
+  \fill[red] ([yshift=26mm]current page.south west) rectangle ([yshift=14mm]current page.south east);
+  \node[font=\display\large,text=cream] at ([yshift=20mm]current page.south) {QUIS CUSTODIET IPSOS CUSTODES? \quad\textbullet\quad NIHIL SINE PROBATIONE.};
+  \fill[navy] ([yshift=14mm]current page.south west) rectangle (current page.south east);
+  \node[font=\sffamily\scriptsize,text=cream,align=center,text width=\paperwidth-24mm] at ([yshift=7mm]current page.south)
+    {Review v0.7 \textbullet\ 24 Dec 2026 \textbullet\ subject: Custodiet Scientiam v0.1.9 (released on PyPI); {\color{gold}runs parallel to FM 3-21.LEAN rev.\ 20}\\ prepared with Claude (AI assistant) for Sam Leizerman \textbullet\ not an independent audit or a patentability opinion};
+\end{tikzpicture}
+\null\newpage
+
+% =================================================================================================
+% POSTER 1 (title page): a visual summary of the whole case file
+% =================================================================================================
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  % paper and frame
+  \fill[cream] (current page.south west) rectangle (current page.north east);
+  % top band
+  \fill[navy] (current page.north west) rectangle ([yshift=-64mm]current page.north east);
+  \fill[red] ([yshift=-64mm]current page.north west) rectangle ([yshift=-67mm]current page.north east);
+  \node[anchor=north west,align=left] at ([xshift=15mm,yshift=-10mm]current page.north west)
+    {\sffamily\bfseries\color{gold}\small CUSTODIET SCIENTIAM \textbullet\ CASE FILE 01 \textbullet\ NOVELTY REVIEW\\[3mm]
+     \display\color{cream}\fontsize{38}{38}\selectfont THE CASE\\[1mm]
+     \display\color{gold}\fontsize{38}{38}\selectfont AT A GLANCE\\[3mm]
+     \sffamily\color{cream}\normalsize Not another proof assistant. An assurance architecture whose parts guard each other.};
+  \node[anchor=north east] at ([xshift=-16mm,yshift=-9mm]current page.north east) {\emblem{0.95}{gold}};
+
+  % the pipeline, with the meta-gate watching from above
+  \begin{scope}[shift={([xshift=105mm,yshift=-97mm]current page.north west)}]
+    \node[font=\display\large,text=red] at (0,24mm) {THE ASSURANCE STACK};
+    \foreach \i/\t/\s/\g in {0/COMPUTE/untrusted producer/{anyone},1/CERTIFY/exact witness/{G5},2/AUDIT/replay and gates/{G1 to G8},3/COMPOSE/gluing and holonomy/{Lean},4/DECIDE/bounds or abstain/{KanBounds}}{
+      \node[signal,signal to=east,signal from=west,fill=navy,text=cream,minimum width=34mm,minimum height=15mm,font=\display]
+        (p\i) at ({(\i-2)*35.5mm},0) {\t};
+      \node[font=\sffamily\scriptsize,text=navy,below=0.5mm of p\i] {\s};
+      \node[font=\sffamily\scriptsize\bfseries,text=red,below=4mm of p\i] {\g};
+    }
+    \draw[red,line width=1.6pt,-{Stealth[length=3.5mm]}] (p4.north) .. controls +(0,16mm) and +(0,16mm) .. (p1.north);
+    \node[fill=cream,text=red,font=\sffamily\bfseries\small,inner sep=1mm] at (17.75mm,12mm) {G0 plants faults in the gates themselves};
+  \end{scope}
+
+  % two guarantees, in miniature
+  \begin{scope}[shift={([yshift=-140mm]current page.north)}]
+    \node[font=\display\large,text=red] at (0,19mm) {TWO GUARANTEES BEYOND PROOF CHECKING};
+    \node at (-45mm,-1mm) {\triangles[\scriptsize]{0.85}};
+    \node[font=\sffamily\scriptsize\bfseries,text=navy] at (-45mm,-21mm) {GLOBAL IMPOSSIBILITY, WITH A WITNESS};
+    \node at (45mm,-1mm) {\kanchart[0]{1.5cm}{0.55cm}{\tiny}};
+    \node[font=\sffamily\scriptsize\bfseries,text=navy] at (45mm,-21mm) {SHARP BOUNDS THAT ABSTAIN};
+  \end{scope}
+  % three verdict panels
+  \begin{scope}[shift={([yshift=-170mm]current page.north)}]
+    \node[draw=navy,line width=1pt,fill=white!60!cream,text width=52mm,minimum height=42mm,anchor=north,align=left,font=\sffamily\small] (n1) at (-60mm,0)
+      {{\display\color{dusk}\large NOT NEW ALONE}\\[1.5mm]
+       \color{dusk}\sout{proof-carrying code}\\ \sout{independent kernels}\\ \sout{mutation testing}\\ \sout{\v{C}ech cohomology}\\ \sout{enriched Kan extensions}\\ \sout{abstention}};
+    \node[draw=red,line width=1.6pt,fill=navy,text width=52mm,minimum height=42mm,anchor=north,align=left,font=\sffamily\small] (n2) at (0,0)
+      {{\display\color{gold}\large THE DIFFERENTIATOR}\\[1.5mm]
+       \color{cream}All of them in one stack, each guarding the others: exact certificates, two kernels, planted-fault gates, witnesses of global impossibility, and sharp bounds that abstain.};
+    \node[draw=navy,line width=1pt,fill=white!60!cream,text width=52mm,minimum height=42mm,anchor=north,align=left,font=\sffamily\small] (n3) at (60mm,0)
+      {{\display\color{red}\large NOT YET PROVEN}\\[1.5mm]
+       \color{ink}$\circ$ a composition theorem for the whole pipeline\\[0.5mm]
+       $\circ$ superiority in a head-to-head run\\[0.5mm]
+       $\circ$ novelty against an exhaustive prior-art search};
+  \end{scope}
+  % evidence strip
+  \begin{scope}[shift={([yshift=-232mm]current page.north)}]
+    \node[font=\display\large,text=red] at (0,9mm) {THE EVIDENCE, AS REPORTED};
+    \foreach \i/\n/\lab in {0/{19\,/\,19}/valid certificates accepted,1/{185\,/\,185}/corruptions caught,2/{445\,/\,445}/gate cases as expected (G0),3/{0\,/\,3{,}450}/wrong certificates through (self-test),4/{8{,}813}/mutants killed or argued equivalent}{
+      \node[font=\display\fontsize{20}{20}\selectfont,text=navy] at ({(\i-2)*36mm},0) {\n};
+      \node[font=\sffamily\scriptsize,text=ink,text width=32mm,align=center] at ({(\i-2)*36mm},-7mm) {\lab};}
+    \node[font=\sffamily\tiny,text=dusk] at (0,-13mm) {Separate suites: counts of coverage, not accuracy, and never to be added. Sources in Exhibit E.};
+  \end{scope}
+
+  % bottom band
+  \fill[red] ([yshift=26mm]current page.south west) rectangle ([yshift=14mm]current page.south east);
+  \node[font=\display\large,text=cream] at ([yshift=20mm]current page.south) {QUIS CUSTODIET IPSOS CUSTODES? \quad\textbullet\quad NIHIL SINE PROBATIONE.};
+  \node[font=\sffamily\scriptsize,text=navy,align=center] at ([yshift=8.5mm]current page.south)
+    {Review v0.7 \textbullet\ 24 Dec 2026 \textbullet\ subject: Custodiet Scientiam v0.1.9 \textbullet\ prepared with Claude (AI assistant) for Sam Leizerman \textbullet\ not an independent audit or a patentability opinion};
+\end{tikzpicture}
+\null\newpage
+
+% =================================================================================================
+\begin{tcolorbox}[colback=cream!60!white,colframe=navy,boxrule=0.8pt,arc=1mm,left=3mm,right=3mm]
+{\small\phantomsection\label{disclosure}\textbf{What this document is.} This review does several jobs at once: a comparison with public work, a summary of the project for readers outside formal methods, and a record of what has been tested so far. That is deliberate. The work it describes spans all three, and the field manual carries the full technical account. The text was compiled by an AI assistant (Claude, Anthropic) at the author's direction, from the project's code, run records and earlier editions, and gathers in one place what the author set out to learn. The prose is not the evidence. Proofs are re-checked by Lean's kernel and by an independent checker, computations are re-run by the gates, and the counts and timings quoted come from run records, signed ones for the release runs. Where the text and those records disagree, the records govern, and the difference is corrected as an erratum.}
+\end{tcolorbox}
+
+{\small\textbf{Reading paths.} The review reads front to back. The lettered links at the foot of every page are optional shortcuts for five kinds of reader: \textbf{M} program manager (DARPA style), \textbf{C} applied category theorist, \textbf{P} physicist, \textbf{G} computational social science and game theory, \textbf{R} risk and decision science. Each letter jumps to that reader's next stop, and each stop ends with a recap footnote summarizing, for that reader, what the exhibit held.}
+
+\exhibit{0}{The brief: what moved since v0.6}\phantomsection\label{nov:ex0}
+
+\pullquote{Since v0.6 the stack learned collective decisions, signs and images, and v0.1.9 was published
+after its signed run had passed. It still cannot read a paper. That is the v0.2 job.}
+
+{\small Three labels, used strictly. \textbf{Released}: in a published version, and the checks named with it ran on that content. \textbf{Planned}: nothing in it is claimed. \textbf{Open}: known not to be covered.}
+
+\sub{Released}
+\begin{itemize}[leftmargin=5mm]
+  \item \textbf{v0.1.8.1} (18 December 2026): collective decision, coalitions, minimal infeasibility, moderation and marginal problems, with Arrow's base case for three voters and three alternatives closed in Lean on the standard axioms. Its signed run, held after publication, was refused by the release policy for one tool certificate.
+  \item \textbf{v0.1.8.3} (19 December 2026): a plain install that works without a clone, and a G3 that checks each declaration once. Published on the owner's sign-off, not on a signed run. It replaced v0.1.8.2, published in error the same day and withdrawn.
+  \item \textbf{v0.1.9} (24 December 2026): the signed release run passed first, and publication followed.
+  \begin{itemize}[leftmargin=5mm]
+    \item \textbf{The chain.} An independent Rust re-check for all 52 claim specs, advisory; reuse keys that follow the real imports; certificates stored as they are made; a check at publication that refuses files of another version; a ledger that records an override before it runs (shipped, not yet installed for use).
+    \item \textbf{Signs.} For a stated table of relabelings: whether one common reading exists, and whether two histories carry a reading alike; when a message can carry information; what a few observations force about the effect of exposure; whether a strategy resists every small group that plays differently.
+    \item \textbf{Images.} How far the output of a chain of stages can lie from the ideal; the best split of an error budget, or a set of stages that cannot be met together, from which no stage can be dropped; whether tiles put an image together; when pairwise registrations fit one common frame.
+    \item \textbf{Legal pairs.} Seven ideas of legal procedure stated beside their exact counterparts, among them burden of proof and the fail-closed rule. Not legal advice.
+  \end{itemize}
+\end{itemize}
+
+\sub{The release run of v0.1.9, 24 Dec 2026}
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{30mm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{32 / 32} & deciding steps passed, exit 0, signed with the release key, on commit \texttt{6cd8b6d}; one more step is recorded and does not decide \\
+\textbf{32 / 32} & attacks in the catalog refused for their named reasons \\
+\textbf{445 / 445} & planted cases handled as expected by G0, in 23 groups: the nine gates and 14 other checks \\
+\textbf{83 / 83} & challenge statements proved as stated against the owner-signed lock \\
+\textbf{12 / 12} & signed tool certificates accepted by G8 \\
+\textbf{8{,}813 / 8{,}813} & mutants of the certificate tooling killed, or argued equivalent in writing \\
+\textbf{7{,}915 + 174} & tests passed: the suite under the runtime type checker, and the tests that run Lean \\
+\bottomrule
+\end{tabularx}}
+\textbf{The run was warm.} G3 reused signed certificates of earlier replays in both kernels and replayed nothing anew. The
+v0.1.8 release battery was cold. A cold release run is planned for v0.2.
+
+\sub{Open}
+\begin{itemize}[leftmargin=5mm]
+  \item No real slide was used: the image corpus is synthetic, 13 entries.
+  \item The persuasion examples are constructed; no published claim is judged.
+  \item When G3 reuses a whole unit, it does not notice a stored certificate file that is missing or altered. This was found by reading the code after the release. All 65 files in question were then hashed and match the signed ledger; the repair belongs to the next version.
+\end{itemize}
+
+\sub{Planned}
+\begin{itemize}[leftmargin=5mm]
+  \item \textbf{v0.1.10, the rest of the Cert Library of Alexandria.} A first interface for an AI agent writing a paper or code, \texttt{custodiet api} (search, get, validate, re-check, check), ships in v0.1.9. Planned: stored certificates addressable by content, and a check of a draft's citations and numbers before the gates run; and abduction as a certified step, where the elements of an explanation must hold jointly.
+  \item \textbf{Certificate composition.} A verified result becomes an admissible input to the next computation, carrying its assumptions, dependencies, scope and provenance. Scope never widens, assumptions accumulate, trust is the weakest link, provenance is transitive.
+  \item \textbf{v0.2, the public alpha.} An arXiv paper goes in; every checkable claim comes back as verified, refuted, not extracted or out of scope, with the coverage stated, not hidden.
+  \item \textbf{After v0.2}: nonlinear optimization and dynamics, and the higher-order games on the horizon (Exhibit G).
+\end{itemize}
+
+\pathrecap{\pathfn{M}{What changed: v0.1.9 is published after a passing signed run and adds checks for signs, images and legal procedure; reading papers is the v0.2 job.}{nov:exA}\textsuperscript{,}\pathfn{R}{Status in three strict labels: released (the named checks ran), planned (nothing is claimed) and open (known not to be covered), with one gap found after the release.}{nov:exA}}
+\exhibit{A}{The judgment, and what it rests on}\phantomsection\label{nov:exA}
+
+\pullquote{The strongest claim is not another proof assistant. It is a scientific assurance architecture
+that joins exact certificates, independent replay, adversarial tests of the gates themselves, witnesses of
+global impossibility, and certified limits on inference.}
+
+\sub{The doctrine: minimal-to-zero trust expeditionary mathematics}
+\emph{Minimal-to-zero trust.} The producer of a result is treated as the adversary. Nothing it says is believed
+until an exact certificate or a kernel replay stands behind it, and what must still be trusted is held to the
+short list in the threat model below.
+
+\emph{Expeditionary.} The work goes into unmapped ground quickly and traveling light. First comes the rope
+bridge: cheap, exact, machine-checked certificates, a witness that local results can or cannot be glued
+(Exhibit C1), and bounds that say whether the data settle the question at all (Exhibit C2). Those answer the
+expensive question early: is there anything on the far side? Only then is the concrete poured, as a full
+formal proof, and only where the rope bridge has shown there is somewhere to go. A witness of global
+impossibility is the cheapest way to avoid a concrete bridge to nowhere.
+
+The rope bridge is light, not loose. Every strand is load-tested: certificates are checked exactly, and the
+gates that check them are themselves attacked with planted faults on every full battery (Exhibit D).
+
+\pullquote{Build the rope bridge so that you don't waste the concrete on a bridge to nowhere.}
+
+\sub{Not new in isolation}
+Every ingredient has precedents: proof-carrying computation, independent proof kernels, mutation testing,
+\v{C}ech and simplicial cohomology, enriched Kan extensions, and abstaining classifiers. The review does not
+credit Custodiet Scientiam with inventing any of them, and no presentation of it should.
+
+\sub{Candidate differentiation}
+One project holds, under one release discipline: exact certificates replayed by two independent kernels (in a warm run through signed certificates of earlier replays);
+constructive evidence that local results glue into a global one, or a witness that they cannot; sharp bounds
+over every admissible extension of partial data, with abstention when the bounds straddle the question; and
+a gate battery that is itself attacked with planted faults on every full battery.
+
+\sub{What remains unproven}
+\begin{itemize}[leftmargin=5mm]
+  \item \textbf{Composition.} No theorem yet says that a pipeline of individually checked steps yields a checked whole.
+  \item \textbf{Comparison.} No head-to-head run against the tools of Exhibit B has been done.
+  \item \textbf{Priority.} No exhaustive literature or patent search has been done.
+\end{itemize}
+
+\sub{The threat model}
+Every claim in this file is relative to the following split.
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.3\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\sffamily\bfseries Adversary controls & the producer of every result; the certificate files, including their sha256 (which can be re-sealed after an edit); the statements submitted for checking. \\
+\sffamily\bfseries Trusted & the Lean 4 kernel and the independent kernel nanoda (G3 replays the library and every certificate in the target's certificate folders, with their closures, in both; a warm run takes signed certificates of earlier replays); exact rational arithmetic (\texttt{fractions.Fraction}, python-flint); the pinned toolchain (G7). \\
+\sffamily\bfseries Watched, not trusted & the gate code itself: G0 runs planted cases against every gate on every full battery, and a release run refuses to start without it. \\
+\sffamily\bfseries Out of scope today & whether a formal statement says what its prose claims (adjudicated by people; since v0.1.8 the adjudicated statement is frozen as an owner-signed challenge statement, and G4 checks every proof against it). \\
+\bottomrule
+\end{tabularx}
+
+\sub{The gates, as the registry names them}
+{\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\sffamily\bfseries G0 & test the gates themselves & \sffamily\bfseries G5 & certificates (acceptance and corruption suite) \\
+\sffamily\bfseries G1 & forbidden tokens & \sffamily\bfseries G6 & exact Python re-checks \\
+\sffamily\bfseries G2 & axioms and unsafe code & \sffamily\bfseries G7 & pinned versions \\
+\sffamily\bfseries G3 & independent kernel replay & \sffamily\bfseries G8 & tools used in scope \\
+\sffamily\bfseries G4 & every cited result exists & & \\
+\bottomrule
+\end{tabularx}}
+Names and numbers are those of \texttt{steps.toml} in the released v0.1.9.
+
+\pathrecap{\pathfn{M}{The claim in one line: the value is an assurance architecture (exact certificates, independent replay, tested gates, impossibility witnesses, limits on inference), not another proof assistant.}{nov:exD}\textsuperscript{,}\pathfn{C}{The doctrine: the producer is treated as the adversary; cheap exact certificates come first, and full formal proofs only where they lead somewhere.}{nov:exB}\textsuperscript{,}\pathfn{P}{Why it matters for physics: a witness of global impossibility shows that local results cannot fit together before effort goes into a global proof.}{nov:exB}\textsuperscript{,}\pathfn{G}{The judgment: certified limits on inference and witnesses of impossibility sit inside one assurance architecture.}{nov:exC}\textsuperscript{,}\pathfn{R}{The threat model: the producer is the adversary, and what must still be trusted is kept to a short, listed set.}{nov:exC}}
+\exhibit{B}{What the state of the art already does}\phantomsection\label{nov:exB}
+
+Representative tools, chosen for close overlap. The matrix records only what the cited sources document:
+a blank is ``not documented in the sources reviewed'', never a claim that the tool lacks the feature.
+
+\begin{center}\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{47mm}ccccccc@{}}
+\toprule
+& \rotatebox{70}{\sffamily Lean Comparator [1]} & \rotatebox{70}{\sffamily QED\_LEAF [2]} & \rotatebox{70}{\sffamily LeanCert [3]}
+& \rotatebox{70}{\sffamily Proof-Carrying Science [4]} & \rotatebox{70}{\sffamily Sheaf methods [5,6]} & \rotatebox{70}{\sffamily DoWhy, PC tests [7,8]}
+& \rotatebox{70}{\sffamily\bfseries\color{red} Custodiet v0.1.9} \\ \midrule
+statement matching, protected specs & \dyes & \dyes & \dunk & \dpart & \dunk & \dunk & \dyes \\
+independent replay of proofs & \dyes & \dpart & \dpart & \dyes & \dunk & \dunk & \dyes \\
+attack fixtures against the checker & \dunk & \dyes & \dunk & \dpart & \dunk & \dunk & \dyes \\
+formally proved release policy & \dunk & \dyes & \dunk & \dpart & \dunk & \dunk & \dyes \\
+exact numeric or symbolic certificates & \dunk & \dunk & \dyes & \dyes & \dunk & \dunk & \dyes \\
+signed packages and receipts & \dunk & \dpart & \dunk & \dyes & \dunk & \dunk & \dyes \\
+local-to-global consistency & \dunk & \dunk & \dunk & \dunk & \dyes & \dunk & \dyes \\
+causal identification & \dunk & \dunk & \dunk & \dunk & \dunk & \dyes & \dno \\
+sharp bounds with abstention & \dunk & \dunk & \dpart & \dunk & \dunk & \dunk & \dyes \\
+\bottomrule
+\end{tabular}\\[1mm]
+{\footnotesize \dyes\ documented \quad \dpart\ partial \quad \dno\ not provided \quad \dunk\ not documented in the sources reviewed\\ The mark for causal identification rests on DoWhy [7] alone.}
+\end{center}
+
+{\small\textbf{Corrected since v0.6.} The current pages of the tools contradict eight marks that v0.6 gave as ``not documented''. One is now
+``documented'' and seven are ``partial'': QED\_LEAF replays with the external checkers its profile lists, and can sign its
+certificates; LeanCert exports results for a rebuild by a kernel, and reports an inconclusive outcome beside its proved
+bounds, without a proof that they are attained; Proof-Carrying Science has exact certificates in its experimental
+research part, a Lean theorem on what an accepted archive guarantees (assuming that its signatures cannot be forged, and trusting the Python handoff), and diagnostic cases with a forged proof and with a changed goal.
+Whether each came after 15 December or was missed then is not known.}
+
+\sub{Positioning, tool by tool}
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{30mm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Lean Comparator & Overlaps G1 to G4, and is now part of Lean itself (\texttt{lake comparator}). Custodiet adds domain certificates and a scientific verification procedure around them. \\
+QED\_LEAF & The closest rival at the gate level, with a formally proved decision policy. Since v0.1.8 Custodiet's release decision is also compiled from Lean, so the function its theorems are about is the code that decides; while it was a spike, those theorems found four places where the runner broke the stated rule, all now closed. A release refuses any waived gate, and any other run with waivers exits 4. \\
+LeanCert & Certified numerical bounds, roots, integrals and global optimization bounds are established there. Custodiet's emphasis is scientific audit, structural obstructions, and linear programs and games with exact witnesses. \\
+Proof-Carrying Science & The closest rival in scientific packaging, with signatures, receipts and a Lean theorem on what an accepted archive guarantees, assuming that its signatures cannot be forged and trusting the Python handoff. Since v0.1.8 Custodiet signs its tool certificates, run reports, receipts and declaration certificates too, with keys scoped to what each may sign. \\
+Sheaf methods, Robinson & Gluing is established. The narrower distinction is Custodiet's exact witness replayed in a kernel, and its group-valued (non-commuting) examples. \\
+DoWhy & Identifies and refutes causal effects; Custodiet does not. A companion engine, DoWOPRCalc, is planned to supply certified identification (Exhibit G). \\
+\bottomrule
+\end{tabularx}}
+
+\sub{Prior work on what v0.1.9 added}
+A targeted search on 24 December 2026 (32 searches) looked for the closest public work in five areas. Most entries were read
+as abstracts or project pages, not as full papers. ``Not found'' means not found in a search of this size.
+
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{26mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{42mm}@{}}
+\toprule
+\sffamily\bfseries Area & \sffamily\bfseries What exists already & \sffamily\bfseries Not found in this search \\ \midrule
+Image error budgets & A bound on the rounding noise of a radar imaging program, verified in Coq [14]; verified checkers for certificates of roundoff error [15]; range analysis of image pipelines stage by stage [16]. & A machine-checked budget for a whole-slide imaging chain. \\
+Registrations and readings & Certificates that a synchronization of relative poses is globally optimal [17]; cohomology used to remove loop errors of pairwise registrations [18]; the meaning of a discourse as sheaf gluing [19]. & A proof-assistant treatment of the loop consistency of registrations. \\
+Games & A broad game theory library in Lean 4 [20]; a chain of Lean proofs to the existence of mixed equilibria [21]. The libraries were not inspected file by file, so nothing is said here about evolutionary stability. & A formalization dedicated to signaling games. \\
+Legal procedure & Lean applied to United States civil procedure [22]; assurance cases in Isabelle [23]. Formal models of burden of proof and admissibility have a long literature in AI and law, which this review did not read. & A proof-assistant model of appeals. \\
+Release records & Append-only transparency logs [24, 25] and audit samples drawn from a public beacon after the rule is published [26]. & The override ledger and the beacon driver apply these practices; they do not introduce them. \\
+\bottomrule
+\end{tabularx}}
+
+
+\pullquote{The invention of verified computation, multi-kernel release gates, sheaf inference or audit logs is not the claim.
+The claim is the architecture, and what its joint guarantees buy.}
+
+% =================================================================================================
+\pathrecap{\pathfn{C}{How the closest tools compare (Lean Comparator, QED\_LEAF, LeanCert, proof-carrying science, sheaf methods, causal tools), feature by feature, with eight marks corrected since v0.6, and the closest prior work on what v0.1.9 added.}{nov:exC}\textsuperscript{,}\pathfn{P}{Where existing verification tools stop, compared feature by feature.}{nov:exC}}
+\exhibit{C}{From proof to warranted inference}\phantomsection\label{nov:exC}
+
+\sub{C1. Global impossibility, with an explicit witness}
+\emph{In plain words:} several local results can each be correct and still fail to fit together into one
+global result, the way three road segments can each be straight and still not close into a triangle on a map.
+Custodiet does not just report the failure; it hands over a short certificate that proves it, and the kernel checks the certificate.
+
+\begin{center}\triangles{1.05}\end{center}
+
+\emph{Under the hood:} a single vector that the gluing equations cannot get past, the same trick as a Farkas
+certificate in linear programming, checked by the kernel in exact arithmetic (field manual, technical part).
+
+\sub{C2. Sharp bounds, and abstention as an answer}
+\emph{In plain words:} from a few observations and one stated assumption (``the response cannot change faster
+than the distance allows''), Custodiet computes the band that every world consistent with both must lie in.
+If the whole band clears the threshold, it answers; if the band straddles it, it says so and abstains,
+instead of guessing.
+
+\begin{center}\kanchart{3.2cm}{0.95cm}{\footnotesize}\end{center}
+
+\emph{Under the hood:} the two walls are the greatest and least admissible extensions of the data, proved in
+\texttt{KanBounds.lean} and re-checked in exact arithmetic. A tie with the threshold abstains.
+
+\sub{C3. Optimization and games, with receipts}
+\emph{Linear programs (F1).} ``The best achievable value is 7/2'' comes with a dual solution that proves nothing beats
+it; ``impossible'' comes with a Farkas witness; ``unbounded'' comes with a ray. The kernel checks the receipt, and
+a second route recomputes the answer without ever reading it.
+
+\emph{Games (F2).} ``Nobody gains by deviating'' is checked deviation by deviation. ``No pure equilibrium exists''
+names, for every profile, the player who would walk. And when a payoff is only known to lie in a range, the
+verdict is the same three-valued one as above: accept if the profile holds for every payoff in the box, reject
+if for none, abstain otherwise.
+
+\pullquote{A computer can be wrong about an equilibrium. A certificate cannot be wrong about it and still pass.}
+
+\sub{C4. Signs and images: the same two ideas in new places}
+\emph{Gluing.} Local readings of a sign, or pairwise registrations of images, are road segments again. For a stated
+table, v0.1.9 decides whether one common reading or one common frame exists, and when it does not, names what
+stands in the way. The table is an input: no certificate says what a sign means.
+
+\emph{Bounds.} A chain of image stages gets an error bound from each stage's own error and amplification, with the
+verdict pass, fail or abstain. When a budget cannot be met, the answer is a set of stages that cannot be met
+together, from which no stage can be dropped. The errors of the stages are inputs too.
+
+% POSTER 2: abstention
+% =================================================================================================
+\afterpage{\thispagestyle{empty}% the poster takes the next full page; the text keeps flowing up to it
+\begin{tikzpicture}[remember picture,overlay]
+  % art: art/abstain_2x.png (FLUX.1-schnell seed 2, Real-ESRGAN x2; art/runs.jsonl). No lettering in the art.
+  \node[inner sep=0,anchor=north west] at (current page.north west) {\includegraphics[width=\paperwidth,height=\paperheight]{art/abstain_2x.jpg}};
+  \draw[gold,line width=3pt] ([xshift=9mm,yshift=-9mm]current page.north west) rectangle ([xshift=-9mm,yshift=9mm]current page.south east);
+  \node[anchor=north,align=center] at ([yshift=-17mm]current page.north)
+    {\display\color{cream}\fontsize{36}{36}\selectfont “I DON’T KNOW”\\[3mm]
+     \display\color{gold}\fontsize{36}{36}\selectfont IS A CERTIFIED ANSWER.};
+  \node[anchor=north,fill=navy,fill opacity=0.85,text opacity=1,inner sep=2.5mm,text width=150mm,align=center,font=\sffamily,text=cream] at ([yshift=-55mm]current page.north)
+    {Two observations. One stated assumption. Every admissible world lies between the two walls.
+     Where the band clears the line, Custodiet answers. Where it straddles the line, it abstains, and proves that it had to.};
+  \node[anchor=north,fill=cream,fill opacity=0.95,text opacity=1,draw=gold,line width=1.6pt,inner sep=3mm,rounded corners=2mm] at ([yshift=-80mm]current page.north)
+    {\kanchart{2.9cm}{0.95cm}{\footnotesize}};
+  \stampnode{([xshift=-40mm,yshift=-84mm]current page.north east)}{8}{red}{EQUALITY ABSTAINS}
+  % the rule, at the watchman's feet
+  \node[anchor=south,fill=navy,fill opacity=0.9,text opacity=1,draw=gold,line width=1pt,inner sep=3mm,text width=172mm,align=center]
+    at ([yshift=31mm]current page.south)
+    {{\sffamily\color{cream}$U(x) = \min_p f(p) + d(p,x)$ \qquad $L(x) = \max_p f(p) \mathbin{\dot-} d(x,p)$}\\[0.5mm]
+     {\sffamily\scriptsize\color{cream}greatest and least admissible extensions \textbullet\ proved in \texttt{KanBounds.lean} \textbullet\ re-checked in exact arithmetic}\\[2mm]
+     \begin{tabular}{@{}c@{\hspace{3mm}}l@{}}
+       \colorbox{gold}{\makebox[26mm]{\display\color{ink}ACCEPT}} & {\sffamily\small\color{cream}when $\tau < L(x)$: every admissible world clears the line}\\[1mm]
+       \colorbox{red}{\makebox[26mm]{\display\color{cream}REJECT}} & {\sffamily\small\color{cream}when $U(x) < \tau$: no admissible world reaches it}\\[1mm]
+       \colorbox{dusk}{\makebox[26mm]{\display\color{cream}ABSTAIN}} & {\sffamily\small\color{cream}otherwise, including $\tau = L(x)$ or $\tau = U(x)$}
+     \end{tabular}};
+  \fill[red] ([yshift=26mm]current page.south west) rectangle ([yshift=14mm]current page.south east);
+  \node[font=\display\large,text=cream] at ([yshift=20mm]current page.south) {NIHIL SINE PROBATIONE.};
+\end{tikzpicture}
+\null\clearpage}
+
+% =================================================================================================
+\pathrecap{\pathfn{C}{Gluing failures certified by an explicit witness, and inference bounds as the greatest and least admissible extensions of the data, with abstention when the band straddles the threshold.}{nov:exD}\textsuperscript{,}\pathfn{P}{Local results that cannot be glued into a global one, certified by an exact witness, and bounds that say whether the data settle a question at all.}{nov:exE}\textsuperscript{,}\pathfn{G}{Deciding from limited data: from a few observations and one stated assumption, a band that every consistent world lies in, and an answer only when the whole band clears the threshold.}{nov:exD}\textsuperscript{,}\pathfn{R}{Abstention as an answer: a verdict is given only when every world consistent with the evidence agrees; otherwise the system says so instead of guessing.}{nov:exE}}
+\exhibit{D}{One certificate, end to end}\phantomsection\label{nov:exD}
+
+A certificate that a $4\times4$ rational matrix $A$ is singular, from \texttt{python/examples/singular.json}.
+The producer is untrusted; it supplies the matrix and a witness $x \neq 0$ with $Ax = 0$.
+
+\begin{filecard}{THE CERTIFICATE (abridged)}
+\small\ttfamily
+\{"schema": "custodes.cert/1", "spec\_id": "Q.singular", "field": "Q",\\
+\ "data": \{"A": [["2","-1/3","4","0"], ["1","5","-2","7/2"],\\
+\phantom{\ "data": \{"A": [}["0","1","1","-1"], ["0","-13/6","7","-13/2"]],\\
+\phantom{\ "data": \{}"x": ["-207","6","104","110"]\},\\
+\ "sha256": "ab89dd48...4061f82"\}
+\end{filecard}
+
+\begin{enumerate}[leftmargin=6mm]
+  \item \textbf{Validate.} Schema and spec known; every scalar a canonical rational string; shapes right; $x \neq 0$. A float, a \texttt{"2/4"}, a ragged row or a stale hash is refused here, before any kernel runs.
+  \item \textbf{Check.} The data enter a fixed Lean template as literals, and the kernel decides $Ax = 0$. It does: every row gives exactly $0$.
+  \item \textbf{Replay.} G3 replays the accepted proof in Lean's kernel and in nanoda.
+  \item \textbf{Attack.} G5 forges it. Change $x_0$ from $-207$ to $-206$ and re-seal the sha256, so the file looks perfectly valid. Now $Ax = (2, 1, 0, 0) \neq 0$, and the kernel rejects it. A forgery that only a careful reader would catch is caught by arithmetic.
+\end{enumerate}
+
+\begin{tcolorbox}[colback=cream!60!white,colframe=red,boxrule=1pt,arc=1mm,left=3mm,right=3mm]
+\small\textbf{A lesson from the record.} The first, unaimed version of this attack changed an entry of $A$ in a
+column where the witness was $0$. That left $Ax = 0$ true; the kernel correctly accepted, and G5 flagged the run.
+The fault was in the corruption, not the checker. Corruptions are now aimed so that each one falsifies the
+claim (\texttt{docs/P1\_REPORT.md}).
+\end{tcolorbox}
+
+% =================================================================================================
+% POSTER 3: who guards the guards
+% =================================================================================================
+\afterpage{\thispagestyle{empty}% the poster takes the next full page; the text keeps flowing up to it
+\begin{tikzpicture}[remember picture,overlay]
+  % art: art/guards_2x.png (FLUX.1-schnell seed 2, Real-ESRGAN x2; art/runs.jsonl). No lettering in the art.
+  \node[inner sep=0,anchor=north west] at (current page.north west) {\includegraphics[width=\paperwidth,height=\paperheight]{art/guards_2x.jpg}};
+  \node[anchor=north west,align=left] at ([xshift=14mm,yshift=-10mm]current page.north west)
+    {\display\color{cream}\fontsize{36}{36}\selectfont WHO GUARDS\\[2mm]\display\color{gold}\fontsize{36}{36}\selectfont THE GUARDS?};
+  \fill[red] ([yshift=-44mm]current page.north west) rectangle ([yshift=-45.5mm,xshift=100mm]current page.north west);
+  % the forgery
+  \node[anchor=north west,draw=navy,line width=1.4pt,fill=white!50!cream,inner sep=3.5mm,text width=78mm,font=\ttfamily\small]
+    (cert) at ([xshift=14mm,yshift=-68mm]current page.north west)
+    {{\display\normalsize\color{navy} THE FORGERY}\\[2mm]
+     "spec\_id": "Q.singular"\\
+     "x": [\textcolor{red}{\sout{"-207"}}\ \textcolor{red}{\textbf{"-206"}}, "6", "104", "110"]\\[1mm]
+     "sha256": \textcolor{red}{re-sealed}\\[2mm]
+     {\sffamily looks valid \textbullet\ hash checks \textbullet\ schema checks}};
+  \node[anchor=north east,draw=gold,line width=1.4pt,fill=navy,inner sep=3.5mm,text width=54mm,text=cream,font=\sffamily]
+    (kern) at ([xshift=-14mm,yshift=-68mm]current page.north east)
+    {{\display\normalsize\color{gold} THE KERNEL}\\[2mm]
+     $Ax = (2,\,1,\,0,\,0)$\\[1mm]
+     $\neq 0$\\[2mm]
+     \small arithmetic, not opinion};
+  \draw[red,line width=2pt,-{Stealth[length=4mm]}] (cert.east) -- (kern.west);
+  \stampnode{([xshift=-34mm,yshift=-108mm]current page.north east)}{-9}{red}{REJECTED}
+  % the tallies and the lesson
+  \fill[navy,opacity=0.88] ([xshift=14mm,yshift=-118mm]current page.north west) rectangle ([xshift=-14mm,yshift=-172mm]current page.north east);
+  \begin{scope}[shift={([yshift=-128mm]current page.north)}]
+    \foreach \i/\n/\lab in {0/{185\,/\,185}/corruptions planted and caught,1/55/re-sealed forgeries rejected by the kernel,2/130/structural faults refused before it,3/{445\,/\,445}/{cases planted in front of the gates, all handled by G0}}{
+      \node[font=\display\fontsize{22}{22}\selectfont,text=gold] at ({(\i-1.5)*44mm},0) {\n};
+      \node[font=\sffamily\scriptsize,text=cream,text width=38mm,align=center] at ({(\i-1.5)*44mm},-8mm) {\lab};}
+  \end{scope}
+  \node[anchor=north,text width=170mm,align=center] at ([yshift=-146mm]current page.north)
+    {{\display\large\color{cream}A CHECKER THAT HAS NEVER BEEN CAUGHT FAILING HAS NEVER BEEN TESTED.}\\[1mm]
+     {\sffamily\scriptsize\color{cream}So every full battery attacks the gates. G0 plants known faults in front of each gate; if one gets through,
+      the battery fails, and a release run stops there. Totals from the release run of 24 Dec 2026; the 55 and 130 split from \texttt{docs/P1\_REPORT.md}.}};
+  % the seven faults, below the forger
+  \fill[navy,opacity=0.9] ([xshift=14mm,yshift=-226mm]current page.north west) rectangle ([xshift=-14mm,yshift=-266mm]current page.north east);
+  \node[font=\display,text=gold] at ([yshift=-233mm]current page.north) {SEVEN OF THE FAULTS G0 PLANTS IN FRONT OF G5};
+  \foreach \i/\t in {0/wrong result,1/stale hash,2/float,3/unknown spec,4/malformed JSON,5/no certificates,6/{valid plus corruptions}}{
+    \pgfmathsetmacro{\row}{int(\i/4)}\pgfmathsetmacro{\col}{\i-4*\row}
+    \node[fill=cream,text=navy,font=\sffamily\bfseries\small,rounded corners=1mm,minimum width=40mm,minimum height=7.5mm]
+      at ($([yshift=-244mm]current page.north)+({(\col-1.5)*44mm+\row*22mm},{-\row*10mm})$) {\t};}
+  \fill[red] ([yshift=26mm]current page.south west) rectangle ([yshift=14mm]current page.south east);
+  \node[font=\display\large,text=cream] at ([yshift=20mm]current page.south) {QUIS CUSTODIET IPSOS CUSTODES?};
+\end{tikzpicture}
+\null\clearpage}
+
+% =================================================================================================
+\pathrecap{\pathfn{M}{One certificate walked from submission to release: validated, decided by the kernel, replayed, then forged by the gates and caught.}{nov:exE}\textsuperscript{,}\pathfn{C}{The certificate pattern on a small case: an untrusted witness, a fixed Lean template, and the kernel deciding an exact equation.}{nov:exH}\textsuperscript{,}\pathfn{G}{What a certificate is in practice: the producer is untrusted, the check is exact, and a forged answer is rejected.}{nov:exG}}
+\exhibit{E}{The evidence ledger}\phantomsection\label{nov:exE}
+
+Reported counts from distinct suites. They measure coverage, not accuracy or speed, and are not independent
+statistical trials: they must not be added. Unless a row says otherwise, the figures come from the signed release run
+of v0.1.9 on 24 December 2026 (commit \texttt{6cd8b6d}).
+
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{24mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{33mm}@{}}
+\toprule
+\sffamily\bfseries Count & \sffamily\bfseries What was planted or checked & \sffamily\bfseries Source \\ \midrule
+\textbf{19 / 19} accepted & G5 on \texttt{targets/custodes.toml}: 11 worked examples plus 8 seeded generated certificates ($n = 3$ to $6$). & G5 log \\
+\textbf{185 / 185} caught & 55 value corruptions, re-sealed so only the mathematics is wrong, all rejected by the kernel; 130 structural corruptions, all refused before it. & G5 log; split from P1\_REPORT.md \\
+\textbf{445 / 445} as expected & G0 fixtures in 23 groups, the nine gates and 14 other checks (G0 itself 6, G1 14, G2 25, G3 14, G4 47, G5 22, G6 20, G7 12, G8 34, POLICY 21, RECEIPT 6, SANDBOX 5, ATTACKS 6, ALEXANDRIA 25, DECLCERT 8, DECLLEDGER 23, REUSE 13, PREFLIGHT 76, TIMEOUT 5, FAMCHECK 21, FAMSCOPE 22, PASSLEDGER 11, WORKSPACE 9). & G0 log \\
+\textbf{0 / 3{,}450} through & The self-test: 3,585 corrupted copies of 53 bundled certificates. 3,450 of them are wrong, and none was accepted; the other 135 still state a true claim and count, with the 53 originals, among the 188 that must be accepted. No false alarm. & self-test log \\
+\textbf{8{,}813 / 8{,}813} & Mutation testing of the certificate tooling: 8,736 mutants killed, 77 argued equivalent with a written reason. & mutmut log \\
+\textbf{67} and \textbf{677} & F2: exact re-checks that decide each game claim without reading the witness; and the claims of all families that Z3 decides on its own. & G6 and Z3 logs \\
+\textbf{25 / 25} steps & The v0.1.8 release battery, 17 December 2026: cold, on commit \texttt{27144f0}. It is the last release run that was both cold and passed: the signed run of v0.1.8.1 a day later was also cold, and its G3 passed, but G8 refused one tool certificate. & release battery log, 17 Dec 2026 \\
+\textbf{2{,}598} clean & Generated claims, $n = 1$ to $6$: every producer claim re-checked in SymPy; a planted producer bug gave 43 failures when it was tried on 13 December. & G6 log; P1\_REPORT.md for the planted bug \\
+\textbf{13 / 13} & The synthetic image corpus, end to end; and 653 exact re-checks of the two imaging specs. & imaging and G6 logs \\
+\bottomrule
+\end{tabularx}}
+
+\sub{Tested scope so far: what the self-test covers}
+The self-test (\texttt{custodiet selftest}, protocol in \texttt{docs/SELFTEST.md}) is a blind taste test
+with planted mistakes. Its reach is the tested scope, and nothing beyond it is claimed.
+\begin{itemize}[leftmargin=5mm,itemsep=1pt,topsep=2pt]
+  \item \textbf{53 bundled certificates:} 11 of exact algebra (rational and Gaussian rational matrices, and a finite monoid); 4 linear programs (F1); 18 finite games (F2), including correlated equilibria, a zero-sum value and three interval games (accept, reject, abstain); and 20 of later families: voting 7, marginal problems 5, coalitions 2, moderation 2, SAT refutations 2, imaging 2.
+  \item \textbf{Fault families:} integrity, numeric, type, encoding, shape, schema and semantic, almost all re-sealed so the checker cannot lean on the hash; for two-player games, the players' tables exchanged and the matrix transposed.
+  \item \textbf{Layers:} \emph{validate} refuses every malformed certificate; \emph{re-check} never contradicts a correct one; \emph{check} (the Lean kernel) accepts every true claim and refuses every false one.
+  \item \textbf{Advanced self-test:} it plants faults in papers, scripts, proofs and gates. In the release run it passed in its sampled mode, recorded and not deciding.
+  \item \textbf{Outside this self-test:} claims for which no certificate is bundled, and every family not yet built.
+\end{itemize}
+
+\begin{filecard}{REPRODUCTION}
+\small\ttfamily
+python3 custodes/run\_gates.py \hfill {\sffamily\color{dusk} G0 first, then each target's gates}\\
+custodiet selftest \hfill {\sffamily\color{dusk} 3,450 forgeries, 188 true claims}\\
+python3 custodes/python/check\_generated.py \hfill {\sffamily\color{dusk} PASS=2598 FAIL=0}
+\end{filecard}
+
+\sub{What the current release does well}
+Independent replay in two kernels; rejection of re-sealed forgeries; and detection of vacuous statements in a
+scientific target. The last is the practical one: a valid proof of \texttt{True} does not certify the scientific
+claim written in its docstring, and Custodiet says so.
+
+% =================================================================================================
+\pathrecap{\pathfn{M}{The evidence: what was planted or checked, how much was caught, and where each count comes from; the counts measure coverage, not accuracy, and must not be added.}{nov:exF}\textsuperscript{,}\pathfn{P}{The counts behind the claims, each with its source; they measure coverage, not accuracy.}{nov:exH}\textsuperscript{,}\pathfn{R}{The control evidence: planted faults caught, gate cases passed, a source for each count, and the warning not to add them.}{nov:exF}}
+\exhibit{F}{Maturity, graded}\phantomsection\label{nov:exF}
+
+Maturity is graded criterion by criterion rather than as a single score, so that every grade can be checked
+against its stated basis.
+
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{34mm}c>{\raggedright\arraybackslash}X@{}}
+\toprule
+\sffamily\bfseries Criterion & \sffamily\bfseries Grade & \sffamily\bfseries Basis \\ \midrule
+Kernel independence & \dyes & Two kernels replay the library and every certificate of the target (G3); a verdict may be reused only through a signed certificate of such a replay, as in the v0.1.9 release run. \\
+Adversarial testing & \dyes & Planted faults at the certificate level (G5), against the gates (G0), 8,813 mutants, and an attack catalog of 32 entries, all refused. \\
+Reproducibility & \dyes & Pinned versions (G7); every number above has a command; the published files carry the hashes that the signed receipt records (v0.1.9). \\
+Release policy & \dyes & The release decision is compiled from Lean (v0.1.8); a release refuses any waived gate. \\
+Trust boundary & \dpart & Owner-signed challenge statements, a sandbox, signed evidence and a second export path (v0.1.8). Statement-to-prose fidelity is still adjudicated by people. \\
+Distribution & \dpart & \texttt{pip install} gives validation, re-check and self-test; \texttt{custodiet setup lean} adds the kernel checks without a clone. No macOS wheel yet, and no install by an outside person on record. \\
+A human at the door & \dno & No paper intake and no file picker yet. Both are v0.2 graduation requirements. \\
+Head-to-head comparison & \dno & Not yet run. \\
+Composition theorem & \dno & Not yet stated or proved. \\
+\bottomrule
+\end{tabularx}}
+
+% =================================================================================================
+% POSTER 4: the roadmap to verification dominance
+% =================================================================================================
+\afterpage{\thispagestyle{empty}% the poster takes the next full page; the text keeps flowing up to it
+\begin{tikzpicture}[remember picture,overlay]
+  % art: art/bridge_2x.png (FLUX.1-schnell seed 2, Real-ESRGAN x2; art/runs.jsonl). No lettering in the art.
+  \node[inner sep=0,anchor=north west] at (current page.north west) {\includegraphics[width=\paperwidth,height=\paperheight]{art/bridge_2x.jpg}};
+  \draw[gold,line width=3pt] ([xshift=9mm,yshift=-9mm]current page.north west) rectangle ([xshift=-9mm,yshift=9mm]current page.south east);
+  \node[anchor=north,align=center] at ([yshift=-17mm]current page.north)
+    {\display\color{cream}\fontsize{32}{32}\selectfont ROADMAP TO\\[2mm]\display\color{gold}\fontsize{32}{32}\selectfont VERIFICATION DOMINANCE};
+  \node[anchor=north,fill=navy,fill opacity=0.82,text opacity=1,inner sep=2mm,text width=176mm,align=center,font=\sffamily\small,text=cream] at ([yshift=-46mm]current page.north)
+    {Air doctrine grades control of the sky: parity, superiority, supremacy. This grades control of the claim.
+     The adversary is a wrong result; the airspace is every domain where results get published.\\[1.5mm]
+     {\color{gold}\bfseries Build the rope bridge so that you don't waste the concrete on a bridge to nowhere. Each phase is load-tested before anything is poured on it.}};
+  % altitude axis
+  \draw[cream!55,line width=1pt,-{Stealth[length=3mm]}] ([xshift=30mm,yshift=-262mm]current page.north west) -- ([xshift=30mm,yshift=-84mm]current page.north west);
+  \node[rotate=90,font=\sffamily\bfseries\scriptsize,text=cream,fill=navy,fill opacity=0.7,text opacity=1] at ([xshift=24mm,yshift=-173mm]current page.north west) {CONTROL OF THE CLAIM};
+  % flight path: flown (solid) then planned (dashed)
+  \draw[gold,line width=1.8pt] ([xshift=42mm,yshift=-250mm]current page.north west) .. controls +(6mm,12mm) and +(-6mm,-12mm) .. ([xshift=48mm,yshift=-220mm]current page.north west);
+  \draw[gold,line width=1.8pt,dash pattern=on 5pt off 4pt] ([xshift=48mm,yshift=-220mm]current page.north west)
+    .. controls +(6mm,12mm) and +(6mm,-12mm) .. ([xshift=42mm,yshift=-190mm]current page.north west)
+    .. controls +(-6mm,12mm) and +(-6mm,-12mm) .. ([xshift=48mm,yshift=-160mm]current page.north west)
+    .. controls +(6mm,12mm) and +(6mm,-12mm) .. ([xshift=42mm,yshift=-130mm]current page.north west)
+    .. controls +(-6mm,12mm) and +(-6mm,-12mm) .. ([xshift=48mm,yshift=-100mm]current page.north west);
+  \foreach \i/\name/\chip/\cc/\ct/\obj/\exit in {
+    0/CONTESTED/DONE/gold/ink/{Results asserted, never checked.}/{every result enters as a certificate},
+    1/PARITY/DONE/gold/ink/{Match the best gate tools: statement registry, two kernels, planted faults. Optimization and games released in v0.1.6.}/{G0 to G8 green on the custodes target; G0 at 115 of 115 at v0.1.6},
+    2/SUPPRESSION/{CURRENT: v0.1.9, THEN v0.2}/red/cream/{Close the trust boundary: challenge statements, a sandboxed producer, signed receipts, a release rule compiled from Lean, all released in v0.1.8. Graduates as v0.2, the public alpha: an arXiv paper in, every claim classified.}/{a published attack catalog, every entry refused with its named reason (32 of 32 at v0.1.9); paper review on three real papers},
+    3/LOCAL SUPERIORITY/AHEAD/dusk/cream/{Win a sector no single tool holds: local proofs, a global obstruction, remediation, a certified decision.}/{one end-to-end workload, every step re-checked independently},
+    4/SUPERIORITY/AHEAD/dusk/cream/{Prove the stack composes, prove the decisions inside the gates, publish the head-to-head.}/{a composition theorem on the standard axioms; a matched benchmark in public},
+    5/SUPREMACY/AHEAD/dusk/cream/{A wrong result cannot fly unchallenged in any covered domain.}/{an outside re-implementation of the verifier agrees on every certificate}}{
+    \pgfmathsetmacro{\yy}{-250+30*\i}\pgfmathsetmacro{\xx}{(mod(\i,2)==0)?42:48}
+    \fill[\cc,draw=gold,line width=1pt] ([xshift=\xx mm,yshift=\yy mm]current page.north west) circle (4mm);
+    \node[font=\display,text=\ct] at ([xshift=\xx mm,yshift=\yy mm]current page.north west) {\i};
+    \node[anchor=west,text width=126mm,draw=gold!70,line width=0.8pt,fill=navy!92!black,fill opacity=0.8,text opacity=1,inner sep=2.5mm,align=left]
+      at ([xshift=58mm,yshift=\yy mm]current page.north west)
+      {{\display\large\color{gold}\name}\hfill\colorbox{\cc}{\sffamily\bfseries\scriptsize\color{\ct}\chip}\\[0.6mm]
+       {\sffamily\small\color{cream}\obj}\\[0.4mm]
+       {\sffamily\scriptsize\color{gold}EXIT:\ \color{cream}\exit}};}
+  % the horizon beyond phase 5
+  \node[star,star points=5,star point ratio=2.3,fill=gold,minimum size=7mm,inner sep=0] at ([xshift=46mm,yshift=-78mm]current page.north west) {};
+  \node[anchor=west,text width=126mm,align=left,fill=navy,fill opacity=0.8,text opacity=1,inner sep=2.5mm] at ([xshift=58mm,yshift=-78mm]current page.north west)
+    {{\display\large\color{gold}ON THE HORIZON: HIGHER-ORDER GAME THEORY}\\[0.4mm]
+     {\sffamily\small\color{cream}Emergent interactions of $m$ agents over $n$ lemmas: producers, checkers and adversaries reasoning about one another's strategies. An aspiration, not a phase.}};
+  % a delta wing at the current position
+  \fill[gold] ([xshift=48mm,yshift=-206mm]current page.north west) -- ++(-3.5mm,-7mm) -- ++(3.5mm,2mm) -- ++(3.5mm,-2mm) -- cycle;
+  \fill[red] ([yshift=26mm]current page.south west) rectangle ([yshift=14mm]current page.south east);
+  \node[font=\display\large,text=cream] at ([yshift=20mm]current page.south) {PHASES ARE CAPABILITY GATES, NOT DATES.};
+\end{tikzpicture}
+\null\clearpage}
+
+% =================================================================================================
+\pathrecap{\pathfn{M}{Maturity graded criterion by criterion with its basis: strong on kernel independence, adversarial testing, reproducibility and release policy; partial on the trust boundary and distribution; a human at the door is not yet in place.}{nov:exG}\textsuperscript{,}\pathfn{R}{The residual-risk view: each maturity criterion graded with its basis, including what still depends on people.}{nov:exG}}
+\exhibit{G}{Roadmap to verification dominance}\phantomsection\label{nov:exG}
+
+Joint air doctrine grades control of the air in degrees: parity, where neither side controls it; superiority,
+where one side operates without prohibitive interference; and supremacy, where the other side cannot
+interfere at all. The roadmap borrows the ladder. The adversary is a wrong result, and the airspace is every
+domain where results get published. A phase is reached when its exit criterion is met and evidenced, never
+when it is declared, and every exit criterion comes with a planted fault it must catch. The ladder follows
+the doctrine of Exhibit A: each phase is a rope bridge that must hold weight before the next phase pours
+concrete on it.
+
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{24mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{50mm}@{}}
+\toprule
+\sffamily\bfseries Phase & \sffamily\bfseries Operations & \sffamily\bfseries Exit criterion, and the fault it must catch \\ \midrule
+\textbf{0 Contested} \newline {\scriptsize\color{dusk} done} & Results were asserted, not checked. Every result now enters as a certificate in exact arithmetic. & No result without a certificate. Fault: a float or a stale hash is refused before any kernel runs. \\
+\textbf{1 Parity} \newline {\scriptsize\color{dusk} done} & Statement registry, independent replay in two kernels, a corruption suite, and planted faults against the gates; linear programs and games released in v0.1.6. The gaps against peers, a proved decision policy (QED\_LEAF [2]) and signed receipts (Proof-Carrying Science [4]), closed in v0.1.8. & G0 to G8 green on the custodes target. Fault: G0's planted cases (115 when the phase was reached in v0.1.6, 445 in v0.1.9), each handled as expected. \\
+\textbf{2 Suppression} \newline {\scriptsize\color{red} v0.1.9, here; graduates as v0.2} & Suppress the attack surface, as air forces suppress air defenses before they claim the sky: trusted challenge statements in the style of Comparator [1]; a sandboxed producer; signed receipts; the release rule compiled from Lean; a second export path. All of these released in v0.1.8. Then open the door: paper review, local files, a clean install. & A published attack catalog (32 entries, all refused at v0.1.9), every entry refused with its named reason; paper review run end to end on three real arXiv papers, every verdict checked by hand; an install by someone other than the author. Fault: each catalog entry, run on every release. \\
+\textbf{3 Local superiority} & Win one sector that no single tool holds: certify local results, detect a global obstruction, remediate, then certify decision bounds. A causal arm is planned through DoWOPRCalc, a companion engine for compositional do-calculus that is at the planning stage; nothing of it is claimed here. & One end-to-end workload, every step's certificate re-checked independently, and a documented comparison with the best assembly of separate tools. Fault: a corrupted certificate at each step, caught at that step. \\
+\textbf{4 Superiority} & Prove the pipeline composes: one evidence interface, with inconsistent, underdetermined and runtime-error outcomes kept apart. Prove the decisions inside the gates (the release decision was proved in v0.1.8). Run the head-to-head. & A composition theorem whose axioms are only the standard three; a public benchmark of false acceptance, false rejection, setup cost, time and memory, with unsupported features reported apart from failures. Fault: a mis-composed pipeline the theorem's checker refuses. \\
+\textbf{5 Supremacy} & Make independence external: an outside team re-implements the verifier; third-party targets adopt the gates; a standing red team attacks each release. & The outside re-implementation agrees on every certificate in the corpus, and the red team's accepted forgeries stay at zero under the published threat model. Fault: the red team's own planted forgeries. \\
+\bottomrule
+\end{tabularx}}
+
+Status: phases 0 and 1 are done; phase 2 is under way (its hardening was released in v0.1.8, and the attack catalog,
+now 32 entries, is refused in every release battery; paper review, local files and an install by another person
+remain); phases 3 to 5 are future work.
+
+\textbf{The order of work.} v0.1.6 to v0.1.9 are released. Next come repairs and more of the run decisions in Lean, then
+v0.1.10 (the Cert Library of Alexandria, abduction), then v0.2, the public alpha. Version numbers name the content, not
+the order.
+
+\sub{v0.2, the public alpha: what a reader will get}
+Today the stack is built for machines: an AI or a pipeline hands it certificates. v0.2 adds a front door for a
+person. A reader pastes an arXiv identifier or drops in a PDF. An extraction pass proposes a checkable statement for each
+claim it can formalize, each pinned to its page and equation. The reader confirms, beside the source, that the
+statement says what the paper says; that confirmed statement is frozen, so no producer can quietly weaken it.
+Then the gates run, and the report sorts every claim into four bins: verified, refuted (with the
+counterexample), not extracted, or out of scope. ``Out of scope'' is expected to dominate at first. The honest
+coverage figure is the product, not the green ticks.
+
+\pullquote{The point is not to rubber-stamp a paper. It is to say exactly which of its claims a machine has
+checked, and to say it out loud about the rest.}
+
+\sub{On the horizon: higher-order game theory}
+Past the ladder lies a different kind of question. Verification as described here is a two-player contest: a
+producer that may be wrong, and a checker that must not be fooled. Real scientific practice has many producers,
+many checkers and many adversaries, working over many lemmas at once, each reasoning about what the others will
+do. The aspiration is a theory of those emergent $m$-agent, $n$-lemma interactions: which incentives and
+checking structures make honest, checkable work the stable outcome. It is named here as a direction, not
+claimed as a result, and no phase depends on it. Finite games (F2) are its first brick. A first, modest step toward
+higher-order structure was released in v0.1.8.1: marginal problems certify the gap between pairwise and higher-order structure. Take three
+fair coins, every pair independent: $P(X{=}Y{=}Z{=}1)$ can lie anywhere in $[0, 1/4]$, with $1/8$ under
+independence, $0$ under $Z = X \oplus Y$ and $1/4$ under odd parity. Pairwise statistics cannot tell these
+apart; a certificate of this kind states a range, not a guess. The rest remains an aspiration, not a claim.
+
+% =================================================================================================
+\pathrecap{\pathfn{M}{The roadmap as a control ladder (contested, parity, superiority, supremacy), each phase reached only when its exit criterion is evidenced and catches a planted fault.}{}\textsuperscript{,}\pathfn{G}{The roadmap across every domain where results get published, each phase gated by a fault it must catch.}{}\textsuperscript{,}\pathfn{R}{Exit criteria as controls: a phase counts only when it is evidenced and catches its planted fault.}{}}
+\exhibit{H}{Sources and scope}\phantomsection\label{nov:exH}
+
+Sources [1] to [8] and [11] were read again on 24 Dec 2026, on their live pages and through a tool that summarizes each page: all nine exist, and each still supports what this file attributes to it, except where the entry says otherwise. Sources [14] to [26] were opened that day; for papers this means the abstract, unless the entry says otherwise. [9] and [10] were not read again.
+
+{\small
+\begin{xltabular}{\linewidth}{@{}l>{\raggedright\arraybackslash}X l@{}}
+\toprule
+{[1]} & Lean FRO, ``Validating a Lean Proof'', \emph{The Lean Language Reference}, \url{https://lean-lang.org/doc/reference/latest/ValidatingProofs/}; and Comparator, \url{https://reservoir.lean-lang.org/@leanprover/Comparator}. Confirms: trusted challenge statements, sandboxed build, kernel replay. Since Lean v4.35.0 Comparator is part of Lean as \texttt{lake comparator}, and nanoda is an optional checker beside the kernels that ship with Lean. & validated \\
+{[2]} & V. Bajpai and O. Rheinbach, ``Re-checking the Lean formalization of the Riemann Hypothesis. QED\_LEAF: a release gate for Lean 4 with a proved decision policy'', arXiv:2612.17783 (submitted 10 Dec 2026), \url{https://arxiv.org/abs/2612.17783}. Confirms: a decision function in Lean with 20 proved theorems; every attack rejected or refused. Preprint, not peer reviewed. & validated \\
+{[3]} & LeanCert, Lean 4 library for certified numerical bounds, \url{https://reservoir.lean-lang.org/@alerad/LeanCert}, \url{https://github.com/alerad/leancert}, \url{https://docs.leancert.io/architecture/verification-status/}. Confirms: point and interval bounds, roots, global bounds, finite sums, integrals; export for a rebuild by a kernel. & validated \\
+{[4]} & Proof-Carrying Science (repository of GitHub user Tommaso-R-Marena), \url{https://github.com/Tommaso-R-Marena/proof-carrying-science}. Confirms: evidence packages checked by a \texttt{pcs} tool, deterministic receipts, a v0.6 reviewer command with signed acceptance; in its documents, a Lean theorem on accepted archives, under the assumptions named in Exhibit B, and an experimental part with exact certificates. & validated \\
+{[5]} & M. Robinson, ``Sheaves are the canonical data structure for sensor integration'', arXiv:1603.01446, \url{https://arxiv.org/abs/1603.01446}. Confirms: local-to-global consistency and the consistency radius for data fusion. & validated \\
+{[6]} & M. Robinson, ``Assignments to sheaves of pseudometric spaces'', \emph{Compositionality} 2 (2020); arXiv:1805.08927, \url{https://arxiv.org/abs/1805.08927}. Confirms: consistency radius and consistency filtration. & validated \\
+{[7]} & DoWhy (PyWhy) documentation, \url{https://www.pywhy.org/dowhy/main/index.html}; A. Sharma and E. Kiciman, ``DoWhy: an end-to-end library for causal inference'', arXiv:2011.04216. Confirms: model, identify, estimate, refute. & validated \\
+{[8]} & ``Proof-carrying hypothesis testing: certified statistical inference by AI'', arXiv:2612.17446, \url{https://arxiv.org/abs/2612.17446}. Confirms: tests delivered with machine-checked proofs of validity, on 13 datasets. Preprint. & validated \\
+{[9]} & Custodiet Scientiam v0.1.3, read on 15 Dec 2026 for review v0.3; v0.1.9 is covered by [13]: \texttt{README.md}, \texttt{steps.toml}, \texttt{docs/P1\_REPORT.md}, \texttt{docs/SELFTEST.md}, \texttt{docs/brand/BRAND.md}, \texttt{python/examples/singular.json}. \url{https://github.com/JewJitsu11B/custodiet-scientiam} & validated \\
+{[10]} & Lean sources: \texttt{lean/Custodes/Algebra/Gluing.lean}, \texttt{NonAbelianSphere.lean}, \texttt{lean/Custodes/Inference/KanBounds.lean}. Files confirmed present; proofs not re-audited for this review. & validated (presence) \\
+{[11]} & F. W. Lawvere, ``Metric spaces, generalized logic, and closed categories'', \emph{Rend. Sem. Mat. Fis. Milano} 43 (1973) 135--166; reprinted with commentary in \emph{Reprints in Theory and Applications of Categories} 1 (2002) 1--37, \url{http://tac.mta.ca/tac/reprints/articles/1/tr1abs.html} (bibliographic data; the text itself was not read again). & validated \\
+{[12]} & \emph{FIELD MANUAL 3-21.LEAN}, rev.~20, 24 Dec 2026, the edition for v0.1.9 and the technical companion to this brief. & {\color{red}the project's own record} \\
+{[13]} & The signed report and receipt of the v0.1.9 release run (run \texttt{41921cb7}, commit \texttt{6cd8b6d}, 24 Dec 2026), attached to the release at \url{https://github.com/JewJitsu11B/custodiet-scientiam/releases/tag/v0.1.9}; and the v0.1.8 release battery on commit \texttt{27144f0}. & {\color{red}the project's own record} \\
+{[14]} & VCFloat, project page of T. Ramananandro and others (CPP 2016), \url{http://tahina.ramananandro.org/vcfloat}. Confirms: Coq framework for C floating-point code and a certified bound for radar backprojection. & opened (page) \\
+{[15]} & H. Becker and others, a verified certificate checker for finite-precision error bounds in Coq and HOL4, arXiv:1707.02115. Confirms: verified checking of roundoff certificates. & opened (abstract) \\
+{[16]} & V. Benara and others, 2018, arXiv:1803.02660. Confirms: interval and SMT range analysis of image pipelines for fixed-point hardware; no proof-assistant check is claimed in the abstract. & opened (abstract) \\
+{[17]} & D. Rosen, L. Carlone, A. Bandeira and J. Leonard, SE-Sync, 2016, arXiv:1612.07386. Confirms: certifiably optimal synchronization from relative measurements; a numerical certificate. & opened (abstract) \\
+{[18]} & Ren and others, 2022, arXiv:2208.07103. Confirms: Lie-algebraic cohomology used on loops of pairwise point cloud registrations. & opened (abstract) \\
+{[19]} & S. Abramsky and M. Sadrzadeh, 2014, arXiv:1403.3351. Confirms: discourse meaning as sheaf gluing, with anaphora examples. & opened (abstract) \\
+{[20]} & GameTheory, a Lean 4 library (GitHub user elazarg), \url{https://github.com/elazarg/GameTheory}. Confirms: static, sequential and Bayesian games and finite equilibrium enumeration tied to theorems. & opened (page) \\
+{[21]} & Lyu and Li, 2026, arXiv:2607.05987. Confirms: a Lean 4 proof chain from Scarf through Brouwer to mixed Nash equilibria. & opened (abstract) \\
+{[22]} & Microsoft Research, ``Correct computational law and civil procedure with the Lean proof assistant'', talk, 2022, \url{https://www.microsoft.com/en-us/research/video/research-talk-correct-computational-law-and-civil-procedure-with-the-lean-proof-assistant/}. & opened (page) \\
+{[23]} & S. Foster and others, Isabelle/SACM, 2020, arXiv:2009.12154. Confirms: machine-checked assurance cases in Isabelle. & opened (abstract) \\
+{[24]} & Sigstore, Rekor overview, \url{https://docs.sigstore.dev/logging/overview/}. Confirms: an append-only log of signed supply chain metadata. & opened (page) \\
+{[25]} & Certificate Transparency Version 2.0, RFC 9162, 2021, \url{https://www.rfc-editor.org/rfc/rfc9162.html}. Confirms: append-only Merkle tree logs with consistency proofs. & opened (first part) \\
+{[26]} & NIST, Interoperable Randomness Beacons, applications, \url{https://csrc.nist.gov/projects/interoperable-randomness-beacons/apps}. Confirms: publish the selection rule, then sample from a later beacon value. & opened (page) \\
+\bottomrule
+\end{xltabular}}
+
+\sub{Scope}
+A targeted comparison against public sources and an inspection of selected Custodiet files, as of
+24 Dec 2026. No independent build, no formal proof of system-wide composition, no exhaustive literature
+search and no patent search; the prior-work table in Exhibit B rests on a small targeted search. No claim of priority, and no claim that any feature is absent from the market. Sources [12] and [13] are the project's
+own records; their figures are copied from the day's logs, not independently reproduced.
+
+\pathrecap{\pathfn{C}{The cited sources, with what was read of each and when, and the scope of the review.}{}\textsuperscript{,}\pathfn{P}{The sources, their verification status, and what the review does not cover.}{}}
+\end{document}

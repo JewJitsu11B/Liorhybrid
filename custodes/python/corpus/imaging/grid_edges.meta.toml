@@ -1,0 +1,13 @@
+# provenance for grid_edges.json (not part of the hashed certificate)
+spec_id = "Q.img_grid"
+source = "constructed (synthetic slide)"
+citation_status = "constructed"
+assumptions = "none"
+claim = "15 tiles hold every pixel of the 70 by 45 slide exactly once; the last column of tiles is 6 wide, the last row 13 high"
+scope = "the listed cells and level sizes; nothing about pixel contents"
+expected = "ACCEPT"
+claim_kind = "tile_grid"
+slide = "edges_gray8"
+slide_sha256 = "14b8b3d681b23c9dae3bf8363e843f7c8733c5ec8aa53050917b6e0f63819365"
+reader = "none"
+checked_by = "Lean kernel and python/check_imaging_specs.py (certificate); python/check_imaging.py (samples)"

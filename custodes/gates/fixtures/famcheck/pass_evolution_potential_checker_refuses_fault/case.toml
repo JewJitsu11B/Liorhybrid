@@ -1,0 +1,11 @@
+[famcheck]
+real = "Custodes.Games.checkPotential"
+checker = "Custodes.Games.checkPotential"
+
+[[cert]]
+file = "certs/potential_not_a_maximizer.json"
+expect = "refuse"
+
+[[cert]]
+file = "certs/stag_hunt_hare.json"
+expect = "accept"

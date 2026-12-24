@@ -6,10 +6,30 @@ marginal_problems: 5 kinds declared
 boolean_sat: 2 kinds declared, 3 limits, Z3 sat
 rational_matrices: 4 kinds declared, 5 limits, Z3 f0
 linear_programs: 3 kinds declared, 5 limits, Z3 lp
-scope texts: all 46 registered kinds have one
-rust re-check: all 46 registry specs have an entry in RECHECKED
+evolutionary_stability: 2 kinds declared, 2 limits, Z3 games
+exact_potential: 2 kinds declared, 2 limits, Z3 games
+imaging: 2 kinds declared, 4 limits, Z3 imaging
+scope texts: all 52 registered kinds have one
+rust re-check: all 52 registry specs have an entry in RECHECKED
 scope exclusions: 3, all known
 documents checked, none cites equal images as equal dynamics
+documents checked, none cites a theorem about a structure for what a sign means
 library family image_dynamics: 7 theorems stated (text check, no proof checked), 4 planted faults, scope rule image-not-dynamics, 3 limits
+library family semiotics_readings: 6 theorems stated (text check, no proof checked), 8 planted faults, scope rule structure-not-meaning, 2 limits
+library family semiotics_histories: 5 theorems stated (text check, no proof checked), 4 planted faults, scope rule structure-not-meaning, 2 limits
+library family semiotics_signaling: 8 theorems stated (text check, no proof checked), 7 planted faults, scope rule structure-not-meaning, 4 limits
+library family shortest_path: 5 theorems stated (text check, no proof checked), 10 planted faults, no scope rule: no wording is known that cites these theorems for more than they say, 4 limits
+library family games_perfect: 5 theorems stated (text check, no proof checked), 10 planted faults, no scope rule: no wording is known that cites these theorems for more than they say, 5 limits
+library family games_repeated: 4 theorems stated (text check, no proof checked), 10 planted faults, no scope rule: no wording is known that cites these theorems for more than they say, 2 limits
+library family legal_challenge: 6 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the statement that surviving is proof has its own condition, complete questions; no wording is known that cites it and drops the condition, 3 limits
+library family legal_evidence: 6 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the theorems are about items, inferences and verdicts as given; no wording is known that cites them for what a court would admit, 3 limits
+library family legal_custody: 5 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the statement names the collision that it leaves possible; no wording is known that cites it for records that were right when they entered, 3 limits
+library family legal_testimony: 6 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the theorems are about what can be true together; no wording is known that cites them for who is right, 2 limits
+library family legal_causation: 21 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the theorems state themselves that the scope stays open; no wording is known that cites them for a finding of liability, 3 limits
+library family legal_appeal: 7 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: that errors multiply is stated for separate sources only; no wording is known that cites it for checkers that share a source, as the two kernels share an export (G3 also compares this export with Lean's own files, and Lean's kernel replays straight from them), 2 limits
+library family legal_burden: 7 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the statement about the gate names the cold run; no wording is known that cites it for a warm run or for a standard of proof in court, 3 limits
+library family imaging_budget: 9 theorems stated (text check, no proof checked), 8 planted faults, no scope rule: no wording is known that cites these theorems for more than they say, 6 limits
+library family imaging_loops: 6 theorems stated (text check, no proof checked), 10 planted faults, no scope rule: no wording is known that cites these theorems for more than they say, 3 limits
+library family boost_flow: 27 theorems stated (text check, no proof checked), 8 planted faults, no scope rule: the module states its three limits itself; no wording is known that cites the family for free fall, for the curvature of spacetime or for the causal accumulation law, 4 limits
 documents checked, none cites B.arrow_base as Arrow's theorem without the reduction
 untrusted tools: cadical, drat-trim declared with their pins

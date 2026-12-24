@@ -88,7 +88,7 @@ def test_general_checks_include_it_and_it_never_refuses(tmp_path: Path, monkeypa
     checks = pf.general_checks(pf.RunPlan(root=tmp_path, release=release, env=dict(os.environ)))
     names = [c.name for c in checks]
     want = ["disk", "toolchain", "binaries"] + (["ssh-keygen", "keys"] if release else []) + [
-        "tree", "setup", "resources", "timeouts", "flags", "git maintenance"] + (["release pin"] if release else [])
+        "tree", "setup", "sidecar scope", "resources", "timeouts", "flags", "git maintenance"] + (["release pin"] if release else [])
     assert names == want
     gm = checks[names.index("git maintenance")]
     assert gm.ok and gm.findings == [] and gm.notes[0].startswith("git_maint: check --preflight exited 1")

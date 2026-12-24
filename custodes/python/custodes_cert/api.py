@@ -39,7 +39,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any, TypedDict
 
-from . import SCHEMA, emit, heartbeats, run, schema, specs, specs_marginal, specs_moderation, specs_sat, specs_voting
+from . import SCHEMA, emit, heartbeats, run, schema, specs, specs_imaging, specs_marginal, specs_moderation, specs_sat, specs_voting
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -173,18 +173,23 @@ def corpus_entries() -> list[dict[str, Any]]:
     for meta in sorted(base.glob("*/*.meta.toml")):
         cert = meta.with_name(meta.name[: -len(".meta.toml")] + ".json")
         side = toml_loads(meta.read_text(encoding="utf-8"))
-        out.append({"id": f"{meta.parent.name}/{cert.stem}", "file": str(cert.relative_to(root())),
+        out.append({"id": f"{meta.parent.name}/{cert.stem}", "file": str(side["module"]) if "decl" in side else str(cert.relative_to(root())),
                     "sidecar": {str(k): _inert(v) for k, v in side.items()}})
     return out
 
 
-FAMILIES = ("F0", "F1", "F1-coop", "F1-marg", "F2", "F3", "F3b", "F4")
+FAMILIES = ("F0", "F1", "F1-coop", "F1-marg", "F2", "F2-evo", "F3", "F3b", "F4", "IMG",
+            "semiotics_readings", "semiotics_histories", "semiotics_signaling",
+            "shortest_path", "games_perfect", "games_repeated")
+# the kinds of F2-evo share no prefix of their own, so they are named one by one
+EVOLUTION = ("Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential")
 
 
 def family(spec_id: str) -> str:
     """F1 linear programming (minimal infeasibility included), F2 finite games, F3 collective decision, F3b the
     Boolean certificates (field B), F4 moderation, F1-coop coalitions and F1-marg marginal problems (both built on
-    F1, each with its own re-check), F0 the linear-algebra and monoid certificates."""
+    F1, each with its own re-check), F2-evo evolutionary stability and exact potentials (built on F2, with its own
+    re-check), IMG imaging (chains of image stages, tile grids), F0 the linear-algebra and monoid certificates."""
     if spec_id.startswith("B."):
         return "F3b"
     if spec_id.startswith("Q.coop_"):
@@ -193,10 +198,14 @@ def family(spec_id: str) -> str:
         return "F1-marg"
     if spec_id.startswith("Q.mod_"):
         return "F4"
+    if spec_id.startswith("Q.img_"):
+        return "IMG"
     if spec_id.startswith("Q.vote_"):
         return "F3"
     if spec_id.startswith("Q.lp_"):
         return "F1"
+    if spec_id in EVOLUTION:
+        return "F2-evo"
     if spec_id.startswith("Q.game_"):
         return "F2"
     return "F0"
@@ -239,7 +248,7 @@ def search(query: str, kind: str | None = None, fam: str | None = None) -> Respo
         for c in corpus_entries():
             side: dict[str, str] = c["sidecar"]
             if q in c["id"].lower() or any(q in v.lower() for v in side.values()):
-                if fam is None or family(side.get("spec_id", "")) == fam:
+                if fam is None or (side.get("family") or family(side.get("spec_id", ""))) == fam:
                     hits.append({"kind": "corpus", "id": c["id"], "file": c["file"], "sidecar": side,
                                  "trust": "unchecked"})
     if kind in (None, "spec"):
@@ -393,6 +402,9 @@ WORDS: dict[str, dict[str, tuple[frozenset[str], bool]]] = {
                # "inf" is infinity, allowed in the distances and the upper bounds only (specs_moderation)
                **{k: (frozenset({"inf"}), False) for k in ("stratum.d", "strata.d", "U", "U1", "U2")}},
     "B.arrow_base": {"iia_mode": (frozenset(specs_sat.IIA_MODES), True)},
+    "Q.img_stack": {k: (frozenset(w), True) for k, w in (("kind", specs_imaging.KINDS), ("e_source", specs_imaging.SOURCES),
+                                                         ("scope", specs_imaging.SCOPES),
+                                                         ("verdict", specs_imaging.VERDICTS))},
 }
 
 
@@ -586,7 +598,8 @@ def custodiet_exe() -> str | None:
 
 
 PY_RECHECKS = {"F1": "check_lp.py", "F2": "check_games.py", "F3": "check_voting.py", "F1-coop": "check_core.py",
-               "F1-marg": "check_marginal.py", "F4": "check_moderation.py", "F3b": "check_sat.py"}
+               "F1-marg": "check_marginal.py", "F4": "check_moderation.py", "F3b": "check_sat.py",
+               "F2-evo": "check_evolution.py", "IMG": "check_imaging_specs.py"}
 # Arguments a re-check script needs before the certificate (check_marginal.py re-checks given certificates only
 # under --certs; without it, it runs its whole own suite and ignores the file).
 PY_RECHECK_ARGS: dict[str, tuple[str, ...]] = {"F1-marg": ("--certs",)}
@@ -631,7 +644,8 @@ def _py_recheck(script: Path, path: Path, pre: tuple[str, ...] = ()) -> tuple[st
 def recheck(cert: object) -> Response:
     """Validate, then an independent re-check: the Rust exact re-check where it covers the spec, else the family's
     own script (PY_RECHECKS: check_lp.py, check_games.py, check_voting.py, check_core.py, check_marginal.py,
-    check_moderation.py, check_sat.py). Trust `recheck` at most, never `kernel`."""
+    check_moderation.py, check_sat.py, check_evolution.py, check_imaging_specs.py). Trust `recheck` at most, never
+    `kernel`."""
     t0 = time.monotonic()
     ok, errs = _validate(cert)
     c = cert if schema.is_obj(cert) else {}

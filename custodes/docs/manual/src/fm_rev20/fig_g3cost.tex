@@ -32,7 +32,7 @@
 \node[hd] at (2,0.8) {Declaration ledger (built; merged, pull request~99)};
 \node[box,ww,prog] (c) at (2,0) {export and digest cached by sha256; a unit whose content key is live is reused whole};
 \node[box,ww,prog] (key) at (2,-1.5) {each declaration: key $=$ name, type and value hash, dependency keys, toolchain, three checker binaries, policy; \textbf{content only}};
-\node[box,ww,prog] (look) at (2,-3.0) {look up the key in \textbf{one store for all targets}: hash chain, signed head, checkpoints; every key re-hashed each run};
+\node[box,ww,prog] (look) at (2,-3.0) {look up the key in \textbf{one store for all targets}: hash chain, signed head, checkpoints; every key re-hashed each run, unless its file is missing or altered};
 \node[box,nw,progk] (hit) at (0,-4.5) {\textbf{hit}: not re-checked; a certified theorem enters as an axiom of the same type};
 \node[box,nw,progk] (miss) at (4,-4.5) {\textbf{miss}: both kernels, in dependency order; sign; append};
 \node[box,ww,prog] (rev) at (2,-6.0) {a change or revocation invalidates that key and every key above it; only those are checked again};

@@ -443,6 +443,180 @@ const PLANTED: &[(&str, &str, Mutation, &str)] = &[
         },
         "no_empty_clause",
     ),
+    // evolutionary stability and exact potentials: one row per condition on the numbers
+    ("game_ess: x sums to 3/2", "game_ess", |d| d["x"][0] = json!("1"), "x_is_dist"),
+    ("game_ess: a better reply", "game_ess", |d| d["A"][0][1] = json!("4"), "x_best_reply"),
+    (
+        "game_ess: a best reply left out",
+        "game_ess",
+        |d| {
+            d["B"] = json!([0]);
+            d["L"] = json!([]);
+            d["dv"] = json!([]);
+        },
+        "best_replies_listed",
+    ),
+    ("game_ess: pivot off", "game_ess", |d| d["dv"][0] = json!("1"), "ldl_product"),
+    (
+        "game_ess: factor not unit",
+        "game_ess",
+        |d| {
+            d["L"][0][0] = json!("2");
+            d["dv"][0] = json!("1/2");
+        },
+        "l_unit_lower",
+    ),
+    (
+        "game_ess: an entry above the diagonal",
+        "game_ess",
+        |d| {
+            d["A"] = json!([["0", "0", "0"], ["0", "-2", "-1"], ["0", "-1", "-1"]]);
+            d["x"] = json!(["1", "0", "0"]);
+            d["B"] = json!([0, 1, 2]);
+            d["L"] = json!([["1", "1"], ["0", "1"]]);
+            d["dv"] = json!(["1", "1"]);
+        },
+        "l_unit_lower",
+    ),
+    (
+        "game_ess: a mixture that others enter",
+        "game_ess",
+        |d| {
+            d["A"] = json!([["1", "0"], ["0", "1"]]);
+            d["dv"][0] = json!("-2");
+        },
+        "pivots_positive",
+    ),
+    ("game_not_ess: x sums to 4/3", "game_not_ess", |d| d["x"][0] = json!("2/3"), "x_is_dist"),
+    ("game_not_ess: y sums to 2", "game_not_ess", |d| d["y"][0] = json!("2"), "y_is_dist"),
+    ("game_not_ess: y is x", "game_not_ess", |d| d["y"] = d["x"].clone(), "y_differs"),
+    (
+        "game_not_ess: y ties and loses against itself",
+        "game_not_ess",
+        |d| {
+            d["A"] = json!([["-1", "2"], ["0", "1"]]);
+            d["x"] = json!(["1/2", "1/2"]);
+        },
+        "y_refutes",
+    ),
+    ("game_potential: one entry off", "game_potential", |d| d["pot"][0] = json!("-7"), "potential_exact"),
+    ("game_potential: off for player 1 alone", "game_potential", |d| d["u"][1][0] = json!("-5"), "potential_exact"),
+    (
+        "game_potential: off for player 2 alone",
+        "game_potential",
+        |d| {
+            d["s"] = json!([2, 2, 2]);
+            d["u"] = json!([vec!["0"; 8], vec!["0"; 8], ["1", "0", "0", "0", "0", "0", "0", "0"]]);
+            d["pot"] = json!(vec!["0"; 8]);
+            d["p"] = json!([0, 0, 0]);
+        },
+        "potential_exact",
+    ),
+    (
+        "game_ess: the product off outside the diagonal alone",
+        "game_ess",
+        |d| {
+            d["A"] = json!([["0", "0", "0"], ["0", "-1", "2"], ["0", "2", "-1"]]);
+            d["x"] = json!(["1", "0", "0"]);
+            d["B"] = json!([0, 1, 2]);
+            d["L"] = json!([["1", "0"], ["0", "1"]]);
+            d["dv"] = json!(["1", "1"]);
+        },
+        "ldl_product",
+    ),
+    (
+        "game_ess: a strategy too many among the best replies",
+        "game_ess",
+        |d| {
+            d["A"] = json!([["0", "0"], ["-1", "-3"]]);
+            d["x"] = json!(["1", "0"]);
+        },
+        "best_replies_listed",
+    ),
+    ("game_potential: p not a maximizer", "game_potential", |d| d["p"] = json!([0, 0]), "p_maximizes"),
+    (
+        "game_no_potential: one payoff table for both",
+        "game_no_potential",
+        |d| d["u"][1] = d["u"][0].clone(),
+        "loop_sum_nonzero",
+    ),
+    ("game_no_potential: one player moves twice", "game_no_potential", |d| d["j"] = json!(0), "loop_sum_nonzero"),
+    // imaging: one row per condition on the numbers
+    ("img_stack: a weight above the factor", "img_stack", |d| d["kernel"][0][0] = json!("2"), "factor_understated"),
+    (
+        "img_stack: error of another stage called proved",
+        "img_stack",
+        |d| d["e_source"][0] = json!("proved"),
+        "source_not_supported",
+    ),
+    (
+        "img_stack: a stage without an error of its own, measured",
+        "img_stack",
+        |d| {
+            d["kind"][0] = json!("exact");
+            d["e_source"][0] = json!("measured");
+            d["scope"] = json!("listed_inputs");
+        },
+        "source_not_supported",
+    ),
+    (
+        "img_stack: rounding with a declared error",
+        "img_stack",
+        |d| d["e_source"][1] = json!("declared"),
+        "source_not_supported",
+    ),
+    (
+        "img_stack: rounding without error",
+        "img_stack",
+        |d| {
+            d["e"][1] = json!("0");
+            d["U"] = json!("7/2");
+        },
+        "rounding_error_understated",
+    ),
+    (
+        "img_stack: rounding with an error just below 1/2",
+        "img_stack",
+        |d| {
+            d["e"][1] = json!("499/1000");
+            d["U"] = json!("3999/1000");
+        },
+        "rounding_error_understated",
+    ),
+    (
+        "img_stack: measured error, all inputs",
+        "img_stack",
+        |d| d["e_source"][0] = json!("measured"),
+        "scope_exceeds_evidence",
+    ),
+    ("img_stack: U off", "img_stack", |d| d["U"] = json!("9/2"), "bound_mismatch"),
+    ("img_stack: measured error above the bound", "img_stack", |d| d["M"] = json!("9/2"), "measured_exceeds_bound"),
+    ("img_stack: dominant stage wrong", "img_stack", |d| d["dominant"] = json!(1), "dominant_mismatch"),
+    ("img_stack: verdict wrong", "img_stack", |d| d["verdict"] = json!("abstain"), "verdict_mismatch"),
+    ("img_grid: column gap", "img_grid", |d| d["x0"][1] = json!(5), "tile_gap"),
+    (
+        "img_grid: empty column",
+        "img_grid",
+        |d| {
+            d["x0"] = json!([0, 4, 4, 8]);
+            d["x1"] = json!([4, 4, 8, 10]);
+        },
+        "tile_empty",
+    ),
+    ("img_grid: last column short", "img_grid", |d| d["x1"][2] = json!(9), "grid_end_mismatch"),
+    ("img_grid: last column beyond the image", "img_grid", |d| d["x1"][2] = json!(11), "grid_end_mismatch"),
+    (
+        "img_grid: columns out of order",
+        "img_grid",
+        |d| {
+            d["x0"] = json!([4, 0, 8]);
+            d["x1"] = json!([8, 4, 10]);
+        },
+        "tile_gap",
+    ),
+    ("img_grid: rows overlap", "img_grid", |d| d["y0"][1] = json!(3), "tile_overlap"),
+    ("img_grid: column factor off", "img_grid", |d| d["fx"][0] = json!("3"), "level_factor_mismatch"),
+    ("img_grid: row factor off", "img_grid", |d| d["fy"][0] = json!("2"), "level_factor_mismatch"),
 ];
 
 #[test]
@@ -571,6 +745,14 @@ fn recheck_every_spec() {
         t.check(&format!("coverage [{s}]: at least one planted fault"), specs_planted.iter().any(|p| p == s));
     }
     println!("planted faults per condition: {}", PLANTED.len());
+
+    // a rounding stage may name a measured error, below 1/2 as well, for a claim about the listed inputs
+    let mut c = Certificate::from_json(&read(&base_dir.join("img_stack.json"))).unwrap();
+    c.data["e_source"][1] = json!("measured");
+    c.data["e"][1] = json!("0");
+    c.data["U"] = json!("7/2");
+    c.data["scope"] = json!("listed_inputs");
+    t.check("img_stack: a measured rounding error of 0 is agreed with", rc(&c) == RecheckOutcome::Agrees);
 
     // 5. the Arrow CNF against the producer's DIMACS files
     for (n, m, file) in [(2, 3, "arrow_2x3_all.cnf"), (3, 3, "arrow_3x3_all.cnf")] {

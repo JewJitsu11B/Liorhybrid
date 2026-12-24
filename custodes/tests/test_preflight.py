@@ -5,6 +5,7 @@ check's planted case must then reject)."""
 from __future__ import annotations
 
 import fcntl
+import importlib.util
 import json
 import os
 import re
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -95,6 +97,212 @@ def test_every_reason_has_a_planted_case() -> None:
     missing = [r for r in reasons if r not in planted]
     assert not missing, missing
     assert len(reasons) == len(SABOTAGE)
+
+
+# ------------------------------------------------------------------------------------- the scope sentence (v0.1.9 step 13a)
+
+RELABELINGS = ("This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it "
+               "so, or why.")
+GAME = "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why."
+NUMBERS = ("This is about the stated numbers only: a textbook or constructed instance, no result of any paper and no statement about "
+           "people.")
+PAYOFFS = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic."
+RULE = ("This is about the stated numbers and the stated rule only: it does not say that the technique works or that it does not "
+        "work.")
+CHAIN = "This is about the stated numbers only: a constructed chain of three stages, no statement about any program, device or image."
+TABLE = {"readings": RELABELINGS, "histories": RELABELINGS, "signaling": GAME, "heldout": NUMBERS, "evolution": PAYOFFS, "exposure": RULE,
+         "imaging_budget": CHAIN}
+
+
+def side(scope: object) -> str:
+    return f"claim = 'planted'\nscope = {json.dumps(scope)}\n"
+
+
+def sidecar_check(tmp: Path, k: dict[str, object], module: ModuleType = pf) -> pf.Check:
+    """The check of `module` on the planted corpus of the harness, changed as the case `k` says."""
+    work = tmp / "planted"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir()
+    c = pf.Check("sidecar-scope")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(pf, "check_sidecar_scope", module.check_sidecar_scope)      # the harness calls it by this module
+        harness.CHECKS["sidecar-scope"](c, dict(k), work)
+    return c
+
+
+G = "readings/good.meta.toml"
+# what is changed in the planted corpus -> what the one finding says
+SCOPE_REFUSED: dict[str, tuple[dict[str, object], str]] = {
+    "another text": ({"files": {G: side("Three readings only.")}}, f"{G} has a `scope` that does not begin with"),
+    "not first": ({"files": {G: side(f"One table. {RELABELINGS}")}}, "character 1 is"),
+    "a blank before it": ({"files": {G: side(f" {RELABELINGS}")}}, "character 1 is ' ' (U+0020) in place of 'T'"),
+    "one character": ({"files": {G: side(RELABELINGS.replace("why.", "why,"))}}, f"character {len(RELABELINGS)} is ',' (U+002C) in place of '.'"),
+    "another case": ({"files": {G: side(RELABELINGS.replace("This", "this"))}}, "character 1 is 't' (U+0074)"),
+    "a no-break space": ({"files": {G: side(RELABELINGS.replace("This is", "This\u00a0is"))}}, "character 5 is '\\xa0' (U+00A0) in place of ' '"),
+    "two spaces": ({"files": {G: side(RELABELINGS.replace("This is", "This  is"))}}, "character 6 is ' ' (U+0020) in place of 'i'"),
+    "a line break": ({"files": {G: side(RELABELINGS.replace("This is", "This\nis"))}}, "character 5 is '\\n' (U+000A)"),
+    "cut short": ({"files": {G: side(RELABELINGS[:-1])}}, f"character {len(RELABELINGS)} is the end in place of '.'"),
+    "the sentence of another folder": ({"files": {G: side(GAME)}}, f"{G} has a `scope` that does not begin with"),
+    "no scope": ({"files": {G: "claim = 'planted'\n"}}, f"{G} has no `scope`"),
+    "scope in a table": ({"files": {G: f"[more]\n{side(RELABELINGS)}"}}, f"{G} has no `scope`"),
+    "a list": ({"files": {G: side([RELABELINGS])}}, f"{G} has a `scope` that is no text"),
+    "a number": ({"files": {G: side(5)}}, f"{G} has a `scope` that is no text (5)"),
+    "empty scope": ({"files": {G: side("")}}, "character 1 is the end in place of 'T'"),
+    "no TOML": ({"files": {G: f"scope = {RELABELINGS}\n"}}, f"{G} cannot be read (TOMLDecodeError"),
+    "two scopes": ({"files": {G: side(RELABELINGS) + "scope = 'x'\n"}}, f"{G} cannot be read (TOMLDecodeError"),
+    "a certificate alone": ({"files": {"signaling/new.json": "{}"}}, "signaling/new.json is a certificate without a sidecar"),
+    "its sidecar gone": ({"remove": ["signaling/good.meta.toml"], "files": {"signaling/other.meta.toml": side(GAME)}},
+                         "signaling/good.json is a certificate without a sidecar"),
+    "a second sidecar": ({"files": {"readings/new.meta.toml": side("Other.")}}, "readings/new.meta.toml has a `scope` that does not begin"),
+    "a sidecar in a folder of the folder": ({"files": {"readings/more/x.meta.toml": side("Other.")}}, "readings/more/x.meta.toml has a `scope`"),
+    "an empty folder": ({"remove": ["histories/good.json", "histories/good.meta.toml"]}, "the folder histories of the corpus holds no sidecar"),
+    "a missing folder": ({"remove": ["histories"]}, "the folder histories of the corpus does not exist"),
+    "a file in its place": ({"remove": ["histories"], "files": {"histories": "x"}}, "the folder histories of the corpus does not exist"),
+}
+
+
+def test_the_table_of_scope_sentences_is_as_agreed() -> None:
+    assert pf.SCOPE_SENTENCES == TABLE
+    decl = toml_loads((REPO / "gates" / "g8_family_scope.toml").read_text(encoding="utf-8"))["library_family"]
+    about_meaning = {f["recheck"] for f in decl if f.get("scope_rule") == "structure-not-meaning"}
+    assert about_meaning <= {f"python/check_{folder}.py" for folder in pf.SCOPE_SENTENCES}, "a family about signs has no row in the table"
+
+
+def test_a_corpus_in_order_passes_and_this_checkout_too(tmp_path: Path) -> None:
+    c = sidecar_check(tmp_path, {})
+    assert c.ok and c.notes == ["7 sidecars in 7 folders read for their scope sentence"], c
+    c = sidecar_check(tmp_path, {"files": {G: side(RELABELINGS)}})      # the sentence alone
+    assert c.ok, c.findings
+    c = sidecar_check(tmp_path, {"real": True})
+    n = sum(len(list((REPO / "python" / "corpus" / f).glob("*.meta.toml"))) for f in pf.SCOPE_SENTENCES)
+    assert c.ok and n >= 59 and c.notes == [f"{n} sidecars in 7 folders read for their scope sentence"], c
+
+
+@pytest.mark.parametrize("folder", TABLE)
+def test_a_changed_first_sentence_is_refused_in_every_folder(folder: str, tmp_path: Path) -> None:
+    """On a copy of this checkout's corpus: one letter of the sentence changed in one sidecar, and nothing else is reported."""
+    for name in TABLE:
+        shutil.copytree(REPO / "python" / "corpus" / name, tmp_path / name, ignore=shutil.ignore_patterns("*_sabotage_tmp*"))
+    target = min((tmp_path / folder).glob("*.meta.toml"))
+    text = target.read_text(encoding="utf-8")
+    assert text.count("This is about the stated") == 1
+    target.write_text(text.replace("This is about the stated", "This is about a stated"), encoding="utf-8")
+    c = pf.Check("sidecar-scope")
+    pf.check_sidecar_scope(c, tmp_path)
+    assert len(c.findings) == 1, c.findings
+    assert c.findings[0].startswith(f"{pf.R_SCOPE_SENTENCE}: {folder}/{target.name} has a `scope` that does not begin with"), c.findings
+
+
+@pytest.mark.parametrize("what", SCOPE_REFUSED)
+def test_a_sidecar_without_its_sentence_is_refused(what: str, tmp_path: Path) -> None:
+    change, said = SCOPE_REFUSED[what]
+    c = sidecar_check(tmp_path, change)
+    assert len(c.findings) == 1 and c.findings[0].startswith(f"{pf.R_SCOPE_SENTENCE}: ") and said in c.findings[0], c.findings
+
+
+def test_a_sidecar_that_is_no_utf8_or_no_file_is_refused(tmp_path: Path) -> None:
+    for folder in pf.SCOPE_SENTENCES:
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "a.meta.toml").write_text(side(pf.SCOPE_SENTENCES[folder]), encoding="utf-8")
+    (tmp_path / "readings" / "a.meta.toml").write_bytes(b"scope = '\xff'\n")
+    (tmp_path / "histories" / "b.meta.toml").mkdir()
+    (tmp_path / "signaling" / "c.meta.toml").symlink_to(tmp_path / "nowhere")
+    c = pf.Check("sidecar-scope")
+    pf.check_sidecar_scope(c, tmp_path)
+    assert [x.split(": ", 2)[2].split(":")[0] for x in c.findings] == [
+        "readings/a.meta.toml cannot be read (UnicodeDecodeError", "histories/b.meta.toml cannot be read (IsADirectoryError",
+        "signaling/c.meta.toml cannot be read (FileNotFoundError"], c.findings
+
+
+def test_a_linked_folder_is_read_where_it_leads(tmp_path: Path) -> None:
+    corpus, away = tmp_path / "corpus", tmp_path / "away"
+    for base, folders in ((corpus, tuple(f for f in TABLE if f != "readings")), (away, ("readings", "more"))):
+        for folder in folders:
+            (base / folder).mkdir(parents=True)
+            (base / folder / "a.meta.toml").write_text(side(pf.SCOPE_SENTENCES.get(folder, RELABELINGS)), encoding="utf-8")
+
+    def findings() -> list[str]:
+        c = pf.Check("sidecar-scope")
+        pf.check_sidecar_scope(c, corpus)
+        return [x.split(": ", 2)[2] for x in c.findings]
+    link = corpus / "readings"
+    link.symlink_to(away / "readings", target_is_directory=True)
+    assert findings() == []
+    (away / "readings" / "a.meta.toml").write_text(side("Other."), encoding="utf-8")
+    assert len(findings()) == 1 and findings()[0].startswith("readings/a.meta.toml has a `scope`")
+    link.unlink()
+    link.symlink_to(tmp_path / "nowhere", target_is_directory=True)
+    assert findings() == ["the folder readings of the corpus does not exist"]
+    (corpus / "histories" / "more").symlink_to(away / "more", target_is_directory=True)
+    assert findings()[1:] == ["histories/more is a link to a folder; its sidecars are not read"]
+
+
+@pytest.fixture
+def no_toolchain(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The general checks without the two that start lean, lake or elan."""
+    def nothing(*_args: object) -> None:
+        return None
+    for name in ("check_toolchain", "check_binaries"):
+        monkeypatch.setattr(pf, name, nothing)
+
+
+@pytest.mark.usefixtures("no_toolchain")
+def test_a_run_outside_a_checkout_is_not_refused_for_a_scope_sentence(tmp_path: Path) -> None:
+    c = sidecar_check(tmp_path, {"corpus": False})
+    assert c.ok and len(c.notes) == 1 and "not a checkout of the corpus" in c.notes[0], c
+    for root, refused in ((tmp_path / "project", False), (tmp_path / "renamed", True)):
+        (root / "python" / ("corpus" if refused else "src")).mkdir(parents=True)
+        checks = {x.name: x for x in pf.general_checks(pf.RunPlan(root=root))}
+        assert bool([f for x in checks.values() for f in x.findings if f.startswith(pf.R_SCOPE_SENTENCE)]) == refused == (
+            not checks["sidecar scope"].ok), checks["sidecar scope"]
+
+
+# what is taken out of the check -> text replaced, replacement, the row that a check without it no longer refuses
+SCOPE_WEAK: dict[str, tuple[str, str, str]] = {
+    "the comparison": ("if scope.startswith(sentence):", "if True:", "another text"),
+    "that it comes first": ("if scope.startswith(sentence):", "if sentence in scope:", "not first"),
+    "every character": ("if scope.startswith(sentence):", "if scope.split()[:9] == sentence.split()[:9]:", "one character"),
+    "the kind of space": ("if scope.startswith(sentence):", "if ' '.join(scope.split()).startswith(sentence):", "a no-break space"),
+    "a missing key": ('return "has no `scope`"', 'return ""', "no scope"),
+    "no text": ('return f"has a `scope` that is no text ({scope!r})"', 'return ""', "a list"),
+    "what cannot be read": ('return f"cannot be read ({type(e).__name__}: {e})"', 'return ""', "no TOML"),
+    "certificates": ('sorted(d.rglob("*.json"))', "[]", "a certificate alone"),
+    "folders without a sidecar": ("        if not found:\n", "        if False:\n", "an empty folder"),
+    "missing folders": ("        if not found:\n", "        if not found and d.is_dir():\n", "a missing folder"),
+    "folders of a folder": ('d.rglob("*.meta.toml")', 'd.glob("*.meta.toml")', "a sidecar in a folder of the folder"),
+    "the folder's own sentence": ("_scope_problem(p, sentence)", "min((_scope_problem(p, x) for x in sentences.values()), key=len)",
+                                  "the sentence of another folder"),
+}
+
+
+@pytest.mark.parametrize("what", SCOPE_WEAK)
+def test_a_weakened_scope_check_is_caught(what: str, tmp_path: Path) -> None:
+    old, new, row = SCOPE_WEAK[what]
+    real = REPO / "python" / "custodes_cert" / "preflight.py"
+    src = real.read_text(encoding="utf-8")
+    assert src.count(old) == 1, (src.count(old), old)
+    name = f"custodes_cert.preflight_{os.getpid()}_sabotage_tmp"      # in the package by name, for its relative imports
+    sab = tmp_path / "preflight_sabotage_tmp.py"
+    sab.write_text(src.replace(old, new), encoding="utf-8")
+    spec = importlib.util.spec_from_file_location(name, sab)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    try:
+        spec.loader.exec_module(mod)
+        assert not sidecar_check(tmp_path, SCOPE_REFUSED[row][0]).ok
+        assert sidecar_check(tmp_path, SCOPE_REFUSED[row][0], mod).ok, f"no row notices a check without {what}"
+        assert sidecar_check(tmp_path, {}, mod).ok
+    finally:
+        del sys.modules[name]
+        sab.unlink()
+
+
+@pytest.mark.usefixtures("no_toolchain")
+def test_a_preflight_that_leaves_the_scope_check_out_is_caught(tmp_path: Path) -> None:
+    """The general checks run it, on the corpus of the run's root."""
+    names = [x.name for x in pf.general_checks(pf.RunPlan(root=tmp_path))]
+    assert names.count("sidecar scope") == 1 and names.index("sidecar scope") < names.index("git maintenance")
 
 
 def test_timed_turns_a_crash_into_a_refusal() -> None:
@@ -312,6 +520,7 @@ SABOTAGE = {   # reason constant -> the planted case that must be caught once th
     "R_SETUP": "fail_setup_physcheck_missing",   # v0.1.8.1 release fix
     "R_HOLD": "fail_disk_hold",                  # the disk hold (owner, 19 Dec 2026)
     "R_SSH_KEYGEN": "fail_ssh_keygen_untrusted",  # pinning audit item 5
+    "R_SCOPE_SENTENCE": "fail_sidecar_scope_missing",   # v0.1.9 step 13a
 }
 
 

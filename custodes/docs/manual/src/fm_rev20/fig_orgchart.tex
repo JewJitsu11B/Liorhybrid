@@ -51,7 +51,7 @@
 \ocB\ Lean kernel; G1 to G8\\[0.4ex]
 \ocB\ G3: two independent kernels\\[0.4ex]
 \ocB\ Certificate adjudication (G5, F1 to F4)\\[0.4ex]
-\ocB\ Rust re-check, all 46 specs (advisory only)\\[0.4ex]
+\ocB\ Rust re-check, all 52 specs (advisory only)\\[0.4ex]
 \ocB\ Past certificates admitted only by mechanical checks};
 \node[body, minimum height=31mm, below=1.5mm of h3] (b3) {%
 \ocB\ Runner, battery, preflight; release launch checklist (pull request~130)\\[0.4ex]
@@ -64,7 +64,7 @@
 \node[head, below=4mm of b2] (h5) {Statistical Bureau\\[-0.3ex]{\sffamily\mdseries collective reliability}};
 \node[head, below=4mm of b3] (h6) {Budget Office\\[-0.3ex]{\sffamily\mdseries compute and investigation}};
 \node[body, minimum height=31mm, below=1.5mm of h4] (b4) {%
-\ocB\ G0: the gates tested on 417 planted cases\\[0.4ex]
+\ocB\ G0: the gates tested on 445 planted cases\\[0.4ex]
 \ocB\ Attack catalog (32 of 32 refused); mutation testing\\[0.4ex]
 \ocB\ Self-tests, basic and advanced\\[0.4ex]
 \ocB\ Incident log and resolution lifecycle\\[0.4ex]
@@ -78,7 +78,7 @@
 \node[body, minimum height=31mm, below=1.5mm of h6] (b6) {%
 \ocB\ Memory-budget scheduler; timing ledger\\[0.4ex]
 \ocB\ Check once per key; shared package folder (pull request~110)\\[0.4ex]
-\ocB\ Release reuse of signed receipts (pull request~126; no release run has used it yet)\\[0.4ex]
+\ocB\ Release reuse of signed receipts (pull request~126); v0.1.9 reused G3's certificates\\[0.4ex]
 \ocL\ Duplicate-run guard; iteration-time gate; batched audits\\[0.4ex]
 \ocL\ Value-of-information scheduling, minimax (N7)};
 
@@ -88,14 +88,14 @@
 \node[body, minimum height=31mm, below=1.5mm of h7] (b7) {%
 \ocB\ Signatures, run receipts, signed heads\\[0.4ex]
 \ocB\ One content-keyed declaration ledger\\[0.4ex]
-\ocB\ Integrity check of every entry, every run\\[0.4ex]
+\ocB\ Integrity check of the ledger, every run\\[0.4ex]
 \ocB\ Revocation through dependents; rollback\\[0.4ex]
 \ocL\ Beacon records: replayable randomness\\[0.4ex]
 \ocB\ Override log; pass and timing records};
 \node[body, minimum height=31mm, below=1.5mm of h8] (b8) {%
 \ocB\ Declaration index, Mathlib and Physlib\\[0.4ex]
 \ocB\ Certificates on demand\\[0.4ex]
-\ocB\ 124,523 seeded from signed certificates\\[0.4ex]
+\ocB\ 131,522 certified keys in the declaration ledger\\[0.4ex]
 \ocL\ Phase-line addressing (\texttt{cert.cat.kan.left})\\[0.4ex]
 \ocL\ Address index; one Merkle root per package};
 \node[body, minimum height=31mm, below=1.5mm of h9] (b9) {%
@@ -150,7 +150,7 @@
   The Statistical Bureau and Budget Office cannot create information by optimizing. & Certified intervals widen when evidence is thin (N5); N7 counts only guaranteed gain.\\
   The Publications Office cannot report progress without evidence. & The evidence registry and document lint; every number cited to its source.\\
   The Budget Office cannot lower assurance to save cost. & Six sigma for releases; only an owner-authorized policy change lowers it (P7).\\
-  No sample stands in for the universal checks. & Every entry's hashes, signatures and dependencies checked every run; missing dependencies fail closed.\\
+  No sample stands in for the universal checks. & The ledger's chain, signed head and keys are checked every run; missing dependencies fail closed. One gap: a missing or altered certificate file goes unnoticed when a whole unit is reused.\\
   The Owner cannot turn a waiver or a reused result into a pass. & Overrides listed as WAIVED; a reused verdict stays REUSED, and only a warm release may rest on it (Lean theorems); signed heads and rollback checks. Audited declaration certificates are evidence, never a reused verdict.\\
   \end{tabular}};
 

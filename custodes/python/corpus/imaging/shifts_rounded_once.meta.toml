@@ -1,0 +1,15 @@
+# provenance for shifts_rounded_once.json (not part of the hashed certificate)
+spec_id = "Q.img_stack"
+source = "constructed (synthetic slide)"
+citation_status = "constructed"
+assumptions = "rounding, half up, costs at most 1/2 each time; M is measured on this slide"
+claim = "three shifts by 1/2, rounded once at the end, give 2 in place of 3/2: the error is at most 1/2, below 1; design rules broken by the plan: none"
+scope = "every input whose stages are as recorded; nothing about a program or a file"
+expected = "ACCEPT"
+expected_verdict = "pass"
+claim_kind = "design_rule"
+slide = "flat0_gray8"
+slide_sha256 = "0e1299b3bf389d7dd20a307607b4dde4f8103be65316a8a45ccc12f992778e6a"
+reader = "none"
+checked_by = "Lean kernel and python/check_imaging_specs.py (certificate); python/check_imaging.py (samples); python/custodes_cert/imaging_rules.py"
+stages = ["add 1/2 three times, rounded once: L = 1, e = 1/2 (proved)"]

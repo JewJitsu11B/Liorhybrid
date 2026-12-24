@@ -1,0 +1,3 @@
+[case]
+check = "sidecar-scope"
+remove = ["signaling/good.json", "signaling/good.meta.toml"]

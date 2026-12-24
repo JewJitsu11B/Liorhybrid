@@ -26,7 +26,7 @@
   \draw[->] (gates) -- (v);
   \draw[->] (corr) -- (gates);
   \draw[-,dotted] (meta) -- (cert);
-  \node[dat,text width=2.8cm] (rust) at (6.6,-2.2) {exact Rust re-check,\\all 46 specs (advisory)};
+  \node[dat,text width=2.8cm] (rust) at (6.6,-2.2) {exact Rust re-check,\\every spec (advisory)};
   \draw[->] (cert.south east) -- (rust.west);
   \node[align=left,anchor=west,font=\scriptsize\itshape] (adv) at (8.75,-2.65) {advice: a refusal names the failed\\condition; no gate waits for it};
   \draw[->] (rust.east) -- (adv.north west);

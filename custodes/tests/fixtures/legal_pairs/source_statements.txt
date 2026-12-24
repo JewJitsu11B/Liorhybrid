@@ -1,0 +1,151 @@
+== Challenge
+import Mathlib.Algebra.Order.Star.Rat
+import Mathlib.Data.Fintype.BigOperators
+namespace Custodes.Legal.Challenge
+variable {C Q : Type*} {pass : C → Q → Prop} {τ : Set C} {S S' : Set Q}
+def Survives (pass : C → Q → Prop) (S : Set Q) (c : C) : Prop := ∀ q ∈ S, pass c q
+def Complete (pass : C → Q → Prop) (S : Set Q) (τ : Set C) : Prop := ∀ c ∉ τ, ∃ q ∈ S, ¬pass c q
+theorem survives_sound_iff : (∀ c, Survives pass S c → c ∈ τ) ↔ Complete pass S τ
+theorem Complete.mono (h : Complete pass S τ) (hS : S ⊆ S') : Complete pass S' τ
+theorem complete_without_iff (q₀ : Q) : Complete pass (S \ {q₀}) τ ↔ ¬∃ c ∉ τ, ∀ q ∈ S, q ≠ q₀ → pass c q
+theorem all_needed (n : ℕ) (S : Set (Fin n)) : Complete (fun (c : Fin n → Bool) q => c q = true) S {c | ∀ q, c q = true} ↔ S = Set.univ
+theorem sample_card [Fintype Q] (c : C) [DecidablePred (pass c)] (n : ℕ) : Fintype.card {s : Fin n → Q // ∀ i, pass c (s i)} = Fintype.card {q // pass c q} ^ n
+theorem sample_bound [Fintype Q] (c : C) [DecidablePred (pass c)] (n : ℕ) {δ : ℚ} (h : (Fintype.card {q // pass c q} : ℚ) ≤ (1 - δ) * Fintype.card Q) : (Fintype.card {s : Fin n → Q // ∀ i, pass c (s i)} : ℚ) ≤ (1 - δ) ^ n * Fintype.card (Fin n → Q)
+theorem sample_never_proof {c : C} {q : Q} (h : pass c q) (n : ℕ) : ∃ s : Fin n → Q, ∀ i, pass c (s i)
+end Custodes.Legal.Challenge
+sha256 of this text with its proofs: 5fb914226aae0a05e003b69da8d4a992af645ee81dcbcb752850ac26dd1d9ee7
+== Evidence
+import Mathlib.Data.Fintype.Basic
+namespace Custodes.Legal.Evidence
+variable {E X V : Type*} {A B : Set E} {v : (E → X) → V}
+def Respects (A : Set E) (v : (E → X) → V) : Prop := ∀ r r' : E → X, (∀ e ∈ A, r e = r' e) → v r = v r'
+theorem respects_iff [Nonempty X] : Respects A v ↔ ∃ g : (A → X) → V, ∀ r, v r = g fun e => r e
+theorem respects_iff_update [Finite E] [DecidableEq E] : Respects A v ↔ ∀ e ∉ A, ∀ (r : E → X) (x : X), v (Function.update r e x) = v r
+inductive Shown (R : Set (Finset E × E)) (A : Set E) : E → Prop | item {e : E} : e ∈ A → Shown R A e | step {ps : Finset E} {e : E} : (ps, e) ∈ R → (∀ p ∈ ps, Shown R A p) → Shown R A e
+def Closed (R : Set (Finset E × E)) (S : Set E) : Prop := ∀ ps e, (ps, e) ∈ R → (∀ p ∈ ps, p ∈ S) → e ∈ S
+variable {R : Set (Finset E × E)} {t p e : E}
+theorem Shown.mono (h : A ⊆ B) (he : Shown R A e) : Shown R B e
+theorem not_shown_iff : ¬Shown R A e ↔ ∃ S, A ⊆ S ∧ Closed R S ∧ e ∉ S
+def Fruit (R : Set (Finset E × E)) (A : Set E) (t e : E) : Prop := Shown R A e ∧ ¬Shown R (A \ {t}) e
+theorem independent_source_iff (h : Shown R A e) : ¬Fruit R A t e ↔ Shown R (A \ {t}) e
+theorem fruit_of_fruit (hp : ¬Shown R (A \ {t}) p) (he : ¬Shown {r ∈ R | r.2 ≠ p} (A \ {p}) e) : ¬Shown R (A \ {t}) e
+theorem search_and_tip : Fruit {(({0} : Finset (Fin 4)), 2), ({2}, 3)} {0, 1} 0 3 ∧ ¬Fruit {(({0} : Finset (Fin 4)), 2), ({1}, 2), ({2}, 3)} {0, 1} 0 3
+end Custodes.Legal.Evidence
+sha256 of this text with its proofs: 554258d4aa855e3eabdcb421b6dc6f554e5c7f583a81b27c9b94d629c7a3e078
+== Custody
+import Mathlib.Data.List.Basic
+import Mathlib.Data.List.Induction
+import Mathlib.Data.Nat.Find
+namespace Custodes.Legal.Custody
+variable {D R : Type*} (H : D → R → D)
+def head (d : D) (l : List R) : D := l.foldl H d
+def inputs : D → List R → List (D × R) | _, [] => [] | d, r :: l => (d, r) :: inputs (H d r) l
+theorem head_append (d : D) (l : List R) (a : R) : head H d (l ++ [a]) = H (head H d l) a
+theorem inputs_append (l : List R) (a : R) : ∀ d, inputs H d (l ++ [a]) = inputs H d l ++ [(head H d l, a)]
+theorem same_head (d : D) (l : List R) : ∀ l' : List R, head H d l = head H d l' → l = l' ∨ (∃ p ∈ inputs H d l, ∃ q ∈ inputs H d l', p ≠ q ∧ H p.1 p.2 = H q.1 q.2) ∨ ∃ p ∈ inputs H d l ++ inputs H d l', H p.1 p.2 = d
+theorem first_loss {P : ℕ → Prop} {n : ℕ} (h0 : P 0) (hn : ¬P n) : ∃ i < n, (∀ j ≤ i, P j) ∧ ¬P (i + 1)
+theorem first_bad_link (recs : ℕ → R) (vals : ℕ → D) (n : ℕ) (h : vals n ≠ head H (vals 0) ((List.range n).map recs)) : ∃ i < n, (∀ j ≤ i, vals j = head H (vals 0) ((List.range j).map recs)) ∧ vals (i + 1) ≠ H (vals i) (recs i)
+end Custodes.Legal.Custody
+sha256 of this text with its proofs: d4e1a3ee7317f892cc19f46c877c181f80bad2aa14c5405ec689abc8f5763697
+== Testimony
+import Mathlib.Data.Finset.Lattice.Fold
+import Mathlib.Data.Fintype.Basic
+namespace Custodes.Legal.Testimony
+variable {ι W : Type*} {T : ι → Set W} {S D M : Finset ι}
+def Consistent (T : ι → Set W) (S : Finset ι) : Prop := ∃ w, ∀ i ∈ S, w ∈ T i
+def Conflict [DecidableEq ι] (T : ι → Set W) (M : Finset ι) : Prop := ¬Consistent T M ∧ ∀ i ∈ M, Consistent T (M.erase i)
+theorem Consistent.mono (h : Consistent T S) (hM : M ⊆ S) : Consistent T M
+theorem exists_conflict [DecidableEq ι] (h : ¬Consistent T S) : ∃ M ⊆ S, Conflict T M
+theorem consistent_iff [DecidableEq ι] : Consistent T S ↔ ∀ M ⊆ S, ¬Conflict T M
+theorem repair_iff [DecidableEq ι] : Consistent T (S \ D) ↔ ∀ M ⊆ S, Conflict T M → ∃ i ∈ M, i ∈ D
+theorem nobody_singled_out [DecidableEq ι] (h : Conflict T M) {i : ι} (hi : i ∈ M) : ∃ w, w ∉ T i ∧ ∀ j ∈ M, j ≠ i → w ∈ T j
+theorem smaller_groups_not_enough (n : ℕ) : Conflict (fun i : Fin n => {w : Fin n | w ≠ i}) Finset.univ
+theorem intervals_iff_pairs [DecidableEq ι] {α : Type*} [LinearOrder α] (hS : S.Nonempty) (a b : ι → α) : Consistent (fun i => Set.Icc (a i) (b i)) S ↔ ∀ i ∈ S, ∀ j ∈ S, Consistent (fun i => Set.Icc (a i) (b i)) {i, j}
+end Custodes.Legal.Testimony
+sha256 of this text with its proofs: 3b3b166c7aadb8a6f08c66ccb79f9a6f8db89346a13ed8a3fd8ef3c0ad461e63
+== Causation
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Basic.Real.Basic
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Tactic.Linarith.Frontend
+import Mathlib.Tactic.Positivity.Basic
+import Mathlib.Tactic.Ring.RingNF
+namespace Custodes.Legal.Causation
+open Finset
+section Acts
+variable {ι : Type*} [DecidableEq ι] {harm : Finset ι → Prop} {A : Finset ι}
+def ButFor (harm : Finset ι → Prop) (A : Finset ι) (i : ι) : Prop := i ∈ A ∧ harm A ∧ ¬harm (A.erase i)
+def Ness (harm : Finset ι → Prop) (A : Finset ι) (i : ι) : Prop := ∃ T ⊆ A, i ∈ T ∧ harm T ∧ ¬harm (T.erase i)
+def MinSuff (harm : Finset ι → Prop) (A M : Finset ι) : Prop := M ⊆ A ∧ harm M ∧ ∀ i ∈ M, ¬harm (M.erase i)
+theorem exists_minSuff {T : Finset ι} (hT : T ⊆ A) (h : harm T) : ∃ M ⊆ T, MinSuff harm A M
+theorem harm_iff_branch (mono : ∀ ⦃S T⦄, S ⊆ T → harm S → harm T) {S : Finset ι} (hS : S ⊆ A) : harm S ↔ ∃ M, MinSuff harm A M ∧ M ⊆ S
+theorem butFor_iff (mono : ∀ ⦃S T⦄, S ⊆ T → harm S → harm T) (hA : harm A) (i : ι) : ButFor harm A i ↔ ∀ M, MinSuff harm A M → i ∈ M
+theorem ness_iff (mono : ∀ ⦃S T⦄, S ⊆ T → harm S → harm T) (i : ι) : Ness harm A i ↔ ∃ M, MinSuff harm A M ∧ i ∈ M
+omit [DecidableEq ι] in
+theorem butFor_ness [DecidableEq ι] {i : ι} (h : ButFor harm A i) : Ness harm A i
+theorem exists_ness (hA : harm A) (h0 : ¬harm ∅) : ∃ i, Ness harm A i
+theorem tests_agree_iff (mono : ∀ ⦃S T⦄, S ⊆ T → harm S → harm T) (hA : harm A) : (∀ i, ButFor harm A i ↔ Ness harm A i) ↔ ∃! M, MinSuff harm A M
+theorem alone_ness {i : ι} (hi : i ∈ A) (h : harm {i}) (h0 : ¬harm ∅) : Ness harm A i
+end Acts
+theorem two_fires : (∀ i, ¬ButFor (fun S : Finset Bool => S.Nonempty) univ i) ∧ (∀ i, Ness (fun S : Finset Bool => S.Nonempty) univ i) ∧ ¬(∅ : Finset Bool).Nonempty
+def IsCoupling (p₁ p₀ : ℝ) (j : Bool → Bool → ℝ) : Prop := (∀ a b, 0 ≤ j a b) ∧ ∑ a, ∑ b, j a b = 1 ∧ ∑ b, j true b = p₁ ∧ ∑ a, j a true = p₀
+noncomputable def necessity (j : Bool → Bool → ℝ) : ℝ := j true false / (j true true + j true false)
+theorem necessity_iff {p₁ p₀ c : ℝ} (h₁ : 0 < p₁) : (∃ j, IsCoupling p₁ p₀ j ∧ necessity j = c) ↔ max 0 (1 - p₀ / p₁) ≤ c ∧ c ≤ min 1 ((1 - p₀) / p₁)
+theorem necessity_ends {p₁ p₀ : ℝ} (h₁ : 0 < p₁) (h₁' : p₁ ≤ 1) (h₀ : 0 ≤ p₀) (h₀' : p₀ ≤ 1) : (∃ j, IsCoupling p₁ p₀ j ∧ necessity j = max 0 (1 - p₀ / p₁)) ∧ ∃ j, IsCoupling p₁ p₀ j ∧ necessity j = min 1 ((1 - p₀) / p₁)
+theorem upper_eq_one_iff {p₁ p₀ : ℝ} (h₁ : 0 < p₁) : min 1 ((1 - p₀) / p₁) = 1 ↔ p₁ + p₀ ≤ 1
+theorem necessity_identified_iff {p₁ p₀ : ℝ} (h₁ : 0 < p₁) (h₁' : p₁ ≤ 1) (h₀ : 0 ≤ p₀) (h₀' : p₀ ≤ 1) : (∃ c, ∀ j, IsCoupling p₁ p₀ j → necessity j = c) ↔ p₀ = 0 ∨ p₀ = 1 ∨ p₁ = 1
+section Scope
+variable {R : Type*} [Fintype R] {v : R → ℝ}
+theorem scope_le (hv : ∀ r, 0 ≤ v r) (S : Finset R) : ∑ r ∈ S, v r ≤ ∑ r, v r
+theorem scope_eq_iff [DecidableEq R] (hv : ∀ r, 0 ≤ v r) (S : Finset R) : ∑ r ∈ S, v r = ∑ r, v r ↔ ∀ r ∉ S, v r = 0
+theorem scope_not_determined : ∃ v v' : Bool → ℝ, (∀ r, 0 ≤ v r ∧ 0 ≤ v' r) ∧ ∑ r, v r = ∑ r, v' r ∧ ∑ r ∈ {true}, v r ≠ ∑ r ∈ {true}, v' r
+theorem scope_range {S : Finset R} (hS : S.Nonempty) (hS' : S ≠ univ) (c s : ℝ) : (∃ v : R → ℝ, (∀ r, 0 ≤ v r) ∧ ∑ r, v r = c ∧ ∑ r ∈ S, v r = s) ↔ 0 ≤ s ∧ s ≤ c
+theorem scope_trial {S : Finset R} (hS : S.Nonempty) (hS' : S ≠ univ) {p₁ p₀ : ℝ} (h₁ : p₁ ≤ 1) (h₀ : 0 ≤ p₀) (s : ℝ) : (∃ (j : Bool → Bool → ℝ) (v : R → ℝ), IsCoupling p₁ p₀ j ∧ (∀ r, 0 ≤ v r) ∧ ∑ r, v r = j true false ∧ ∑ r ∈ S, v r = s) ↔ 0 ≤ s ∧ s ≤ min p₁ (1 - p₀)
+end Scope
+section Both
+variable {ι : Type*} [DecidableEq ι] {A : Finset ι} {i : ι}
+def LegalCause (harm : Finset ι → Prop) (A : Finset ι) (scope : Set ι) (i : ι) : Prop := ButFor harm A i ∧ i ∈ scope
+def Settled {M O V : Type*} (obs : M → O) (q : M → V) : Prop := ∀ m m', obs m = obs m' → q m = q m'
+theorem cause_settled : Settled (fun m : (Finset ι → Prop) × Set ι => m.1) fun m => ButFor m.1 A i
+theorem legal_cause_not_settled (hi : i ∈ A) : ¬Settled (fun m : (Finset ι → Prop) × Set ι => m.1) fun m => LegalCause m.1 A m.2 i
+theorem two_questions : (∃ (harm : Finset Bool → Prop) (scope : Set Bool), ButFor harm univ true ∧ ¬LegalCause harm univ scope true) ∧ ∃ (harm : Finset Bool → Prop) (scope : Set Bool), true ∈ scope ∧ ¬LegalCause harm univ scope true
+end Both
+end Custodes.Legal.Causation
+sha256 of this text with its proofs: 512b58c71371b5161dc030dc3b4b75ffdbd36071c6b3b59e4927e1d632e1030f
+== Appeal
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Basic.Real.Basic
+import Mathlib.Data.Fintype.BigOperators
+namespace Custodes.Legal.Appeal
+variable {C K : Type*} {acc : K → C → Prop} {τ : Set C} {c : C}
+def Upheld (acc : K → C → Prop) (c : C) : Prop := ∀ k, acc k c
+theorem wrongly_upheld_iff [Nonempty K] : (c ∉ τ ∧ Upheld acc c) ↔ ∀ k, c ∉ τ ∧ acc k c
+theorem wrongly_refused_iff : (c ∈ τ ∧ ¬Upheld acc c) ↔ ∃ k, c ∈ τ ∧ ¬acc k c
+theorem sound_of_one (k : K) (h : ∀ c, acc k c → c ∈ τ) (hc : Upheld acc c) : c ∈ τ
+theorem sound_iff : (∀ c, Upheld acc c → c ∈ τ) ↔ ∀ c ∉ τ, ∃ k, ¬acc k c
+theorem deference {first second : C → Prop} (h : ∀ c, first c → second c) (c : C) : first c ∧ second c ↔ first c
+theorem separate_sources {Ω Ω' : Type*} [Fintype Ω] [Fintype Ω'] (w : Ω → ℝ) (w' : Ω' → ℝ) (e : Ω → Prop) (e' : Ω' → Prop) [DecidablePred e] [DecidablePred e'] : ∑ p : Ω × Ω', (if e p.1 ∧ e' p.2 then w p.1 * w' p.2 else 0) = (∑ x, if e x then w x else 0) * ∑ y, if e' y then w' y else 0
+theorem shared_source {Ω : Type*} [Fintype Ω] (w : Ω → ℝ) (e e' : Ω → Prop) [DecidablePred e] [DecidablePred e'] (h : ∀ x, e x → e' x) : ∑ x, (if e x ∧ e' x then w x else 0) = ∑ x, if e x then w x else 0
+end Custodes.Legal.Appeal
+sha256 of this text with its proofs: 204555d6ca5533e4fc194b6ef3cd90d7c971317656715aa46684e857a5dc9df6
+== Burden
+import Custodes.Policy.Gate
+import Mathlib.Algebra.Order.Archimedean.Real.Basic
+namespace Custodes.Legal.Burden
+variable {W : Type*} {ev ev' claim : Set W}
+def Met (ev claim : Set W) : Prop := ev.Nonempty ∧ ev ⊆ claim
+theorem both_iff : (ev ⊆ claim ∧ ev ⊆ claimᶜ) ↔ ev = ∅
+theorem not_both : ¬(Met ev claim ∧ Met ev claimᶜ)
+theorem safe_iff (rule : Set W → Prop) : (∀ ev, rule ev → ∀ w ∈ ev, w ∈ claim) ↔ ∀ ev, ev.Nonempty → rule ev → Met ev claim
+theorem allocation_matters_iff : ¬(Met ev claim ↔ ¬Met ev claimᶜ) ↔ ¬Met ev claim ∧ ¬Met ev claimᶜ
+theorem silence [Nonempty W] : Met Set.univ claim ↔ claim = Set.univ
+theorem Met.mono (h : Met ev claim) (h' : ev' ⊆ ev) (hn : ev'.Nonempty) : Met ev' claim
+def MetAt (P : Set ℝ) (t : ℝ) : Prop := P.Nonempty ∧ ∀ x ∈ P, t < x
+theorem MetAt.of_le {P : Set ℝ} {s t : ℝ} (h : MetAt P t) (hst : s ≤ t) : MetAt P s
+theorem both_at_iff (t : ℝ) : (∃ P : Set ℝ, MetAt P t ∧ MetAt ((fun x => 1 - x) '' P) t) ↔ t < 1 / 2
+open Custodes.Policy in
+def leaves : Option Status → Set Bool | some .pass => {true} | some .fail => {false} | _ => Set.univ
+open Custodes.Policy in
+theorem gate_is_burden (o : Option Status) : isOk .cold o = true ↔ Met (leaves o) {true}
+end Custodes.Legal.Burden
+sha256 of this text with its proofs: 1a6434b3552cdcc744e3e5d0d2f52e38adbc302ca40b910ee8c2704d5be53c4a

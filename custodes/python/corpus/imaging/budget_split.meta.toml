@@ -1,0 +1,15 @@
+# provenance for budget_split.json (not part of the hashed certificate)
+spec_id = "Q.img_stack"
+source = "constructed (no slide)"
+citation_status = "constructed"
+assumptions = "allowances and factors are declared, taken from python/corpus/imaging_budget/split_optimal.meta.toml; M = 0 means that nothing was measured"
+claim = "stages that keep the allowances 7/6, 1/2, 2 add 7/2, 1/2, 2: together at most 6, below 13/2; against a budget of exactly 6 the verdict would be abstain, since equality decides nothing"
+scope = "every input whose stages are as recorded; nothing about a program or a file"
+expected = "ACCEPT"
+expected_verdict = "pass"
+claim_kind = "budget_split"
+slide = "none"
+slide_sha256 = "none"
+reader = "none"
+checked_by = "Lean kernel and python/check_imaging_specs.py (certificate); python/check_imaging_budget.py (best division)"
+stages = ["stage 0: L = 1, e = 7/6 (declared)", "stage 1: L = 3, e = 1/2 (declared)", "stage 2: L = 1, e = 2 (declared)"]

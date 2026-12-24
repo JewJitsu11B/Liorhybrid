@@ -1,0 +1,16 @@
+# provenance for a theorem of lean/Custodes/Semiotics/Readings.lean; there is no certificate file
+family = "semiotics_readings"
+module = "lean/Custodes/Semiotics/Readings.lean"
+decl = "Custodes.Semiotics.Readings.scale_length_matters"
+kind = "scale"
+length = 5
+values = [1, -1, 1]
+witness = { triangle_sum = 3 }
+order = "the values are the offsets t_j - t_i on the overlaps 01, 02, 12, in this order"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "three communities; one sign; readings on a cyclic scale of the stated length; the offsets as stated"
+claim = "the offsets (1, -1, 1) on the overlaps 01, 02, 12 come from no cyclic scale of length 5"
+scope = "This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it so, or why. The same three offsets come from one scale of length 3 (scale_length_3)."
+expected = "ACCEPT"
+expected_verdict = "no_common_reading"

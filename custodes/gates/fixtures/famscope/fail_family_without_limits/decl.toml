@@ -237,6 +237,46 @@ limits = [
   "IIA is encoded over every pair of profiles only (decision 1); the CNF's meaning is certified by arrowCNF_sound in Lean, never by a Python encoder (decision 2)",
 ]
 
+# ---- Evolutionary stability and exact potentials (v0.1.9 stage 2, step 4c). Wording: BRIEF_4c of the plan, from
+# Evolution.lean and Potential.lean. No prefix: Q.game_ess is none of Q.game_not_ess, Q.game_potential none of
+# Q.game_no_potential.
+
+[[family]]
+id = "evolutionary_stability"
+specs = ["Q.game_ess", "Q.game_not_ess"]
+z3 = "games"
+claims = "The stated mixture of the stated symmetric game is, or is not, evolutionarily stable: every other mixture earns less against it, or the same against it and less against itself."
+limits = [
+  "a missing certificate does not mean that the mixture is not stable",
+  "two players drawn from one large population; nothing about dynamics, about several populations or about how payoffs were found",
+]
+
+[[family]]
+id = "exact_potential"
+specs = ["Q.game_potential", "Q.game_no_potential"]
+z3 = "games"
+claims = "The stated game has the stated exact potential, whose stated maximizer is a pure equilibrium; or it has no exact potential."
+limits = [
+  "exact potentials only, not weighted or ordinal ones",
+  "the maximizer need not be the best equilibrium for the players",
+]
+
+# ---- Imaging (v0.1.9 stage 2, step 8). Wording: BRIEF_8 of the plan, from StackClaim (Verdict.lean) and GridClaim
+# (Grid.lean).
+
+[[family]]
+id = "imaging"
+prefix = "Q.img_"
+specs = ["Q.img_stack", "Q.img_grid"]
+z3 = "imaging"
+claims = "A stack certificate bounds the largest sample error of a chain of stages under the stated errors and factors and decides it against a budget, pass, fail or abstain (equality abstains); a grid certificate states that the listed tiles hold every pixel exactly once and that each level factor is exact."
+limits = [
+  "a measured error speaks for the listed inputs only; a declared error is an assumption",
+  "the bound is a worst case: abstain does not mean that the chain fails",
+  "nothing about color, perception, diagnosis or the files the numbers came from",
+  "whole slides are compared by the Python check, never by the kernel",
+]
+
 # ---- Library families (v0.1.9 step 0d): theorems of the Lean library with a scope rule and no registry spec, since no
 # finite certificate states them. famscope_check.py (check_library_families) holds each declared theorem to the text of
 # the module (it checks no proof), the planted faults to the re-check script and the rule to
@@ -256,7 +296,218 @@ limits = [
   "the rule reads one paragraph at a time and a fixed list of phrases; it is a floor, not a proof about a document",
 ]
 
-# Documents the scope rules (arrow-base-scope, image-not-dynamics) read: what the project publishes. The plans are working notes (one of
+[[library_family]]
+id = "semiotics_readings"
+module = "lean/Custodes/Semiotics/Readings.lean"
+theorems = ["hol_reads", "no_global_of_loop", "global_of_trivial", "scale_iff", "perm_slogan", "perm_loop_with_reading"]
+recheck = "python/check_readings.py"
+scope_rule = "structure-not-meaning"
+claims = "A global reading assigns every community a reading so that the relabeling of every overlap carries the one into the other. The relabeling of a loop then fixes the reading at its start, so a loop whose relabeling moves every reading excludes a global reading, and a trivial table has one. Offsets on the overlaps 01, 02, 12 of a cyclic scale come from positions exactly when c01 - c02 + c12 = 0. For one stated table of relabelings of three readings any two overlaps have a common reading and all three have none; for another, which is not trivial, there is exactly one."
+limits = [
+  "This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it so, or why (structure-not-meaning)",
+  "three readings and at most four communities in the examples",
+]
+
+[[library_family]]
+id = "semiotics_histories"
+module = "lean/Custodes/Semiotics/Histories.lean"
+theorems = ["hol_loop", "agree_iff_loop_one", "alike_iff", "same_steps_other_order", "histories_one_reading"]
+recheck = "python/check_histories.py"
+scope_rule = "structure-not-meaning"
+claims = "For two paths with the same start and the same end, the relabeling of the loop that follows the first and returns along the second is the product of the first times the inverse of the product of the second; the two products are equal exactly when the loop is 1, and a reading is carried alike exactly when the loop fixes what the second path makes of it. For one stated table on four communities the two paths take the same two relabelings in opposite order and carry no reading alike; for another they carry exactly one alike."
+limits = [
+  "This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it so, or why (structure-not-meaning)",
+  "three readings and at most four communities in the examples",
+]
+
+[[library_family]]
+id = "semiotics_signaling"
+module = "lean/Custodes/Games/Signaling.lean"
+theorems = ["pooling_exists", "state_free_sender_unheard", "common_table", "conflict_table", "common_equilibria", "conflict_no_separating", "deception_gain", "babbling_says_nothing"]
+recheck = "python/check_signaling.py"
+scope_rule = "structure-not-meaning"
+claims = "Every game with messages has an equilibrium in which the message says nothing. If the sender's payoff depends on the act alone, no two acts pay the sender the same and both states are possible, then the receiver answers the two messages alike in every pure equilibrium whose sender separates the states. For two stated games with two states, two messages and two acts the payoff tables of the certificates are the expected payoffs of the game; with common interest the truthful code is an equilibrium, and with a sender who wants one act whatever is true no pure equilibrium separates the states."
+limits = [
+  "it does not say what a message means, that any speaker plays the stated game so, or why (structure-not-meaning)",
+  "pure strategies, except one stated mixture; mixed equilibria that tell the state in part are not classified",
+  "two messages that cost nothing; two states and two acts in the two stated games",
+  "payoffs and prior are constructed; the continuous model of V. Crawford and J. Sobel is not formalized",
+]
+
+[[library_family]]
+id = "shortest_path"
+module = "lean/Custodes/Optimization/ShortestPath.lean"
+theorems = ["le_walk", "shortest_of_optimal", "unreachable_of_unbounded", "shortest", "no_way"]
+recheck = "python/check_heldout.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "Along a walk in a graph no feasible potential of its linear program grows by more than the length of the walk. So a certificate that the program has the optimal value v shows that every walk from the start to the target has length at least v, and a certificate that the program is unbounded shows that no walk leads there. In one graph with four nodes and five edges the edges 0, 2, 4 are a shortest walk to node 3, of length 6; without the last two edges no walk leads to node 3."
+limits = [
+  "it is about the stated numbers only: a constructed graph, no result of any paper",
+  "one start and one target; that a walk of the optimal length exists is shown by a walk that is given, not by the program",
+  "potentials are at least 0; with a negative length a certificate can be missing",
+  "Z3 decides the optimal value of a program and does not read the potentials; check_lp.py, check_heldout.py and the kernel do",
+]
+
+[[library_family]]
+id = "games_perfect"
+module = "lean/Custodes/Games/Perfect.lean"
+theorems = ["perfect_of_tau", "not_perfect_of_dominated", "perfect_both_first", "not_perfect_both_second", "support_is_not_enough"]
+recheck = "python/check_heldout.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "For two players, an equilibrium whose parts are best replies to one profile without a zero is perfect in the sense of R. Selten. For any number of players, an equilibrium is not perfect if another mixture weakly dominates the part of one player. In the game in which both players get 1 if both choose their first strategy and 0 otherwise, both first strategies are a perfect equilibrium, and both second strategies are an equilibrium that is not perfect. In a second game no strategy that is used is weakly dominated, and the equilibrium is still not perfect, because the mixture of them is."
+limits = [
+  "it is about the stated numbers only: constructed games, no result of any paper and no statement about people",
+  "one completely mixed profile is enough for two players only; for three it is not",
+  "games in which both players choose at the same time; moves that follow each other are not covered",
+  "that every undominated equilibrium of two players is perfect is neither used nor claimed; the witness is given, not searched for",
+  "there is no kind of certificate for perfection, so the self-test and the attack catalog do not cover it",
+]
+
+[[library_family]]
+id = "games_repeated"
+module = "lean/Custodes/Games/Repeated.lean"
+theorems = ["repeated_table", "defection_only", "history_matters", "full_equilibrium"]
+recheck = "python/check_heldout.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "The table of 8 x 8 payoffs in the certificates is that of the prisoner's dilemma with the payoffs 5, 3, 1 and 0 played twice, when the second act may answer the first act of the other. The only pure equilibrium is defection in both rounds, whatever was seen, also among the 32 full strategies whose second act may look at both first acts. A table that drops the memory pays something else and still has that equilibrium, so a certificate of the equilibrium does not show that its table is the right one."
+limits = [
+  "it is about the stated numbers only: a textbook game, no result of any paper and no statement about people",
+  "two rounds and pure strategies; nothing about more rounds, an end that the players do not know, or later payoffs that count less",
+]
+
+[[library_family]]
+id = "legal_challenge"
+module = "lean/Custodes/Legal/Challenge.lean"
+theorems = ["survives_sound_iff", "complete_without_iff", "all_needed", "sample_card", "sample_bound", "sample_never_proof"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the statement that surviving is proof has its own condition, complete questions; no wording is known that cites it and drops the condition"
+claims = "A counterpart of cross-examination: every claim that survives a set of questions is true exactly when every false claim fails one of them. A question can be left out exactly when no false claim passes all the others. Of the samples of n out of finitely many questions, drawn with repetition, at most the share (1 - d)^n misses a claim that fails at least the share d of the questions, and no length of sample is proof against a claim that passes at least one question."
+limits = [
+  "a counterpart, not the law: the Confrontation Clause guarantees a procedure and not a true answer",
+  "every question has one answer for every claim; whether a set of questions is complete is a premise",
+  "the bound is for drawing with repetition, not for the fixed order of the sampled self-test",
+]
+
+[[library_family]]
+id = "legal_evidence"
+module = "lean/Custodes/Legal/Evidence.lean"
+theorems = ["respects_iff", "respects_iff_update", "not_shown_iff", "independent_source_iff", "fruit_of_fruit", "search_and_tip"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the theorems are about items, inferences and verdicts as given; no wording is known that cites them for what a court would admit"
+claims = "A counterpart of the rules of evidence: where an item has at least one possible content, a verdict is the same on all records that agree on the admissible items exactly when it can be computed from these items, and on finitely many items this can be tested one item at a time. An item cannot be shown exactly when a closed set holds the admissible items and not it. An item that can be shown is no fruit of t exactly when it can still be shown with t taken off the list, and what needs a fruit of t cannot be shown with t taken off either."
+limits = [
+  "a counterpart, not the law: fruit is here what can be shown, and not with the item taken off the list, and the law asks for more",
+  "attenuation, inevitable discovery and the aims of exclusion other than truth are not modeled",
+  "the inferences are given; an excluded item may well be true",
+]
+
+[[library_family]]
+id = "legal_custody"
+module = "lean/Custodes/Legal/Custody.lean"
+theorems = ["head_append", "inputs_append", "same_head", "first_loss", "first_bad_link"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the statement names the collision that it leaves possible; no wording is known that cites it for records that were right when they entered"
+claims = "A counterpart of the chain of custody: two chains of hashes with one start and one last value hold the same records, or two different pairs that were hashed on the way have one hash, or one of the pairs hashes to the start value. What held at the start and not at the end was lost at a first link, and a stored log whose last value does not fit has a first bad link."
+limits = [
+  "a counterpart, not the law: in court a gap is normally weighed",
+  "that collisions are hard to find is not stated",
+  "the last value has to be known from elsewhere, and a record that was wrong when it entered stays wrong",
+]
+
+[[library_family]]
+id = "legal_testimony"
+module = "lean/Custodes/Legal/Testimony.lean"
+theorems = ["exists_conflict", "consistent_iff", "repair_iff", "nobody_singled_out", "smaller_groups_not_enough", "intervals_iff_pairs"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the theorems are about what can be true together; no wording is known that cites them for who is right"
+claims = "A counterpart of competing testimony: the testimonies of finitely many witnesses can all be true exactly when they contain no conflict, a set that cannot all be true and can with any one of them set aside. Setting witnesses aside repairs this exactly when one of every conflict is set aside, and a conflict does not say who is wrong. Agreement of all smaller groups is not enough; for the stretches of time of at least one witness agreement in pairs is."
+limits = [
+  "a counterpart, not the law: a jury may believe a part of a testimony and weigh it",
+  "consistency shows what can be true together, not what is true",
+]
+
+[[library_family]]
+id = "legal_causation"
+module = "lean/Custodes/Legal/Causation.lean"
+theorems = ["exists_minSuff", "harm_iff_branch", "butFor_iff", "ness_iff", "butFor_ness", "exists_ness", "tests_agree_iff", "alone_ness", "two_fires", "necessity_iff", "necessity_ends", "upper_eq_one_iff", "necessity_identified_iff", "scope_le", "scope_eq_iff", "scope_not_determined", "scope_range", "scope_trial", "cause_settled", "legal_cause_not_settled", "two_questions"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the theorems state themselves that the scope stays open; no wording is known that cites them for a finding of liability"
+claims = "A counterpart of proximate causation: when no act protects and the harm occurs, but-for causes are the acts in every minimal sufficient set and necessary elements the acts in some, and for one of two fires the two tests differ. When the risk with a conduct is above 0, it and the risk without the conduct fix the range of the probability of a but-for cause, and its value only when the harm never or always occurs without the conduct or always with it. Given the acts that were done, who is a but-for cause is settled by how the harm responds to the acts; whether an act that was done is a legal cause is not, since the scope of liability enters as data."
+limits = [
+  "a counterpart, not the law: the scope of liability is a rule of law and enters as data",
+  "the legal cause is defined with the but-for test alone, and courts do not always use it",
+  "the two risks are those of the same people with and without the conduct; where they come from is not stated",
+]
+
+[[library_family]]
+id = "legal_appeal"
+module = "lean/Custodes/Legal/Appeal.lean"
+theorems = ["wrongly_upheld_iff", "wrongly_refused_iff", "sound_of_one", "sound_iff", "deference", "separate_sources", "shared_source"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "that errors multiply is stated for separate sources only; no wording is known that cites it for checkers that share a source, as the two kernels share an export (G3 also compares this export with Lean's own files, and Lean's kernel replays straight from them)"
+claims = "A counterpart of appeals: a claim that every checker has to accept, and at least one checker looks at, is wrongly upheld exactly when every checker is wrong about it, and wrongly refused exactly when some checker is. A reviewer who accepts whatever was accepted below adds nothing. The probabilities of errors from two independent sources multiply; when the second look errs wherever the first one does, both err with the probability of the first."
+limits = [
+  "a counterpart, not the law: a replay decides anew and is no review for clear error or for abuse of discretion",
+  "the independence of the sources is a premise and is not shown for the two kernels",
+]
+
+[[library_family]]
+id = "legal_burden"
+module = "lean/Custodes/Legal/Burden.lean"
+theorems = ["both_iff", "not_both", "safe_iff", "allocation_matters_iff", "silence", "both_at_iff", "gate_is_burden"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the statement about the gate names the cold run; no wording is known that cites it for a warm run or for a standard of proof in court"
+claims = "A counterpart of the burden of proof: it is met when the evidence leaves some world open and the claim holds in all it leaves open. On evidence that is not contradictory, refusing in every other case is the most generous rule that never accepts a claim that is false in a world left open. Who bears the burden matters exactly when neither side meets it. With a probability as the standard, one half is the lowest at which a claim and its denial cannot both succeed. The gate of a cold release run accepts a recorded verdict exactly when the burden is met."
+limits = [
+  "a counterpart, not the law: a standard of proof in court is no number",
+  "a warm run also accepts the verdict REUSED, which this statement does not cover",
+  "what a recorded verdict leaves open is a definition, not a statement about the check behind it",
+]
+
+[[library_family]]
+id = "imaging_budget"
+module = "lean/Custodes/Imaging/Budget.lean"
+theorems = ["weight_nat", "best_split", "price_bound", "stages_too_dear", "no_split", "demo_program", "demo_floor_program", "demo_best", "demo_no_split"]
+recheck = "python/check_imaging_budget.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "For a chain of stages with given error factors, floors, ceilings and worths per unit, a certificate of kind Q.lp_optimal gives the allowances of the largest total worth within an end-to-end budget and bounds what one more unit of budget is worth; a certificate of kind Q.lp_iis names stages whose floors do not fit into the budget together."
+limits = [
+  "factors, floors, ceilings and worths are inputs, not measured by anything here",
+  "the cost is the worst case the factors allow, so a chain may do better than its budget",
+  "worth grows in proportion to the allowance, and the chain starts without an error",
+  "the shipped plan is one constructed chain of three stages",
+  "a named set of stages is irreducible: it need not be the only one, nor one with the fewest stages",
+  "the re-check script decides only the kinds of claims listed in its text",
+]
+
+[[library_family]]
+id = "imaging_loops"
+module = "lean/Custodes/Imaging/Loop.lean"
+theorems = ["no_common_frame", "closes_iff", "open_loop", "misclosure_bound", "serial_sections_best", "routes_disagree"]
+recheck = "python/check_imaging_loops.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "Three pairwise registrations fit into one common frame exactly when the direct one is the composed one, in the order of the convention, and a loop of registrations that is not 1 rules out common frames, also in a larger group. For shifts, the weighted sum of the offsets around a loop is at most the largest error times the size of the weights. Constructed examples: a rotation and a shift in both orders, three sections whose offsets miss by 3/2 pixels, where some pair is off by at least 1/2 in every placement and one placement reaches 1/2, and two routes that differ by one pixel."
+limits = [
+  "exact numbers as given; not a measurement",
+  "a loop that closes does not show that its registrations are right",
+  "three sections and two routes in the examples",
+]
+
+[[library_family]]
+id = "boost_flow"
+module = "lean/Custodes/Algebra/BoostFlow.lean"
+theorems = ["isHermitian_iff", "det_pos", "exp_hyperbolic", "exp_circular", "flow_eq", "hasDerivAt_flow", "traj_eq_integral", "traj_eq_exp", "height_newton", "fourVelocity_iff", "act_fourVelocity", "three_conditions", "closure_fourVelocity_iff", "closure_eq_iff", "two_legs", "hasDerivAt_closure", "hasDerivAt_det", "transport", "constant_generator", "two_sided_unique", "one_sided_right_iff", "counterexample", "sideways", "sideways_acceleration", "two_boosts_isHermitian_iff", "wigner", "wigner_small_step"]
+recheck = "python/check_boost_flow.py"
+no_scope_rule = "the module states its three limits itself; no wording is known that cites the family for free fall, for the curvature of spacetime or for the causal accumulation law"
+claims = "The motion under a constant boost generator in flat spacetime, with 2x2 complex matrices: from rest the four-velocity is an exponential and, for a rate other than 0, the position its integral; from any four-velocity U0 as the start a constant generator K with Re tr K = 0 acts from both sides, L U0 L^+ with L = exp(tau K / 2), and this is the only solution. A single factor exp(tau K) on the left is right at all times exactly when a Hermitian generator commutes with a Hermitian start. Two boosts along the axes x and z are a boost and a rotation, whose half angle has the tangent tanh(xi/2) tanh(zeta/2). The closure J J^+ is a four-velocity exactly when |det J| = 1 and does not fix an invertible J."
+limits = [
+  "the motion is that of a rocket, or of a charge in a uniform field, in flat spacetime: a projectile in free fall has proper acceleration 0, and the parabola is the limit of small velocity",
+  "that the order of boosts matters is not curvature of spacetime; the rotation belongs to the space of velocities",
+  "nothing here derives or tests a statement of the causal accumulation law",
+  "for a generator that varies the propagator L is a premise; that it exists as an ordered exponential is not proved",
+]
+
+# Documents the scope rules (arrow-base-scope, image-not-dynamics, structure-not-meaning) read: what the project publishes. The plans are working notes (one of
 # them states the rule itself) and the deprecated manuals are frozen; fixtures plant their own texts.
 [scope_texts]
 include = ["*.md", "docs/**/*.md", "docs/**/*.tex"]

@@ -226,6 +226,54 @@ kind = "math"
 statement = "no pure deviation gains more than eps"
 
 [[spec]]
+spec_id = "Q.game_ess"
+
+[[spec.condition]]
+name = "x_is_dist"
+kind = "math"
+statement = "x >= 0 and its entries add up to 1"
+
+[[spec.condition]]
+name = "x_best_reply"
+kind = "math"
+statement = "no strategy earns more against x than x does"
+
+[[spec.condition]]
+name = "best_replies_listed"
+kind = "math"
+statement = "B lists every strategy that earns as much against x as x does, and no other one"
+
+[[spec.condition]]
+name = "ldl_product"
+kind = "math"
+statement = "L diag(dv) L^T is minus the symmetric part of A in the directions from the first strategy of B to the others"
+
+[[spec.condition]]
+name = "l_unit_lower"
+kind = "math"
+statement = "L is unit lower triangular"
+
+[[spec.condition]]
+name = "pivots_positive"
+kind = "math"
+statement = "every dv_i > 0"
+
+[[spec.condition]]
+name = "form.shapes"
+kind = "form"
+statement = "A is square with 1 to 16 strategies, x has one entry for each, L and dv have the size of B without its first, exactly the keys of the kind"
+
+[[spec.condition]]
+name = "form.best_replies"
+kind = "form"
+statement = "B lists at least one strategy, strictly increasing, each in range"
+
+[[spec.condition]]
+name = "form.exact_rationals"
+kind = "form"
+statement = "every number is a canonical rational string p/q (no floats, no 2/4)"
+
+[[spec]]
 spec_id = "Q.game_interval_abstain"
 
 [[spec.condition]]
@@ -288,6 +336,29 @@ kind = "math"
 statement = "no player gains by switching to any pure strategy"
 
 [[spec]]
+spec_id = "Q.game_no_potential"
+
+[[spec.condition]]
+name = "loop_sum_nonzero"
+kind = "math"
+statement = "the movers' gains along the loop, i to a, j to b, i back, j back, do not add up to 0"
+
+[[spec.condition]]
+name = "form.shapes"
+kind = "form"
+statement = "1 to 6 players, at most 4096 profiles, one payoff table for each player with an entry for each profile, exactly the keys of the kind"
+
+[[spec.condition]]
+name = "form.ranges"
+kind = "form"
+statement = "i and j are players, a and b strategies of theirs, p names one strategy in range for each player"
+
+[[spec.condition]]
+name = "form.exact_rationals"
+kind = "form"
+statement = "every number is a canonical rational string p/q (no floats, no 2/4)"
+
+[[spec]]
 spec_id = "Q.game_no_pure_nash"
 
 [[spec.condition]]
@@ -302,6 +373,39 @@ spec_id = "Q.game_not_correlated"
 name = "some_constraint_fails"
 kind = "math"
 statement = "pi is not a distribution, or some incentive constraint fails"
+
+[[spec]]
+spec_id = "Q.game_not_ess"
+
+[[spec.condition]]
+name = "x_is_dist"
+kind = "math"
+statement = "x >= 0 and its entries add up to 1"
+
+[[spec.condition]]
+name = "y_is_dist"
+kind = "math"
+statement = "y >= 0 and its entries add up to 1"
+
+[[spec.condition]]
+name = "y_differs"
+kind = "math"
+statement = "y is not x"
+
+[[spec.condition]]
+name = "y_refutes"
+kind = "math"
+statement = "y earns more than x against x, or as much against x and at least as much as x against y"
+
+[[spec.condition]]
+name = "form.shapes"
+kind = "form"
+statement = "A is square with 1 to 16 strategies, x and y have one entry for each, exactly the keys of the kind"
+
+[[spec.condition]]
+name = "form.exact_rationals"
+kind = "form"
+statement = "every number is a canonical rational string p/q (no floats, no 2/4)"
 
 [[spec]]
 spec_id = "Q.game_pareto_dominated"
@@ -323,6 +427,34 @@ spec_id = "Q.game_pareto_efficient"
 name = "no_pareto_improvement"
 kind = "math"
 statement = "no pure outcome is weakly better for all and strictly better for one"
+
+[[spec]]
+spec_id = "Q.game_potential"
+
+[[spec.condition]]
+name = "potential_exact"
+kind = "math"
+statement = "for every single change of strategy, pot changes by exactly what the deviating player gains"
+
+[[spec.condition]]
+name = "p_maximizes"
+kind = "math"
+statement = "no entry of pot is larger than the one at p"
+
+[[spec.condition]]
+name = "form.shapes"
+kind = "form"
+statement = "1 to 6 players, at most 4096 profiles, one payoff table for each player and one table pot with an entry for each profile, exactly the keys of the kind"
+
+[[spec.condition]]
+name = "form.ranges"
+kind = "form"
+statement = "p names one strategy in range for each player"
+
+[[spec.condition]]
+name = "form.exact_rationals"
+kind = "form"
+statement = "every number is a canonical rational string p/q (no floats, no 2/4)"
 
 [[spec]]
 spec_id = "Q.game_pure_nash"
@@ -367,6 +499,107 @@ statement = "v <= player 0's payoff against every pure strategy of player 1"
 name = "guarantee_player1"
 kind = "math"
 statement = "player 0's payoff of every pure strategy against sigma_1 is <= v"
+
+[[spec]]
+spec_id = "Q.img_grid"
+
+[[spec.condition]]
+name = "x_partition"
+kind = "math"
+statement = "the columns of tiles start at 0, each starts where the one before it ends, none is empty, the last ends at W"
+
+[[spec.condition]]
+name = "y_partition"
+kind = "math"
+statement = "the rows of tiles start at 0, each starts where the one before it ends, none is empty, the last ends at H"
+
+[[spec.condition]]
+name = "x_factor"
+kind = "math"
+statement = "fx times the width of its level is W"
+
+[[spec.condition]]
+name = "y_factor"
+kind = "math"
+statement = "fy times the height of its level is H"
+
+[[spec.condition]]
+name = "form.shapes"
+kind = "form"
+statement = "1 to 4096 cells on each axis with as many ends as starts, at most 32 levels with one size and one pair of factors each, exactly the keys of the kind"
+
+[[spec.condition]]
+name = "form.positive_sizes"
+kind = "form"
+statement = "image and level sizes are whole numbers from 1 to 2^53 - 1, starts and ends of cells from 0"
+
+[[spec.condition]]
+name = "form.exact_rationals"
+kind = "form"
+statement = "every number is a canonical rational string p/q (no floats, no 2/4)"
+
+[[spec]]
+spec_id = "Q.img_stack"
+
+[[spec.condition]]
+name = "factor_covers_kernel"
+kind = "math"
+statement = "where a stage lists weights, their absolute values add up to at most its factor L"
+
+[[spec.condition]]
+name = "source_supported"
+kind = "math"
+statement = "an exact stage has a proved error, a rounding stage a proved or a measured one, any other stage a declared or a measured one"
+
+[[spec.condition]]
+name = "rounding_covered"
+kind = "math"
+statement = "a rounding stage whose error is called proved has an error of at least 1/2"
+
+[[spec.condition]]
+name = "scope_covered"
+kind = "math"
+statement = "a claim about all inputs rests on no measured error"
+
+[[spec.condition]]
+name = "bound_exact"
+kind = "math"
+statement = "U is the bound of the start error, the errors and the factors"
+
+[[spec.condition]]
+name = "measured_within_bound"
+kind = "math"
+statement = "M <= U"
+
+[[spec.condition]]
+name = "dominant_first_largest"
+kind = "math"
+statement = "dominant is the first stage whose own error times the factors after it is largest"
+
+[[spec.condition]]
+name = "verdict_matches"
+kind = "math"
+statement = "pass iff U < t, fail iff t < M, abstain otherwise (equality abstains)"
+
+[[spec.condition]]
+name = "form.nonneg"
+kind = "form"
+statement = "d0, U, M, t and every e and L are nonnegative"
+
+[[spec.condition]]
+name = "form.shapes"
+kind = "form"
+statement = "1 to 64 stages, one entry for each stage in every list, at most 400 weights in all, dominant in 0..63, exactly the keys of the kind"
+
+[[spec.condition]]
+name = "form.words"
+kind = "form"
+statement = "every kind, source, scope and verdict is a word of its list"
+
+[[spec.condition]]
+name = "form.exact_rationals"
+kind = "form"
+statement = "every number is a canonical rational string p/q (no floats, no 2/4)"
 
 [[spec]]
 spec_id = "Q.inverse"
@@ -1807,6 +2040,720 @@ spec_id = "Q.mod_conditional"
 breaks = ["consistent"]
 
 [[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_x_scaled"
+spec_id = "Q.game_ess"
+breaks = ["x_is_dist"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_x_negative"
+spec_id = "Q.game_ess"
+breaks = ["x_is_dist"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_better_reply_ignored"
+spec_id = "Q.game_ess"
+breaks = ["x_best_reply"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_best_reply_omitted"
+spec_id = "Q.game_ess"
+breaks = ["best_replies_listed"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_wrong_pivot"
+spec_id = "Q.game_ess"
+breaks = ["ldl_product"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_factor_not_unit"
+spec_id = "Q.game_ess"
+breaks = ["l_unit_lower"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_second_condition_fails"
+spec_id = "Q.game_ess"
+breaks = ["pivots_positive"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_zero_pivot"
+spec_id = "Q.game_ess"
+breaks = ["pivots_positive"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_decimal"
+spec_id = "Q.game_ess"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_row_missing"
+spec_id = "Q.game_ess"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "ess_best_replies_unordered"
+spec_id = "Q.game_ess"
+breaks = ["form.best_replies"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "not_ess_x_scaled"
+spec_id = "Q.game_not_ess"
+breaks = ["x_is_dist"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "not_ess_x_negative"
+spec_id = "Q.game_not_ess"
+breaks = ["x_is_dist"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "not_ess_y_scaled"
+spec_id = "Q.game_not_ess"
+breaks = ["y_is_dist"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "not_ess_y_negative"
+spec_id = "Q.game_not_ess"
+breaks = ["y_is_dist"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "not_ess_same_strategy"
+spec_id = "Q.game_not_ess"
+breaks = ["y_differs"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "not_ess_y_loses"
+spec_id = "Q.game_not_ess"
+breaks = ["y_refutes"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "not_ess_not_reduced"
+spec_id = "Q.game_not_ess"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "not_ess_mixture_short"
+spec_id = "Q.game_not_ess"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "potential_one_payoff_changed"
+spec_id = "Q.game_potential"
+breaks = ["potential_exact"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "potential_not_a_maximizer"
+spec_id = "Q.game_potential"
+breaks = ["p_maximizes"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "potential_decimal"
+spec_id = "Q.game_potential"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "potential_table_short"
+spec_id = "Q.game_potential"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "potential_strategy_out_of_range"
+spec_id = "Q.game_potential"
+breaks = ["form.ranges"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "no_potential_loop_closes"
+spec_id = "Q.game_no_potential"
+breaks = ["loop_sum_nonzero"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "no_potential_one_player"
+spec_id = "Q.game_no_potential"
+breaks = ["loop_sum_nonzero"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "no_potential_not_reduced"
+spec_id = "Q.game_no_potential"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "no_potential_table_short"
+spec_id = "Q.game_no_potential"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/faults/evolution/faults.toml"
+fault = "no_potential_player_out_of_range"
+spec_id = "Q.game_no_potential"
+breaks = ["form.ranges"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawk_dove_mixed/x_scaled"
+spec_id = "Q.game_ess"
+breaks = ["x_is_dist"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawk_dove_mixed/x_negative"
+spec_id = "Q.game_ess"
+breaks = ["x_is_dist"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "dilemma_defect/better_reply_ignored"
+spec_id = "Q.game_ess"
+breaks = ["x_best_reply"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "dilemma_defect/best_reply_omitted"
+spec_id = "Q.game_ess"
+breaks = ["best_replies_listed"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawk_dove_mixed/wrong_pivot"
+spec_id = "Q.game_ess"
+breaks = ["ldl_product"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "rps_win_counts_more/factor_not_unit"
+spec_id = "Q.game_ess"
+breaks = ["l_unit_lower"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "tie_second_condition/second_condition_fails"
+spec_id = "Q.game_ess"
+breaks = ["pivots_positive"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "rps_win_counts_more/zero_pivot"
+spec_id = "Q.game_ess"
+breaks = ["pivots_positive"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawk_dove_mixed/decimal"
+spec_id = "Q.game_ess"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawk_dove_mixed/row_missing"
+spec_id = "Q.game_ess"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawk_dove_mixed/best_replies_unordered"
+spec_id = "Q.game_ess"
+breaks = ["form.best_replies"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "rps_uniform_not_stable/x_scaled"
+spec_id = "Q.game_not_ess"
+breaks = ["x_is_dist"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawks_invaded_by_dove/x_negative"
+spec_id = "Q.game_not_ess"
+breaks = ["x_is_dist"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawks_invaded_by_dove/y_scaled"
+spec_id = "Q.game_not_ess"
+breaks = ["y_is_dist"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawks_invaded_by_dove/y_negative"
+spec_id = "Q.game_not_ess"
+breaks = ["y_is_dist"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawks_invaded_by_dove/same_strategy"
+spec_id = "Q.game_not_ess"
+breaks = ["y_differs"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawks_invaded_by_dove/y_loses"
+spec_id = "Q.game_not_ess"
+breaks = ["y_refutes"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "coordination_mixed_not_stable/not_reduced"
+spec_id = "Q.game_not_ess"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "hawks_invaded_by_dove/mixture_short"
+spec_id = "Q.game_not_ess"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "stag_hunt_hare/one_payoff_changed"
+spec_id = "Q.game_potential"
+breaks = ["potential_exact"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "stag_hunt_hare/not_a_maximizer"
+spec_id = "Q.game_potential"
+breaks = ["p_maximizes"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "stag_hunt_hare/decimal"
+spec_id = "Q.game_potential"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "stag_hunt_hare/table_short"
+spec_id = "Q.game_potential"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "stag_hunt_hare/strategy_out_of_range"
+spec_id = "Q.game_potential"
+breaks = ["form.ranges"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "matching_pennies/loop_closes"
+spec_id = "Q.game_no_potential"
+breaks = ["loop_sum_nonzero"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "matching_pennies/one_player"
+spec_id = "Q.game_no_potential"
+breaks = ["loop_sum_nonzero"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "matching_pennies/not_reduced"
+spec_id = "Q.game_no_potential"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "matching_pennies/table_short"
+spec_id = "Q.game_no_potential"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/check_evolution.py"
+fault = "matching_pennies/player_out_of_range"
+spec_id = "Q.game_no_potential"
+breaks = ["form.ranges"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_game_ess_neutral"
+spec_id = "Q.game_ess"
+breaks = ["pivots_positive"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_game_not_ess_y_stays_out"
+spec_id = "Q.game_not_ess"
+breaks = ["y_refutes"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_game_potential_sign_reversed"
+spec_id = "Q.game_potential"
+breaks = ["potential_exact"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_game_no_potential_congestion"
+spec_id = "Q.game_no_potential"
+breaks = ["loop_sum_nonzero"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_swapped_order"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_last_stage_dropped"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_factor_understated"
+spec_id = "Q.img_stack"
+breaks = ["factor_covers_kernel"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_round_without_error"
+spec_id = "Q.img_stack"
+breaks = ["rounding_covered"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_scope_exceeds_evidence"
+spec_id = "Q.img_stack"
+breaks = ["scope_covered"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_proved_without_theorem"
+spec_id = "Q.img_stack"
+breaks = ["source_supported"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_measured_exceeds_bound"
+spec_id = "Q.img_stack"
+breaks = ["measured_within_bound"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_dominant_wrong"
+spec_id = "Q.img_stack"
+breaks = ["dominant_first_largest"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_dominant_not_first"
+spec_id = "Q.img_stack"
+breaks = ["dominant_first_largest"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_tie_claimed_pass"
+spec_id = "Q.img_stack"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_tie_claimed_fail"
+spec_id = "Q.img_stack"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_error_negative"
+spec_id = "Q.img_stack"
+breaks = ["form.nonneg"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_weights_missing"
+spec_id = "Q.img_stack"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_kind_unknown"
+spec_id = "Q.img_stack"
+breaks = ["form.words"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_error_decimal"
+spec_id = "Q.img_stack"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_error_not_reduced"
+spec_id = "Q.img_stack"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_gap"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_overlap"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_empty_column"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_end_short"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_row_overlap"
+spec_id = "Q.img_grid"
+breaks = ["y_partition"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_factor_rounded"
+spec_id = "Q.img_grid"
+breaks = ["x_factor"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_row_factor"
+spec_id = "Q.img_grid"
+breaks = ["y_factor"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_row_end_missing"
+spec_id = "Q.img_grid"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_level_width_zero"
+spec_id = "Q.img_grid"
+breaks = ["form.positive_sizes"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_factor_not_reduced"
+spec_id = "Q.img_grid"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/swapped_order"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/last_stage_dropped"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/factor_understated"
+spec_id = "Q.img_stack"
+breaks = ["factor_covers_kernel"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/round_without_error"
+spec_id = "Q.img_stack"
+breaks = ["rounding_covered"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/scope_exceeds_evidence"
+spec_id = "Q.img_stack"
+breaks = ["scope_covered"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/proved_without_theorem"
+spec_id = "Q.img_stack"
+breaks = ["source_supported"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/measured_exceeds_bound"
+spec_id = "Q.img_stack"
+breaks = ["measured_within_bound"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/dominant_wrong"
+spec_id = "Q.img_stack"
+breaks = ["dominant_first_largest"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/dominant_not_first"
+spec_id = "Q.img_stack"
+breaks = ["dominant_first_largest"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/tie_claimed_pass"
+spec_id = "Q.img_stack"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/tie_claimed_fail"
+spec_id = "Q.img_stack"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/error_negative"
+spec_id = "Q.img_stack"
+breaks = ["form.nonneg"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/weights_missing"
+spec_id = "Q.img_stack"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/kind_unknown"
+spec_id = "Q.img_stack"
+breaks = ["form.words"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/error_decimal"
+spec_id = "Q.img_stack"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/error_not_reduced"
+spec_id = "Q.img_stack"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/gap"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/overlap"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/empty_column"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/end_short"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/row_overlap"
+spec_id = "Q.img_grid"
+breaks = ["y_partition"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_100001/factor_rounded"
+spec_id = "Q.img_grid"
+breaks = ["x_factor"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/row_factor"
+spec_id = "Q.img_grid"
+breaks = ["y_factor"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/row_end_missing"
+spec_id = "Q.img_grid"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/level_width_zero"
+spec_id = "Q.img_grid"
+breaks = ["form.positive_sizes"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/factor_not_reduced"
+spec_id = "Q.img_grid"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_img_bound_not_reached"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_img_between_claimed_fail"
+spec_id = "Q.img_stack"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_img_cell_leaves_image"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_img_cells_shuffled"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_img_factor_inverted"
+spec_id = "Q.img_grid"
+breaks = ["y_factor"]
+
+[[tag]]
 source = "tools/independent/fixtures/z3/faults.toml"
 fault = "z3_inv_entry_off"
 spec_id = "Q.inverse"
@@ -2595,6 +3542,78 @@ source = "tools/rust_spec_sabotage.py"
 fault = "arrow CNF: one IIA clause direction dropped"
 spec_id = "B.arrow_base"
 breaks = ["rup_steps"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "game_ess: replies not compared"
+spec_id = "Q.game_ess"
+breaks = ["best_replies_listed"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "game_ess: pivots unchecked"
+spec_id = "Q.game_ess"
+breaks = ["pivots_positive"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "game_ess: above the diagonal unread"
+spec_id = "Q.game_ess"
+breaks = ["l_unit_lower"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "game_not_ess: second condition unchecked"
+spec_id = "Q.game_not_ess"
+breaks = ["y_refutes"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "game_potential: only player 0 checked"
+spec_id = "Q.game_potential"
+breaks = ["potential_exact"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "game_potential: maximum unchecked"
+spec_id = "Q.game_potential"
+breaks = ["p_maximizes"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "game_no_potential: loop sum unchecked"
+spec_id = "Q.game_no_potential"
+breaks = ["loop_sum_nonzero"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "img_stack: scope unchecked"
+spec_id = "Q.img_stack"
+breaks = ["scope_covered"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "img_stack: factor unchecked"
+spec_id = "Q.img_stack"
+breaks = ["factor_covers_kernel"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "img_stack: bound unchecked"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "img_grid: cell start unchecked"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "img_grid: level factor unchecked"
+spec_id = "Q.img_grid"
+breaks = ["x_factor"]
 
 [[tag]]
 source = "python/faults/f0/faults.toml"

@@ -6,14 +6,17 @@ begun = "2026-12-18"
 
 [[figure]]
 label = "fig:orgchart"
-source = "the merged pull requests on main and the standing orders of the named departments"
-reviewed = "2026-12-19"
+source = "the main branch at 49c427a with its merged pull requests, tools/audit/feature_audit.py for the counts, and the departments' draft plans of 19 December 2026"
+paths = ["tools/audit/feature_audit.py"]
+cited = "Sources: the main branch"
+reviewed = "2026-12-23"
 status = ["in progress", "planned"]
 
 [[figure]]
 label = "fig:flow"
 source = "gates/, python/custodes_cert/runner.py, sandbox.py and releasegate.py, lean/Custodes/Policy/Gate.lean"
 paths = ["python/custodes_cert/runner.py", "python/custodes_cert/releasegate.py", "lean/Custodes/Policy/Gate.lean"]
+cited = "Sources: the gate programs"
 
 [[figure]]
 label = "fig:verdict"
@@ -38,7 +41,7 @@ cited = "textbook_2x2"
 label = "fig:review"
 source = "the review summary of 18 December 2026, ~/paper-review-0181/SUMMARY.tex"
 cited = "Source: the review summary"
-reviewed = "2026-12-19"
+reviewed = "2026-12-23"
 status = ["pending"]
 
 [[figure]]
@@ -48,17 +51,17 @@ cited = "Counts from the review summary"
 
 [[figure]]
 label = "fig:witness"
-source = "gates/, python/custodes_cert/spec.py and rust/custodes-check/src/recheck.rs"
-paths = ["rust/custodes-check/src/recheck.rs"]
-reviewed = "2026-12-19"
-status = ["not merged", "not yet", "on a branch"]
+source = "docs/plans/V0.1.6_PLAN.md, section 1, and rust/custodes-check/src/recheck.rs"
+paths = ["docs/plans/V0.1.6_PLAN.md", "rust/custodes-check/src/recheck.rs"]
+cited = "Sources: V0.1.6_PLAN.md"
 
 [[figure]]
 label = "fig:roadmap"
 source = "the releases on the package index, the merged pull requests on main and docs/plans"
 paths = ["docs/plans/V0.1.9_PLAN.md", "docs/plans/V0.2_PLAN.md"]
-reviewed = "2026-12-19"
-status = ["in progress", "planned", "on a branch", "on branches"]
+cited = "Sources: the package index"
+reviewed = "2026-12-23"
+status = ["in progress", "planned"]
 
 [[figure]]
 label = "fig:g3cost"
@@ -70,7 +73,7 @@ cited = "ONDEMAND_INVENTORY.md"
 label = "fig:g3time"
 source = "the G3 logs of the v0.1.8.1 release run and of the battery of 18 December 2026"
 cited = "Source: the two battery logs"
-reviewed = "2026-12-19"
+reviewed = "2026-12-23"
 status = ["not yet"]
 
 [[figure]]
@@ -78,14 +81,12 @@ label = "fig:runcost"
 source = "docs/plans/ONDEMAND_INVENTORY.md and the logs the figure file names, line by line"
 paths = ["docs/plans/ONDEMAND_INVENTORY.md"]
 cited = "Sources: ONDEMAND_INVENTORY.md"
-reviewed = "2026-12-19"
-status = ["open"]
 
 [[figure]]
 label = "fig:address"
 source = "ALEXANDRIA_ADDRESSING_PLAN.md, 18 December 2026"
 cited = "Source: ALEXANDRIA_ADDRESSING_PLAN.md"
-reviewed = "2026-12-19"
+reviewed = "2026-12-23"
 status = ["planned", "nothing built"]
 
 [[figure]]
@@ -102,12 +103,14 @@ cited = "Source: synthesis/eval/audit.md"
 label = "fig:duties"
 source = "PAPER_STANDARDS_PLAN.md, 18 December 2026"
 cited = "Source: PAPER_STANDARDS_PLAN.md"
-reviewed = "2026-12-19"
+reviewed = "2026-12-23"
 status = ["planned", "nothing built"]
 
 [[figure]]
 label = "fig:pipeline"
 source = "the gate programs in gates/"
+paths = ["gates/g3_replay.py", "python/custodes_cert/declledger.py"]
+cited = "drawn from the gate programs"
 
 [[figure]]
 label = "fig:torus"
@@ -131,6 +134,7 @@ cited = "Source of the rules drawn: PAPER_STANDARDS_PLAN.md"
 [[figure]]
 label = "fig:causal-mediation"
 source = "the composition law stated in the text beside it; no data"
+cited = "drawn from the composition law"
 
 [[figure]]
 label = "fig:causal-moderation"
@@ -151,6 +155,7 @@ generated = [{ file = "fig_runs_data.tex", check = "docs/manual/src/fm_rev19/run
 [[figure]]
 label = "fig:loop"
 source = "the pipeline's own stages, as the text beside it describes them; no data"
+cited = "(concept)"
 
 [[figure]]
 label = "fig:snap"
@@ -165,3 +170,4 @@ cited = "Conceptual illustration, not measured data"
 [[figure]]
 label = "fig:rungs"
 source = "the three rungs listed in the text beside it; no data"
+cited = "(concept)"

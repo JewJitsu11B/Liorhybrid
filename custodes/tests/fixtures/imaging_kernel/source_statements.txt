@@ -1,0 +1,77 @@
+Verdict: import Custodes.Imaging.Stack
+Verdict: namespace Custodes.Imaging
+Verdict: open Finset
+Verdict: inductive Kind | exactStage | roundStage | otherStage deriving DecidableEq
+Verdict: inductive Source | proved | declared | measured deriving DecidableEq
+Verdict: inductive Scope | allInputs | listedInputs deriving DecidableEq
+Verdict: inductive Verdict | pass | fail | abstain deriving DecidableEq
+Verdict: abbrev Img (m : ℕ) := Fin m → ℝ
+Verdict: structure Stage where kind : Kind src : Source e : ℚ L : ℚ kernel : List ℚ
+Verdict: structure StackCert where d₀ : ℚ stages : List Stage U : ℚ M : ℚ t : ℚ dominant : ℕ scope : Scope verdict : Verdict
+Verdict: def Stage.Ideal (s : Stage) {a b : ℕ} (h : Img a → Img b) : Prop := (s.kernel = [] → ∀ u v, dist (h u) (h v) ≤ (s.L : ℝ) * dist u v) ∧ (s.kernel ≠ [] → ∃ (σ : Fin b → Fin s.kernel.length → Fin a) (c : Img b), h = stencil (fun j => ((s.kernel.get j : ℚ) : ℝ)) σ c)
+Verdict: def Stage.Obeys (s : Stage) {a b : ℕ} (f g : Img a → Img b) (D : Set (Img a)) : Prop := ∃ (h : Img a → Img b) (φ : ℝ → ℝ), s.Ideal h ∧ (∀ r q, |φ r - φ q| ≤ |r - q|) ∧ (f = fun v p => φ (h v p)) ∧ (s.kind = .exactStage → g = f) ∧ (s.kind = .roundStage → ∃ ρ : ℝ → ℤ, (∀ r, |((ρ r : ℤ) : ℝ) - r| ≤ 1 / 2) ∧ g = fun v p => φ ((ρ (h v p) : ℤ) : ℝ)) ∧ (s.src = .declared → ∀ v, dist (g v) (f v) ≤ (s.e : ℝ)) ∧ (s.src = .measured → ∀ v ∈ D, dist (g v) (f v) ≤ (s.e : ℝ))
+Verdict: structure Run (n : ℕ) (m : ℕ → ℕ) (f g : ∀ i, Img (m i) → Img (m (i + 1))) (d₀ : ℝ) (x y : ∀ i, Img (m i)) : Prop where start : dist (y 0) (x 0) ≤ d₀ ideal : ∀ i < n, x (i + 1) = f i (x i) actual : ∀ i < n, y (i + 1) = g i (y i)
+Verdict: def termQ (s : List Stage) (i : ℕ) : ℚ := (s.map Stage.e).getD i 0 * ((s.drop (i + 1)).map Stage.L).prod
+Verdict: theorem boundQ_cons (d : ℚ) (e L : ℕ → ℚ) (n : ℕ) : boundQ d e L (n + 1) = boundQ (L 0 * d + e 0) (fun i => e (i + 1)) (fun i => L (i + 1)) n
+Verdict: theorem bound_eq_terms (d₀ : ℚ) (s : List Stage) : boundQ d₀ (fun i => (s.map Stage.e).getD i 0) (fun i => (s.map Stage.L).getD i 0) s.length = d₀ * (s.map Stage.L).prod + ∑ i ∈ range s.length, termQ s i
+Verdict: def verdictQ (U M t : ℚ) : Verdict := if U < t then .pass else if t < M then .fail else .abstain
+Verdict: def Stage.ok (s : Stage) : Bool := (s.kernel.isEmpty || checkFactor s.kernel s.L) && (match s.kind, s.src with | .exactStage, .proved => true | .roundStage, .proved => decide (1 / 2 ≤ s.e) | .roundStage, .measured => true | .otherStage, .declared => true | .otherStage, .measured => true | _, _ => false)
+Verdict: def checkStack (c : StackCert) : Bool := checkBound c.d₀ (c.stages.map Stage.e) (c.stages.map Stage.L) c.U && c.stages.all Stage.ok && decide (0 ≤ c.M) && decide (0 ≤ c.t) && decide (c.M ≤ c.U) && (decide (c.scope = .listedInputs) || c.stages.all (fun s => decide (s.src ≠ .measured))) && decide (c.dominant < c.stages.length) && decide (∀ i < c.stages.length, termQ c.stages i ≤ termQ c.stages c.dominant) && decide (∀ i < c.dominant, termQ c.stages i < termQ c.stages c.dominant) && decide (verdictQ c.U c.M c.t = c.verdict) && decide ((c.stages.map (fun s => s.kernel.length)).sum ≤ 400)
+Verdict: def StackClaim (c : StackCert) : Prop := (∀ (m : ℕ → ℕ) (f g : ∀ i, Img (m i) → Img (m (i + 1))) (D : ∀ i, Set (Img (m i))) (x y : ∀ i, Img (m i)), (∀ i (hi : i < c.stages.length), (c.stages.get ⟨i, hi⟩).Obeys (f i) (g i) (D i)) → Run c.stages.length m f g (c.d₀ : ℝ) x y → (c.scope = .listedInputs → ∀ i < c.stages.length, y i ∈ D i) → dist (y c.stages.length) (x c.stages.length) ≤ (c.U : ℝ) ∧ (c.verdict = .pass → dist (y c.stages.length) (x c.stages.length) < (c.t : ℝ)) ∧ (c.verdict = .fail → (c.M : ℝ) ≤ dist (y c.stages.length) (x c.stages.length) → (c.t : ℝ) < dist (y c.stages.length) (x c.stages.length))) ∧ c.M ≤ c.U ∧ (c.verdict = .abstain → c.M ≤ c.t ∧ c.t ≤ c.U) ∧ c.dominant < c.stages.length ∧ (∀ i < c.stages.length, termQ c.stages i ≤ termQ c.stages c.dominant) ∧ (∀ i < c.dominant, termQ c.stages i < termQ c.stages c.dominant)
+Verdict: theorem Stage.factor_and_error {s : Stage} (hs : s.ok = true) {a b : ℕ} {f g : Img a → Img b} {D : Set (Img a)} (ho : s.Obeys f g D) (he0 : 0 ≤ s.e) : (∀ u v, dist (f u) (f v) ≤ (s.L : ℝ) * dist u v) ∧ ∀ v, (s.src = .measured → v ∈ D) → dist (g v) (f v) ≤ (s.e : ℝ)
+Verdict: theorem checkStack_sound {c : StackCert} (h : checkStack c = true) : StackClaim c
+Verdict: noncomputable def idealWitness (s : Stage) : Img 1 → Img 1 := if s.kernel = [] then fun _ => 0 else stencil (fun j => ((s.kernel.get j : ℚ) : ℝ)) (fun _ _ => 0) 0
+Verdict: noncomputable def actualWitness (s : Stage) : Img 1 → Img 1 := if s.kind = .roundStage then fun v p => ((round (idealWitness s v p) : ℤ) : ℝ) else idealWitness s
+Verdict: theorem idealWitness_zero (s : Stage) : idealWitness s 0 = 0
+Verdict: theorem actualWitness_zero (s : Stage) : actualWitness s 0 = 0
+Verdict: theorem witness_obeys (s : Stage) (hs : s.ok = true) (he : 0 ≤ s.e) (hL : 0 ≤ s.L) : s.Obeys (idealWitness s) (actualWitness s) {0}
+Verdict: theorem checkStack_inhabited {c : StackCert} (h : checkStack c = true) : ∃ (m : ℕ → ℕ) (f g : ∀ i, Img (m i) → Img (m (i + 1))) (D : ∀ i, Set (Img (m i))) (x y : ∀ i, Img (m i)), (∀ i, 0 < m i) ∧ (∀ i (hi : i < c.stages.length), (c.stages.get ⟨i, hi⟩).Obeys (f i) (g i) (D i)) ∧ Run c.stages.length m f g (c.d₀ : ℝ) x y ∧ ∀ i < c.stages.length, y i ∈ D i
+Verdict: def demo : StackCert := ⟨0, [⟨.otherStage, .declared, 1, 1, [1]⟩, ⟨.roundStage, .proved, 1/2, 3, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩], 4, 2, 5, 0, .allInputs, .pass⟩
+Verdict: theorem demo_accepted : checkStack demo = true
+Verdict: theorem demo_tie_refused : checkStack { demo with t := 4 } = false
+Verdict: theorem demo_tie_abstains : checkStack { demo with t := 4, verdict := .abstain } = true
+Verdict: theorem stack_swapped_order_refused : checkStack { demo with stages := [⟨.otherStage, .declared, 1, 1, [1]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩, ⟨.roundStage, .proved, 1/2, 3, [-1/2, 2, -1/2]⟩] } = false
+Verdict: theorem stack_last_stage_dropped_refused : checkStack { demo with stages := [⟨.otherStage, .declared, 1, 1, [1]⟩, ⟨.roundStage, .proved, 1/2, 3, [-1/2, 2, -1/2]⟩] } = false
+Verdict: theorem stack_factor_understated_refused : checkStack { demo with U := 2, stages := [⟨.otherStage, .declared, 1, 1, [1]⟩, ⟨.roundStage, .proved, 1/2, 1, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩] } = false
+Verdict: theorem stack_most_weights_accepted : checkStack { demo with stages := [⟨.otherStage, .declared, 4, 1, List.replicate 400 (1/400)⟩] } = true
+Verdict: theorem stack_too_many_weights_refused : checkStack { demo with stages := [⟨.otherStage, .declared, 4, 1, List.replicate 200 (1/200)⟩, ⟨.exactStage, .proved, 0, 1, List.replicate 201 (1/201)⟩] } = false
+Verdict: theorem stack_round_without_error_refused : checkStack { demo with U := 7/2, stages := [⟨.otherStage, .declared, 1, 1, [1]⟩, ⟨.roundStage, .proved, 0, 3, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩] } = false
+Verdict: theorem stack_scope_exceeds_evidence_refused : checkStack { demo with stages := [⟨.otherStage, .measured, 1, 1, [1]⟩, ⟨.roundStage, .proved, 1/2, 3, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩] } = false
+Verdict: theorem stack_proved_without_theorem_refused : checkStack { demo with stages := [⟨.otherStage, .proved, 1, 1, [1]⟩, ⟨.roundStage, .proved, 1/2, 3, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩] } = false
+Verdict: theorem stack_measured_exceeds_bound_refused : checkStack { demo with M := 5, t := 6 } = false
+Verdict: theorem stack_dominant_wrong_refused : checkStack { demo with dominant := 1 } = false
+Verdict: theorem stack_dominant_not_first_refused : checkStack { demo with U := 3/2, M := 1, dominant := 1, stages := [⟨.otherStage, .declared, 1/6, 1, [1]⟩, ⟨.roundStage, .proved, 1/2, 3, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩] } = false
+Verdict: theorem stack_tie_claimed_fail_refused : checkStack { demo with t := 2, verdict := .fail } = false
+Verdict: end Custodes.Imaging
+Verdict: sha256 of this text with its proofs: d56b438f92c9f6149327e0d4dfdc3e9236ed3f5ba92de1f283502a9da8cb4173
+Grid: import Mathlib.Algebra.Order.Field.Rat
+Grid: import Mathlib.Data.List.Basic
+Grid: import Mathlib.Data.Rat.Cast.Order
+Grid: import Mathlib.Tactic.FieldSimp
+Grid: import Mathlib.Tactic.Linarith
+Grid: import Mathlib.Tactic.NormNum
+Grid: namespace Custodes.Imaging
+Grid: def chainOK : ℕ → ℕ → List (ℕ × ℕ) → Bool | a, w, [] => decide (a = w) | a, w, (s, t) :: r => decide (s = a) && decide (s < t) && chainOK t w r
+Grid: theorem chainOK_sound {a w : ℕ} {cs : List (ℕ × ℕ)} (h : chainOK a w cs = true) : a ≤ w ∧ (∀ z ∈ cs, a ≤ z.1 ∧ z.1 < z.2 ∧ z.2 ≤ w) ∧ ∀ p, a ≤ p → p < w → ∃! k : Fin cs.length, (cs.get k).1 ≤ p ∧ p < (cs.get k).2
+Grid: theorem chainOK_complete {a w : ℕ} {cs : List (ℕ × ℕ)} (haw : a ≤ w) (ho : cs.Pairwise (fun z z' => z.2 ≤ z'.1)) (hc : ∀ z ∈ cs, a ≤ z.1 ∧ z.1 < z.2 ∧ z.2 ≤ w) (hp : ∀ p, a ≤ p → p < w → ∃ z ∈ cs, z.1 ≤ p ∧ p < z.2) : chainOK a w cs = true
+Grid: structure Level where w : ℕ h : ℕ fx : ℚ fy : ℚ
+Grid: structure GridCert where W : ℕ H : ℕ xs : List (ℕ × ℕ) ys : List (ℕ × ℕ) levels : List Level
+Grid: def checkGrid (c : GridCert) : Bool := decide (0 < c.W ∧ 0 < c.H) && chainOK 0 c.W c.xs && chainOK 0 c.H c.ys && c.levels.all (fun l => decide (0 < l.w ∧ 0 < l.h ∧ l.fx * (l.w : ℚ) = (c.W : ℚ) ∧ l.fy * (l.h : ℚ) = (c.H : ℚ)))
+Grid: def GridClaim (c : GridCert) : Prop := (∀ p q : ℕ, p < c.W → q < c.H → ∃! ij : Fin c.xs.length × Fin c.ys.length, ((c.xs.get ij.1).1 ≤ p ∧ p < (c.xs.get ij.1).2) ∧ ((c.ys.get ij.2).1 ≤ q ∧ q < (c.ys.get ij.2).2)) ∧ (∀ z ∈ c.xs, z.1 < z.2 ∧ z.2 ≤ c.W) ∧ (∀ z ∈ c.ys, z.1 < z.2 ∧ z.2 ≤ c.H) ∧ ∀ l ∈ c.levels, 0 < l.w ∧ 0 < l.h ∧ l.fx = (c.W : ℚ) / (l.w : ℚ) ∧ l.fy = (c.H : ℚ) / (l.h : ℚ) ∧ (∀ s : ℕ, s < l.w → 0 ≤ l.fx * (s : ℚ) ∧ l.fx * ((s : ℚ) + 1) ≤ (c.W : ℚ)) ∧ (∀ s : ℕ, s < l.h → 0 ≤ l.fy * (s : ℚ) ∧ l.fy * ((s : ℚ) + 1) ≤ (c.H : ℚ))
+Grid: theorem checkGrid_sound {c : GridCert} (h : checkGrid c = true) : GridClaim c
+Grid: theorem level_comp {W a b : ℕ} (ha : 0 < a) (hb : 0 < b) : ((W : ℚ) / (a : ℚ)) * ((a : ℚ) / (b : ℚ)) = (W : ℚ) / (b : ℚ)
+Grid: theorem level_drift : ((100001 : ℚ) / 25000 - 4) * 24999 = 24999 / 25000
+Grid: def demoGrid : GridCert := ⟨10, 7, [(0, 4), (4, 8), (8, 10)], [(0, 4), (4, 7)], [⟨5, 4, 2, 7/4⟩]⟩
+Grid: theorem demoGrid_accepted : checkGrid demoGrid = true
+Grid: theorem demoGrid_gap_refused : checkGrid { demoGrid with xs := [(0, 4), (5, 8), (8, 10)] } = false
+Grid: end Custodes.Imaging
+Grid: sha256 of this text with its proofs: 6b296aaf25f607bca91131a76c31f680ea485899f4b0b1d884cd759c195e43b3
+Tile: import Custodes.Imaging.Grid
+Tile: namespace Custodes.Imaging
+Tile: def checkTile (n : ℕ) (u v : List ℕ) : Bool := decide (u.length = n) && decide (u = v)
+Tile: theorem checkTile_sound {n : ℕ} {u v : List ℕ} (h : checkTile n u v = true) : u.length = n ∧ v.length = n ∧ ∀ i : ℕ, u[i]? = v[i]?
+Tile: theorem image_eq_of_tiles {W H : ℕ} {xs ys : List (ℕ × ℕ)} (hx : chainOK 0 W xs = true) (hy : chainOK 0 H ys = true) {α : Type*} (u v : Fin W → Fin H → α) (h : ∀ (i : Fin xs.length) (j : Fin ys.length) (p : Fin W) (q : Fin H), (xs.get i).1 ≤ (p : ℕ) → (p : ℕ) < (xs.get i).2 → (ys.get j).1 ≤ (q : ℕ) → (q : ℕ) < (ys.get j).2 → u p q = v p q) : u = v
+Tile: theorem tile_accepted : checkTile 16 (List.range 16) (List.range 16) = true
+Tile: theorem tile_changed_refused : checkTile 16 (List.range 16) (List.range 15 ++ [16]) = false
+Tile: end Custodes.Imaging
+Tile: sha256 of this text with its proofs: 02e2674f62b3b53f88919f46e25eec77130ee6beededce1abd55e5c2756d341d

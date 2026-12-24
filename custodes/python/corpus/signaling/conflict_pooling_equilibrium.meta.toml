@@ -1,0 +1,13 @@
+# provenance for conflict_pooling_equilibrium.json (not part of the hashed certificate)
+spec_id = "Q.game_pure_nash"
+source = "constructed; after V. Crawford and J. Sobel, Strategic information transmission, Econometrica 50(6), 1982, 1431-1451"
+citation_status = "unvalidated"
+assumptions = "the payoffs and the prior as stated; sending a message costs nothing"
+claim = "the sender always sends message 0 and the receiver picks act 0 at either message: a pure equilibrium of the conflict game that pays (1, 2/3)"
+scope = "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why. One of its four pure equilibria. It is a small finite game of this kind; the continuous model of the cited paper is not formalized."
+expected = "ACCEPT"
+expected_verdict = "pure_equilibrium"
+game = "conflict"
+prior = ["2/3", "1/3"]
+sender = "pooling"
+link = "Custodes.Games.Signaling.conflict_table"

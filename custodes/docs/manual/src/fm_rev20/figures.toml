@@ -6,10 +6,10 @@ begun = "2026-12-18"
 
 [[figure]]
 label = "fig:orgchart"
-source = "the main branch at 49c427a with its merged pull requests, tools/audit/feature_audit.py for the counts, and the departments' draft plans of 19 December 2026"
+source = "the main branch at 6cd8b6d with its merged pull requests, the signed release run of v0.1.9 for the counts, and the departments' draft plans of 19 December 2026"
 paths = ["tools/audit/feature_audit.py"]
 cited = "Sources: the main branch"
-reviewed = "2026-12-23"
+reviewed = "2026-12-24"
 status = ["in progress", "planned"]
 
 [[figure]]
@@ -60,8 +60,8 @@ label = "fig:roadmap"
 source = "the releases on the package index, the merged pull requests on main and docs/plans"
 paths = ["docs/plans/V0.1.9_PLAN.md", "docs/plans/V0.2_PLAN.md"]
 cited = "Sources: the package index"
-reviewed = "2026-12-23"
-status = ["in progress", "planned", "not merged", "open", "on branches"]
+reviewed = "2026-12-24"
+status = ["planned"]
 
 [[figure]]
 label = "fig:g3cost"
@@ -73,8 +73,7 @@ cited = "ONDEMAND_INVENTORY.md"
 label = "fig:g3time"
 source = "the G3 logs of the v0.1.8.1 release run and of the battery of 18 December 2026"
 cited = "Source: the two battery logs"
-reviewed = "2026-12-23"
-status = ["not yet"]
+reviewed = "2026-12-24"
 
 [[figure]]
 label = "fig:runcost"
@@ -206,3 +205,8 @@ source = "an invented case; both orders are recomputed by narrowing.py of the pa
 cited = "invented case, concept"
 reviewed = "2026-12-23"
 status = ["open"]
+
+[[figure]]
+label = "fig:run019"
+source = "the log of the signed release run of v0.1.9, run 41921cb7, 24 December 2026"
+cited = "Source: the log of that run"

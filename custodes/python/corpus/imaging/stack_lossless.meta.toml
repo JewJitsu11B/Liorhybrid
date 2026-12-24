@@ -1,0 +1,9 @@
+# provenance for stack_lossless.json (not part of the hashed certificate)
+spec_id = "Q.img_stack"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the stage changes no sample"
+claim = "one stage without an error of its own: the error is 0"
+scope = "every input whose stages are as recorded; nothing about a program or a file"
+expected = "ACCEPT"
+expected_verdict = "pass"
