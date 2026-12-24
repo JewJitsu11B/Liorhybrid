@@ -684,3 +684,49 @@ diff = """
 reason = """The terms that come in are those with k <= i, and each is exactly 0. L starts as the unit matrix and only entries
 below the diagonal are ever written, so L[k][i] is 0 for k < i. For k = i the term is 1 * w[i], and w[i] is still 0: i is
 smaller than j, w starts as the unit vector of j, and every i of the loop is visited once. All numbers are Fractions."""
+
+# ---------------------------------------------------------------- python/custodes_cert/imaging_rules.py
+# _run_factor. R is the sum of len(k) // 2 over the kernels of the run, and `longest` is 4R + 3, so longest // 2 is 2R + 1.
+# Lemma: _row_sum(kernels, border, n) is the same for all n >= 2R + 1. An output sample p reads through the whole run only
+# places p + d with |d| <= R, because one kernel moves by at most len(k) // 2. Ring: two such places are one sample only if
+# they differ by a multiple of n, which needs n <= 2R; so every row holds the weights of the composed kernel, each at its own
+# sample. Edge: the left end acts only if p < R and the right end only if n - 1 - p < R, never both; so a row depends only on
+# p (if p < R), on n - 1 - p (if that is < R), or on neither, and for n >= 2R + 1 every one of these cases occurs. The
+# largest row sum is taken over the same set of rows.
+
+[[mutant]]
+id = "custodes_cert.imaging_rules.x__run_factor__mutmut_14"
+diff = """
+-        return sum((abs(F(w)) for w in kernels[0]), F(0))
++        return sum((abs(F(w)) for w in kernels[0]), )
+"""
+reason = """The start of the sum is the whole number 0 instead of F(0). kernels[0] is the kernel of a stage of kind stencil,
+which Stage refuses without weights, so at least one fraction is added: 0 + F(x) is F(x), the same value of the same type."""
+
+[[mutant]]
+id = "custodes_cert.imaging_rules.x__run_factor__mutmut_23"
+diff = """
+-    longest = 4 * sum(len(k) // 2 for k in kernels) + 3     # from here on (in fact from 2R + 1 on) the factor stays the same
++    longest = 5 * sum(len(k) // 2 for k in kernels) + 3     # from here on (in fact from 2R + 1 on) the factor stays the same
+"""
+reason = """longest becomes 5R + 3 and its half (5R + 3) // 2 >= 2R + 1. One length: a width up to 4R + 3 is used as it is in both;
+above it both take a length >= 2R + 1, which gives the same number by the lemma. All lengths up to a limit: both lists agree
+up to 2R + 1, and what the longer one adds are lengths above 2R + 1, whose number the length 2R + 1 has already given."""
+
+[[mutant]]
+id = "custodes_cert.imaging_rules.x__run_factor__mutmut_27"
+diff = """
+-    longest = 4 * sum(len(k) // 2 for k in kernels) + 3     # from here on (in fact from 2R + 1 on) the factor stays the same
++    longest = 4 * sum(len(k) // 2 for k in kernels) + 4     # from here on (in fact from 2R + 1 on) the factor stays the same
+"""
+reason = """longest becomes 4R + 4 and its half 2R + 2. As for the entry above: a single length differs only where both are at least
+2R + 1, and the list of lengths gains at most 2R + 2, which gives the number of 2R + 1 by the lemma."""
+
+[[mutant]]
+id = "custodes_cert.imaging_rules.x__run_factor__mutmut_67"
+diff = """
+-    return max(_row_sum(kernels, s.border, n) for n in range(1, min(top, longest // 2) + 1))
++    return max(_row_sum(kernels, s.border, n) for n in range(min(top, longest // 2) + 1))
+"""
+reason = """The lengths begin at 0 instead of 1. For n = 0 _row_sum looks at no sample and returns F(0). The length 1 is always in
+the list (width >= 1, longest // 2 >= 1), and its number is a sum of absolute values, at least 0, so the maximum is the same."""
