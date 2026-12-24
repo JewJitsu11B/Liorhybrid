@@ -191,8 +191,8 @@ title = "Self-test"
 description = "Known-correct and corrupted certificates through every layer; reports anything that got through."
 command = ["{python}", "-m", "custodes_cert.selftest", "--quiet", "--exe", "rust/target/release/custodiet"]
 needs = ["python"]   # tests the custodiet built from this checkout (the runner builds it first: builds)
-est_s = 220   # F7 (19 Dec 2026): ledger: 155 to 235 s
-timeout_s = 480   # A3: ledger max 234.7 s, x2, rounded up to a minute, floor 300 s
+est_s = 270   # measured 24 Dec 2026 (UTC) on 8171a872 beside pytest_lean: 270.9 s (19 Dec: 155 to 235 s)
+timeout_s = 600   # A3: the largest time measured, 270.9 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 builds = ["lean", "cli"]
 
@@ -250,32 +250,6 @@ est_s = 5   # reading one JSON; the fallback runs the suite (measured 485.6 s), 
 timeout_s = 1020   # A3 kept for the fallback: measured 485.6 s (18 Dec 2026, tools/timed.sh --budget 16, 1,667 tests), x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 scope = { paths = ["python/corpus/readings/*.meta.toml", "python/corpus/histories/*.meta.toml", "python/gen_readings.py", "python/gen_histories.py", "python/corpus/signaling/*.json", "python/corpus/signaling/*.meta.toml", "python/gen_signaling_corpus.py", "python/check_*.py", "tests/*.py", "tests/baseline_counts.json", "python/gen_evolution_corpus.py", "python/corpus/evolution/*", "python/faults/evolution/*", "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml", "python/gen_heldout_corpus.py", "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml", "python/gen_exposure_corpus.py", "tools/imaging/*", "docs/imaging/REQUIREMENTS.md", "python/corpus/imaging/*", "python/faults/imaging/*", "python/gen_imaging_corpus.py", "python/corpus/imaging_budget/*.json", "python/corpus/imaging_budget/*.meta.toml", "python/gen_imaging_budget_corpus.py", "python/corpus/imaging_decision/*.json", "python/corpus/imaging_decision/*.meta.toml", "python/gen_imaging_decision_corpus.py"] }
-
-[[step]]
-id = "pytest_lean"
-group = "Re-checks"
-title = "pytest: the tests that run Lean or a kernel"
-description = "Runs the tests marked lean_kernel, the ones that start the Lean toolchain or a kernel check (lake, lean, leanchecker, nanoda, a G3 replay): G3 cold and incremental on a small Lean file (incremental must equal cold, declaration by declaration), G3 run records and declaration bundles, the G2 sabotage caught by G0, the preflight's toolchain, binary, build and export checks on the real toolchain, and the axioms of the release policy's theorems. A failure means a kernel or gate result changed, or a planted fault was missed."
-command = ["{python}", "-m", "pytest", "tests/", "-q", "-m", "lean_kernel"]
-needs = ["python", "pytest", "lean"]
-est_s = 510   # F1 (19 Dec 2026): N2 on a prelude-only file, 330.8 s (beside a suite run; was 989.6 s), plus the
-# other 31 tests, about 180 s of the 1,168.6 s measured 18 Dec; re-measure as a whole
-timeout_s = 2520   # kept from the 18 Dec measurement (1,244.3 s x2) until the step is re-measured whole
-disk_gb = 10   # declared, not measured: temporary Lake projects and exports of the Lean-marked tests
-interpreter = "venv"
-builds = ["lean"]
-# Not exclusive since v0.1.8.2 (no serial tail): it was, because its G2 sabotage test wrote
-# gates/g2_axioms_g0_sabotage_tmp.py, which a test of the other suite required to be absent. Every sabotage copy now
-# carries its run's tag (tools/sabotage_tmp.py) and each test checks only its own, so the two suites run side by
-# side. It starts with the first slots (longest estimate first) and is admitted by its measured memory:
-mem_gb = 8   # 18 Dec peak 8,035,832 KB was N2's; N2 alone now peaks at 2,558,932 KB (19 Dec); kept until re-measured whole
-# v0.1.9 step 0-3: the files of the checkout that decide the marked tests, not only the tests themselves: the Lean sources
-# they compile (the policy, ImageDynamics, and since step 13a Readings, Histories and Signaling with the two NonAbelian modules
-# that the first two import) with the pinned statements, the toolchain files, the gates and the package they
-# run in process, the planted cases, the tools they import, and this file, which the preflight loads. What the preflight
-# reads only to report it (the tree hash, tools/git_maint.py) is not listed. tests/test_image_dynamics.py holds its own
-# files to this list.
-scope = { paths = ["lean/Custodes/Algebra/BoostFlow.lean", "lean/Custodes/Algebra/Lorentz.lean", "lean/Custodes/Algebra/Pauli.lean", "lean/Custodes/Matrix/Transport.lean", "lean/Custodes/Matrix/Basic.lean", "lean/Custodes/Scalar/QI.lean", "tests/fixtures/boost_flow/*.txt", "python/check_boost_flow.py", "lean/Custodes/Algebra/NonAbelian.lean", "lean/Custodes/Algebra/NonAbelianExamples.lean", "lean/Custodes/Semiotics/Readings.lean", "lean/Custodes/Semiotics/Histories.lean", "tests/fixtures/readings/*.txt", "tests/fixtures/histories/*.txt", "python/check_readings.py", "python/check_histories.py", "python/gen_readings.py", "python/gen_histories.py", "python/corpus/readings/*.meta.toml", "python/corpus/histories/*.meta.toml", "lean/Custodes/Games/Signaling.lean", "tests/fixtures/signaling/*.txt", "python/check_signaling.py", "python/gen_signaling_corpus.py", "python/corpus/signaling/*.json", "python/corpus/signaling/*.meta.toml", "tests/*.py", "tests/fixtures/image_dynamics/*.txt", "gates/*.py", "gates/*.lean", "gates/*.toml", "gates/replay/*.lean", "gates/replay/*.toml", "gates/fixtures/g2/**", "gates/fixtures/g3/**", "gates/fixtures/preflight/**", "lean/lean-toolchain", "lean/lakefile.toml", "lean/lake-manifest.json", "lean/Custodes/Dynamics/ImageDynamics.lean", "lean/Custodes/Policy/*.lean", "python/check_image_dynamics.py", "python/custodes_cert/*.py", "steps.toml", "tools/beartype_step.py", "tools/hb_faults.py", "tools/sabotage_tmp.py", "lean/Custodes/Games/Evolution.lean", "lean/Custodes/Games/Potential.lean", "tests/fixtures/evolution/*", "python/check_evolution.py", "python/gen_evolution_corpus.py", "python/corpus/evolution/*", "python/faults/evolution/*", "lean/Custodes/Optimization/ShortestPath.lean", "lean/Custodes/Games/Perfect.lean", "lean/Custodes/Games/Repeated.lean", "tests/fixtures/heldout/*.txt", "python/check_heldout.py", "python/gen_heldout_corpus.py", "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml", "python/check_exposure.py", "python/gen_exposure_corpus.py", "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml", "lean/Custodes/Legal/*.lean", "tests/fixtures/legal_pairs/*.txt", "python/check_legal_pairs.py", "lean/Custodes/Imaging/*.lean", "lean/Custodes/Algebra/Gluing.lean", "tests/fixtures/imaging_stack/*.txt", "tests/fixtures/imaging_kernel/*.txt", "tests/fixtures/imaging_compose/*.txt", "tests/fixtures/imaging_budget/*.txt", "tests/fixtures/imaging_loops/*.txt", "python/check_imaging_specs.py", "python/gen_imaging_corpus.py", "python/corpus/imaging/*", "python/faults/imaging/*", "python/check_imaging_budget.py", "python/gen_imaging_budget_corpus.py", "python/corpus/imaging_budget/*.json", "python/check_imaging_loops.py", "python/gen_imaging_decision_corpus.py", "python/corpus/imaging_decision/*.json"] }
 
 [[step]]
 id = "clippy"
@@ -575,6 +549,31 @@ builds = ["lean"]
 after = ["g3", "g4"]
 
 # ---- steps estimated over 600 s come last (smoke lane, 19 Dec 2026: every cheap step is listed, and starts, before any long one) ----
+
+[[step]]
+id = "pytest_lean"
+group = "Re-checks"
+title = "pytest: the tests that run Lean or a kernel"
+description = "Runs the tests marked lean_kernel, the ones that start the Lean toolchain or a kernel check (lake, lean, leanchecker, nanoda, a G3 replay): G3 cold and incremental on a small Lean file (incremental must equal cold, declaration by declaration), G3 run records and declaration bundles, the G2 sabotage caught by G0, the preflight's toolchain, binary, build and export checks on the real toolchain, and the axioms of the release policy's theorems. A failure means a kernel or gate result changed, or a planted fault was missed."
+command = ["{python}", "-m", "pytest", "tests/", "-q", "-m", "lean_kernel"]
+needs = ["python", "pytest", "lean"]
+est_s = 2415   # measured whole 24 Dec 2026 (UTC) on 8171a872: 2,411.3 s, 174 tests, 2 steps at once, LEAN_NUM_THREADS=4
+timeout_s = 4860   # A3: the largest time measured at this scope, 2,411.3 s, x2, rounded up to a minute, floor 300 s
+disk_gb = 10   # declared, not measured: temporary Lake projects and exports of the Lean-marked tests
+interpreter = "venv"
+builds = ["lean"]
+# Not exclusive since v0.1.8.2 (no serial tail): it was, because its G2 sabotage test wrote
+# gates/g2_axioms_g0_sabotage_tmp.py, which a test of the other suite required to be absent. Every sabotage copy now
+# carries its run's tag (tools/sabotage_tmp.py) and each test checks only its own, so the two suites run side by
+# side. It starts with the first slots (longest estimate first) and is admitted by its measured memory:
+mem_gb = 8   # 18 Dec peak 8,035,832 KB was N2's; N2 alone now peaks at 2,558,932 KB (19 Dec); kept until re-measured whole
+# v0.1.9 step 0-3: the files of the checkout that decide the marked tests, not only the tests themselves: the Lean sources
+# they compile (the policy, ImageDynamics, and since step 13a Readings, Histories and Signaling with the two NonAbelian modules
+# that the first two import) with the pinned statements, the toolchain files, the gates and the package they
+# run in process, the planted cases, the tools they import, and this file, which the preflight loads. What the preflight
+# reads only to report it (the tree hash, tools/git_maint.py) is not listed. tests/test_image_dynamics.py holds its own
+# files to this list.
+scope = { paths = ["lean/Custodes/Algebra/BoostFlow.lean", "lean/Custodes/Algebra/Lorentz.lean", "lean/Custodes/Algebra/Pauli.lean", "lean/Custodes/Matrix/Transport.lean", "lean/Custodes/Matrix/Basic.lean", "lean/Custodes/Scalar/QI.lean", "tests/fixtures/boost_flow/*.txt", "python/check_boost_flow.py", "lean/Custodes/Algebra/NonAbelian.lean", "lean/Custodes/Algebra/NonAbelianExamples.lean", "lean/Custodes/Semiotics/Readings.lean", "lean/Custodes/Semiotics/Histories.lean", "tests/fixtures/readings/*.txt", "tests/fixtures/histories/*.txt", "python/check_readings.py", "python/check_histories.py", "python/gen_readings.py", "python/gen_histories.py", "python/corpus/readings/*.meta.toml", "python/corpus/histories/*.meta.toml", "lean/Custodes/Games/Signaling.lean", "tests/fixtures/signaling/*.txt", "python/check_signaling.py", "python/gen_signaling_corpus.py", "python/corpus/signaling/*.json", "python/corpus/signaling/*.meta.toml", "tests/*.py", "tests/fixtures/image_dynamics/*.txt", "gates/*.py", "gates/*.lean", "gates/*.toml", "gates/replay/*.lean", "gates/replay/*.toml", "gates/fixtures/g2/**", "gates/fixtures/g3/**", "gates/fixtures/preflight/**", "lean/lean-toolchain", "lean/lakefile.toml", "lean/lake-manifest.json", "lean/Custodes/Dynamics/ImageDynamics.lean", "lean/Custodes/Policy/*.lean", "python/check_image_dynamics.py", "python/custodes_cert/*.py", "steps.toml", "tools/beartype_step.py", "tools/hb_faults.py", "tools/sabotage_tmp.py", "lean/Custodes/Games/Evolution.lean", "lean/Custodes/Games/Potential.lean", "tests/fixtures/evolution/*", "python/check_evolution.py", "python/gen_evolution_corpus.py", "python/corpus/evolution/*", "python/faults/evolution/*", "lean/Custodes/Optimization/ShortestPath.lean", "lean/Custodes/Games/Perfect.lean", "lean/Custodes/Games/Repeated.lean", "tests/fixtures/heldout/*.txt", "python/check_heldout.py", "python/gen_heldout_corpus.py", "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml", "python/check_exposure.py", "python/gen_exposure_corpus.py", "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml", "lean/Custodes/Legal/*.lean", "tests/fixtures/legal_pairs/*.txt", "python/check_legal_pairs.py", "lean/Custodes/Imaging/*.lean", "lean/Custodes/Algebra/Gluing.lean", "tests/fixtures/imaging_stack/*.txt", "tests/fixtures/imaging_kernel/*.txt", "tests/fixtures/imaging_compose/*.txt", "tests/fixtures/imaging_budget/*.txt", "tests/fixtures/imaging_loops/*.txt", "python/check_imaging_specs.py", "python/gen_imaging_corpus.py", "python/corpus/imaging/*", "python/faults/imaging/*", "python/check_imaging_budget.py", "python/gen_imaging_budget_corpus.py", "python/corpus/imaging_budget/*.json", "python/check_imaging_loops.py", "python/gen_imaging_decision_corpus.py", "python/corpus/imaging_decision/*.json"] }
 
 # ---- Wave 3: Mutmut (unit U13). Scope: the original seven modules, plus since v0.1.9 step 0 (s0e) the seven spec checker modules specs, coop, marginal, voting, sat, moderation and iis,
 # since step 4c the two modules evolution and specs_evolution, and since step 13c specs_imaging, imaging and imaging_rules ----

@@ -160,7 +160,7 @@ def test_the_shipped_registry_lists_and_schedules_cheap_steps_first() -> None:
     reg = runner.load_registry(REPO)
     assert smoke.ordering_problems(reg.steps) == []
     late = [s.id for s in reg.steps if s.est_s > smoke.CHEAP_LIMIT_S]
-    assert late == ["g3", "mutmut", "selftest_advanced", "crosshair"], late
+    assert late == ["g3", "pytest_lean", "mutmut", "selftest_advanced", "crosshair"], late
 
 
 def test_ordering_check_catches_a_long_step_listed_before_a_cheap_one() -> None:
