@@ -12,6 +12,8 @@
 #   selftest_advanced  about 3000 s with 24 threads; not feasible on a 4-core runner.
 #   sage_homology      needs the micromamba SageMath environment (several GB, tools/sage/install.sh);
 #                      if that install fails on the runner the step is SKIP and the run exits 3.
+#   imaging            needs the pinned environment of tools/imaging/requirements-imaging.lock, which the runner
+#                      does not set up; without it the step is SKIP and the run exits 3.
 # mypy and pyright run strict. They fail until the typing work of wave 2 is finished; that is the
 # correct signal, not a reason to drop them.
 name: verify

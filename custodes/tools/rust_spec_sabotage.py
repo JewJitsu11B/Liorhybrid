@@ -216,6 +216,17 @@ RECHECK_CASES: list[tuple[str, str, str, str, str]] = [
      "planted [game_potential: p not a maximizer]"),
     ("game_no_potential: loop sum unchecked", R + "evolution.rs", "if total.is_zero() {", "if false {",
      "planted [game_no_potential: one payoff table for both]"),
+    # imaging
+    ("img_stack: scope unchecked", R + "imaging.rs", '(scope == "all_inputs",', '(false && scope == "all_inputs",',
+     "planted [img_stack: measured error, all inputs]"),
+    ("img_stack: factor unchecked", R + "imaging.rs", "if total > l[i] && !kernel[i].is_empty() {", "if false {",
+     "planted [img_stack: a weight above the factor]"),
+    ("img_stack: bound unchecked", R + "imaging.rs", "if bound != u {", "if false {", "planted [img_stack: U off]"),
+    ("img_grid: cell start unchecked", R + "imaging.rs", "if s != before {", "if false {",
+     "planted [img_grid: column gap]"),
+    ("img_grid: level factor unchecked", R + "imaging.rs",
+     "if f * Q::from_integer(part.into()) != Q::from_integer(size.into()) {", "if false {",
+     "planted [img_grid: column factor off]"),
 ]
 
 

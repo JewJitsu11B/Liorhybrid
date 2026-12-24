@@ -1,0 +1,3 @@
+pass
+stack_scope_exceeds_evidence.json: Custodes.Imaging.checkStack refuses it, as expected
+stack_pass.json: Custodes.Imaging.checkStack accepts it, as expected

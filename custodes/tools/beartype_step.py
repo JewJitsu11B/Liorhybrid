@@ -359,7 +359,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--part", help="run only part K/N of the suite (with --part-out)")
     ap.add_argument("--part-out", help="write the part's result here")
     ap.add_argument("--from-parts", help="folder holding beartype_part1..N.json of this run")
-    ap.add_argument("--parts", type=int, default=3, help="number of parts (default 3)")
+    ap.add_argument("--parts", type=int, default=4, help="number of parts (default 4)")
     a = ap.parse_args(argv)
     if a.part:
         if not a.part_out:

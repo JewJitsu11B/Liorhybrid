@@ -13,4 +13,6 @@ poc_3var.json: ACCEPT
 arrow_2x3.json: ACCEPT
 hawk_dove_mixed.json: ACCEPT
 two_roads.json: ACCEPT
-corruptions: 42/42 caught as expected
+stack_tie_upper.json: ACCEPT
+grid_small.json: ACCEPT
+corruptions: 48/48 caught as expected

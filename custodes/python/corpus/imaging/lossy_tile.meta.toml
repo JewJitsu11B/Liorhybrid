@@ -1,0 +1,15 @@
+# provenance for lossy_tile.json (not part of the hashed certificate)
+spec_id = "Q.img_stack"
+source = "constructed (synthetic slide)"
+citation_status = "constructed"
+assumptions = "the error of 154 belongs to this slide, these settings and this library; the budget is the next whole number above it, not a tolerance for a codec"
+claim = "writing the color checkerboard as JPEG and reading it back changes a sample by at most 154, below 155"
+scope = "this slide with the intermediate images made here; nothing about another slide, file, setting or version"
+expected = "ACCEPT"
+expected_verdict = "pass"
+claim_kind = "stage_error"
+slide = "checker_rgb8"
+slide_sha256 = "5729c88f8d5ceb0a5d4bb339c4db6923f9cd3342356bb3157887cb7dbc184b06"
+reader = "pillow 13.0.0, libjpeg-turbo 3.2.0"
+checked_by = "Lean kernel and python/check_imaging_specs.py (certificate); python/check_imaging.py (samples)"
+stages = ["JPEG, quality 90, color at half size: L = 1, e = 154 (measured)"]

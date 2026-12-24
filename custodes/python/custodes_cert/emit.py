@@ -78,6 +78,8 @@ IMPORTS: dict[str, tuple[str, ...]] = {
     "Q.vote_not_manipulable": _VOTING,
     "B.sat_unsat": (_OPENS, "Custodes.Social.Rup"),
     "B.arrow_base": (_OPENS, "Custodes.Social.Arrow"),
+    "Q.img_stack": (_OPENS, "Custodes.Imaging.Verdict"),
+    "Q.img_grid": (_OPENS, "Custodes.Imaging.Grid"),
 }
 
 HEADER = """{imports}

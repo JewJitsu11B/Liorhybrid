@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Z3: a third, independent decision procedure for seven claim families (unique_solve, posdef, farkas, lp,
-games, moderation, voting).
+"""Z3: a third, independent decision procedure for eight claim families (unique_solve, posdef, farkas, lp,
+games, moderation, voting, imaging).
 
 What it decides (the CLAIM, never the witness):
 
@@ -70,6 +70,9 @@ What it decides (the CLAIM, never the witness):
   population of x, as real variables (unsat = stable; sat, and the stated y is one = not stable); an exact potential as
   a linear system with one equation for each single change, with the stated table and its maximum, or unsolvable.
   The best replies, the factors and the loop are never used, their form is read.
+* Q.img_stack / Q.img_grid (family imaging): the bound of a chain of image stages as linear constraints on the errors
+  (none ends above U, one ends at U), the labels, the first largest summand and the verdict; the cells of a cut (no
+  pixel in no cell or in two) and the factor of each level. These certificates hold no witness: every field is read.
 
 Shares no code with python/custodes_cert or rust/: certificates are read as JSON only. The G5
 generated certificates are produced by a subprocess that prints them as JSON.
@@ -178,6 +181,7 @@ class Z3Module(Protocol):
     def And(self, *fs: Z3Bool) -> Z3Bool: ...
     def Or(self, *fs: Z3Bool) -> Z3Bool: ...
     def Not(self, f: Z3Bool) -> Z3Bool: ...
+    def PbGe(self, args: list[tuple[Z3Bool, int]], k: int) -> Z3Bool: ...
     def SolverFor(self, logic: str, ctx: Z3Context | None = None) -> Z3Solver: ...
     def Solver(self, ctx: Z3Context | None = None) -> Z3Solver: ...
     def ForAll(self, vs: list[Z3Arith], body: Z3Bool) -> Z3Bool: ...
@@ -2303,12 +2307,12 @@ F0_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
 COOP_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
     "Q.coop_core_member": decide_coop_member, "Q.coop_core_empty": decide_coop_empty}
 # v0.1.9 step 0 integration: the posdef, unique_solve, LP and marginal faults of python/faults (f0, marginal and
-# alone) are run as well, so Z3 is shown to refuse every claim fault it can see on those specs.
+# alone) are run as well, so Z3 is shown to refuse every claim fault it can see on those specs; so are the imaging faults.
 EXTERNAL_FAULT_SPECS = (frozenset(F0_DECIDERS) | frozenset(COOP_DECIDERS)
                         | {"Q.unique_solve", "Q.posdef", "QI.posdef", "Q.lp_optimal", "Q.lp_infeasible",
                            "Q.lp_unbounded", "Q.marg_upper", "Q.marg_lower", "Q.marg_verdict",
                            "Q.marg_nonidentified", "Q.marg_no_joint", "Q.game_ess", "Q.game_not_ess",
-                           "Q.game_potential", "Q.game_no_potential"})
+                           "Q.game_potential", "Q.game_no_potential", "Q.img_stack", "Q.img_grid"})
 
 
 def external_fault_items(man: dict[str, Any]) -> list[Item]:
@@ -2516,6 +2520,178 @@ EVO_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
 CERT_DIRS.append(ROOT / "python" / "corpus" / "evolution")
 FAMILY_OF.update({s: "games" for s in EVO_DECIDERS})
 MARG_DECIDERS.update(EVO_DECIDERS)
+
+
+# ---------------------------------------------------------------- imaging (v0.1.9 stage 2, step 8)
+# Q.img_stack and Q.img_grid (lean/Custodes/Imaging/Verdict.lean, Grid.lean), family imaging, linear real arithmetic.
+# Stack: a chain of errors is d_0 in [0, d0] and d_(k+1) in [0, L_k d_k + e_k]. U is the bound iff no chain ends above
+# it (unsat) and one ends at it (sat). Listed weights are covered iff no samples in [-1, 1] push their sum above L_k
+# (unsat). The labels, M at most U and the first largest summand e_i L_(i+1) ... L_(n-1) are read off the data; the verdict
+# follows from which errors between M and U reach t and which stay within it. Grid: every cell is nonempty and inside the
+# image, no pixel lies in no cell or in two (unsat; the ends of the cells are whole numbers, so a real p in [i, i + 1)
+# lies in the same cells as pixel i), the cells are listed in their order, and no factor other than the stated one maps a level to the image (unsat).
+
+IMG_KEYS = {"Q.img_stack": ("n", "d0", "kind", "e_source", "e", "L", "kernel", "U", "M", "t", "dominant", "scope",
+                            "verdict"),
+            "Q.img_grid": ("W", "H", "x0", "x1", "y0", "y1", "lw", "lh", "fx", "fy")}
+IMG_WORDS = {"kind": ("exact", "round", "other"), "e_source": ("proved", "declared", "measured"),
+             "scope": ("all_inputs", "listed_inputs"), "verdict": ("pass", "fail", "abstain")}
+# the most weights in all stages together, as in the decoder of custodes_cert
+IMG_MAX_WEIGHTS = 400
+# the sources of an error that a stage of each kind can name
+IMG_KNOWN = {"exact": ("proved",), "round": ("proved", "measured"), "other": ("declared", "measured")}
+
+
+def _img_input(data: object, spec: str) -> dict[object, object]:
+    obj = _obj(data)
+    if set(obj) != set(IMG_KEYS[spec]):
+        raise Refused(f"malformed_imaging: the keys must be {', '.join(IMG_KEYS[spec])}")
+    return obj
+
+
+def _img_int(v: object, what: str, lo: int) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or v < lo:
+        raise Refused(f"malformed_imaging: {what} must be a whole number of at least {lo}, got {v!r}")
+    return v
+
+
+def _img_q(v: object, what: str) -> Fraction:
+    """A rational in its one canonical text."""
+    x = q(v)
+    if v != str(x):
+        raise Refused(f"malformed_imaging: {what} is not a reduced fraction: {v!r}")
+    return x
+
+
+def _img_nonneg(v: object, what: str) -> Fraction:
+    x = _img_q(v, what)
+    if x < 0:
+        raise Refused(f"malformed_imaging: {what} is negative")
+    return x
+
+
+def _img_word(v: object, what: str) -> str:
+    if not isinstance(v, str) or v not in IMG_WORDS[what]:
+        raise Refused(f"malformed_imaging: {what} {v!r}")
+    return v
+
+
+def _img_list(obj: dict[object, object], key: str, n: int | None = None) -> list[object]:
+    out = as_list(obj.get(key))
+    if out is None or (n is not None and len(out) != n):
+        raise Refused(f"malformed_imaging: {key} must be a list" + ("" if n is None else f" of {n} entries"))
+    return out
+
+
+def _img_chain(name: str, start: list[Z3Bool], first: Z3Arith, L: list[Fraction], e: list[Fraction],
+               ctx: Z3Context) -> tuple[Z3Arith, list[Z3Bool]]:
+    """d_0 = `first` under `start`, then 0 <= d_(k+1) <= L_k d_k + e_k; the last d and the constraints."""
+    d, out = first, list(start)
+    for k, (factor, error) in enumerate(zip(L, e)):
+        after = z3.Real(f"{name}{k + 1}", ctx)
+        out += [after >= 0, after <= rv(factor, ctx) * d + rv(error, ctx)]
+        d = after
+    return d, out
+
+
+def decide_img_stack(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _img_input(data, "Q.img_stack")
+    n = _img_int(obj["n"], "n", 1)
+    kind = [_img_word(v, "kind") for v in _img_list(obj, "kind", n)]
+    source = [_img_word(v, "e_source") for v in _img_list(obj, "e_source", n)]
+    e = [_img_nonneg(v, "e") for v in _img_list(obj, "e", n)]
+    L = [_img_nonneg(v, "L") for v in _img_list(obj, "L", n)]
+    kernel = [[_img_q(w, "kernel") for w in row] for row in json_rows(_img_list(obj, "kernel", n))]
+    if sum(map(len, kernel)) > IMG_MAX_WEIGHTS:
+        raise Refused(f"malformed_imaging: kernel holds more than {IMG_MAX_WEIGHTS} weights")
+    start, U, M, t = (_img_nonneg(obj[k], k) for k in ("d0", "U", "M", "t"))
+    dominant = _img_int(obj["dominant"], "dominant", 0)
+    scope, claimed = _img_word(obj["scope"], "scope"), _img_word(obj["verdict"], "verdict")
+    for i in range(n):
+        if source[i] not in IMG_KNOWN[kind[i]]:
+            return False, f"stage {i} of kind {kind[i]} cannot have an error of source {source[i]}"
+        if (kind[i], source[i]) == ("round", "proved") and e[i] < Fraction(1, 2):
+            return False, f"stage {i} rounds, which costs up to 1/2, its error is given as {e[i]}"
+    if scope == "all_inputs" and "measured" in source:
+        return False, "an error measured on listed inputs, the claim is about all inputs"
+    for i in range(n):
+        if kernel[i]:
+            x = [z3.Real(f"x{i}_{j}", ctx) for j in range(len(kernel[i]))]
+            reach = zsum([rv(w, ctx) * v for w, v in zip(kernel[i], x)], ctx)
+            box = [g for v in x for g in (v >= -1, v <= 1)]
+            if _is_sat(ctx, zand([*box, reach > rv(L[i], ctx)], ctx), "QF_LRA"):
+                return False, f"sat: samples in [-1, 1] push the weights of stage {i} above its factor {L[i]}"
+    d0 = z3.Real("d0", ctx)
+    end, chain = _img_chain("d", [d0 >= 0, d0 <= rv(start, ctx)], d0, L, e, ctx)
+    if _is_sat(ctx, zand([*chain, end > rv(U, ctx)], ctx), "QF_LRA"):
+        return False, f"sat: a chain of errors ends above U = {U}"
+    if not _is_sat(ctx, zand([*chain, zeq(end, rv(U, ctx))], ctx), "QF_LRA"):
+        return False, f"unsat: no chain of errors ends at U = {U}"
+    if M > U:
+        return False, f"the measured error {M} is above U = {U}"
+    summand = [functools.reduce(operator.mul, L[i + 1:], e[i]) for i in range(n)]
+    if dominant != summand.index(max(summand)):
+        return False, f"stage {dominant} is not the first largest summand, stage {summand.index(max(summand))} is"
+    m = z3.Real("m", ctx)      # the true largest error: at least the measured one, at most the bound
+    between = [m >= rv(M, ctx), m <= rv(U, ctx)]
+    some_over = _is_sat(ctx, zand([*between, m >= rv(t, ctx)], ctx), "QF_LRA")
+    some_within = _is_sat(ctx, zand([*between, m <= rv(t, ctx)], ctx), "QF_LRA")
+    decided = "abstain" if some_over and some_within else "fail" if some_over else "pass"
+    detail = f"{decided}: the largest error is between {M} and {U}, the budget is {t}"
+    return claimed == decided, detail if claimed == decided else f"claimed {claimed}, the data force {detail}"
+
+
+def _img_axis(obj: dict[object, object], size: int, axis: str, ctx: Z3Context) -> str:
+    """Why the cells of one axis are no cut of 0 .. size - 1, or the empty string."""
+    starts = [_img_int(v, f"{axis}0", 0) for v in _img_list(obj, f"{axis}0")]
+    ends = [_img_int(v, f"{axis}1", 0) for v in _img_list(obj, f"{axis}1", len(starts))]
+    if not starts:
+        raise Refused(f"malformed_imaging: no cell on the {axis} axis")
+    for a, b in zip(starts, ends):
+        if not a < b <= size:
+            return f"the {axis} cell from {a} to {b} is empty or leaves the image of size {size}"
+    p = z3.Real(f"p{axis}", ctx)
+    inside = [zand([p >= a, p < b], ctx) for a, b in zip(starts, ends)]
+    image = [p >= 0, p < size]
+    if _is_sat(ctx, zand([*image, z3.Not(zor(inside, ctx))], ctx), "QF_LRA"):
+        return f"sat: a pixel of the {axis} axis lies in no cell"
+    if _is_sat(ctx, zand([*image, z3.PbGe([(c, 1) for c in inside], 2)], ctx)):
+        return f"sat: a pixel of the {axis} axis lies in two cells"
+    if starts != sorted(starts):      # the pixels are cut rightly, but the kernel reads the cells from 0 upward
+        return f"the {axis} cells are not listed in their order"
+    return ""
+
+
+def decide_img_grid(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _img_input(data, "Q.img_grid")
+    size = {"x": _img_int(obj["W"], "W", 1), "y": _img_int(obj["H"], "H", 1)}
+    levels = len(_img_list(obj, "lw"))
+    part = {"x": [_img_int(v, "lw", 1) for v in _img_list(obj, "lw", levels)],
+            "y": [_img_int(v, "lh", 1) for v in _img_list(obj, "lh", levels)]}
+    factor = {a: [_img_q(v, f"f{a}") for v in _img_list(obj, f"f{a}", levels)] for a in ("x", "y")}
+    for axis in ("x", "y"):
+        if why := _img_axis(obj, size[axis], axis, ctx):
+            return False, why
+    r = z3.Real("r", ctx)
+    for axis in ("x", "y"):
+        for k in range(levels):
+            exact = zeq(r * rv(Fraction(part[axis][k]), ctx), rv(Fraction(size[axis]), ctx))
+            if _is_sat(ctx, zand([exact, zne(r, rv(factor[axis][k], ctx))], ctx), "QF_LRA"):
+                return False, (f"sat: level {k} has {part[axis][k]} of {size[axis]} pixels on the {axis} axis, which is "
+                               f"not the factor {factor[axis][k]}")
+    return True, f"unsat: no pixel in no cell or in two, no other factor for the {levels} levels"
+
+
+IMG_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
+    "Q.img_stack": decide_img_stack, "Q.img_grid": decide_img_grid}
+CERT_DIRS.append(ROOT / "python" / "corpus" / "imaging")
+# Error budget of a chain of stages (v0.1.9 step 10): Q.lp_optimal and Q.lp_iis, family lp
+CERT_DIRS.append(ROOT / "python" / "corpus" / "imaging_budget")
+# Decisions of the imaging part (v0.1.9 step 11): Q.mod_* (family moderation) and Q.game_pareto_* (family games)
+CERT_DIRS.append(ROOT / "python" / "corpus" / "imaging_decision")
+FAMILY_OF.update({s: "imaging" for s in IMG_DECIDERS})
+FAMILIES = FAMILIES + ("imaging",)  # type: ignore[assignment]  # the tuple above is inferred at length 9
+MARG_DECIDERS.update(IMG_DECIDERS)
 
 
 if __name__ == "__main__":

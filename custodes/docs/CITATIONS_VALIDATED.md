@@ -11,6 +11,8 @@ writer) only, never from each agent in parallel.
 `inherited` = carried in a certificate sidecar but never independently checked. `unresolved` = submitted for
 validation and nobody could confirm it; it stays unresolved and does not get promoted. `rejected` = checked and
 wrong; the row stays so nobody re-adds it.
+`validated (record)` = only the bibliographic record was compared (a register, a publisher's page); the text of the
+source was not read, and the row says so (used from step 13c on).
 
 **Checked** records what was actually confirmed, not that someone looked: `E` exists as described,
 `V` volume/issue/year/pages correct, `D` DOI resolves, `C` supports the specific claim it is cited for,
@@ -118,3 +120,68 @@ Not confirmed (F3b):
   review in Economica.
 - The sidecars (`python/corpus/sat/*.meta.toml`, written by `python/gen_sat_corpus.py`) still say "unvalidated";
   updating them is the generator's job (step 14's files).
+
+---
+
+## v0.1.9 families (step 13c, 2026-12-23)
+
+Method: one Crossref record per reference that has a DOI, read as text, and the pages named per row. The texts of the
+papers and books were **not read**; where `C` stands in a row, the row names the page through which the content was
+compared, and that page is not the source itself. The court opinions were read at the cited pages.
+
+### Games and signaling (`python/corpus/signaling`, `heldout`, `evolution`)
+
+| key | reference | status | checked | claim it supports | source | date |
+|---|---|---|---|---|---|---|
+| `lewis1969` | D. Lewis, Convention: A Philosophical Study, Harvard University Press, Cambridge, Mass., 1969 (reissue Wiley, 2002, doi:10.1002/9780470693711) | validated (record) | `E V D C` | games of common interest in which one side knows the state and sends a signal (the `common` game) | Crossref (the 2002 reissue only); the 1969 edition and the content through the entry "Convention" of the Stanford Encyclopedia of Philosophy | 2026-12-23 |
+| `crawfordsobel1982` | V. P. Crawford and J. Sobel, Strategic information transmission, Econometrica 50(6) (1982) 1431-1451, doi:10.2307/1913390 | validated (record) | `E V D P C` | a better informed sender whose interests differ from the receiver's (the `conflict` game is constructed after it) | Crossref (first page only); pages and abstract on the page of the Econometric Society | 2026-12-23 |
+| `selten1975` | R. Selten, Reexamination of the perfectness concept for equilibrium points in extensive games, International Journal of Game Theory 4(1) (1975) 25-55, doi:10.1007/BF01766400 | validated (record) | `E V D P C` | perfect equilibrium as a limit of completely mixed profiles to each of which every part is a best reply | Crossref; content through the Wikipedia article "Trembling hand perfect equilibrium", which cites this paper | 2026-12-23 |
+| `maynardsmith1982` | J. Maynard Smith, Evolution and the Theory of Games, Cambridge University Press, 1982, doi:10.1017/CBO9780511806292 | validated (record) | `E V D C` | the notion of an evolutionarily stable strategy, and that the mixture in the hawk-dove game is one | Crossref with the publisher's description; the game through the Wikipedia article "Evolutionarily stable strategy" | 2026-12-23 |
+| `monderershapley1996` | D. Monderer and L. S. Shapley, Potential games, Games and Economic Behavior 14(1) (1996) 124-143, doi:10.1006/game.1996.0044 | validated (record) | `E V D P` | exact potentials; the test over closed paths of four deviations (`matching_pennies`) | Crossref | 2026-12-23 |
+| `rosenthal1973` | R. W. Rosenthal, A class of games possessing pure-strategy Nash equilibria, International Journal of Game Theory 2(1) (1973) 65-67, doi:10.1007/BF01737559 | validated (record) | `E V D P C` | congestion games have an exact potential (`two_roads`, `three_drivers` are constructed after it) | Crossref; content through the Wikipedia article "Potential game" | 2026-12-23 |
+
+### Exposure (`python/corpus/exposure`)
+
+The first two stand in the key `context` of two sidecars, as reading and not as support of a certificate. The other four
+come from the brief of the step and are cited nowhere in this repository.
+
+| key | reference | status | checked | claim it supports | source | date |
+|---|---|---|---|---|---|---|
+| `sharpley1984` | C. F. Sharpley, Predicate matching in NLP: A review of research on the preferred representational system, Journal of Counseling Psychology 31(2) (1984) 238-248, doi:10.1037/0022-0167.31.2.238 | validated (record) | `E V D P` | none; context | Crossref | 2026-12-23 |
+| `witkowski2010` | T. Witkowski, Thirty-Five Years of Research on Neuro-Linguistic Programming. NLP Research Data Base. State of the Art or Pseudoscientific Decoration?, Polish Psychological Bulletin 41(2) (2010) 58-66, doi:10.2478/v10059-010-0008-0 | validated (record) | `E V D` | none; context | Crossref; journal page of the Polish Academy of Sciences (neither gives pages) | 2026-12-23 |
+| `dixon1986` | P. N. Dixon, G. D. Parr, D. Yarbrough and M. Rathael, Neurolinguistic Programming as a Persuasive Communication Technique, Journal of Social Psychology 126(4) (1986) 545-550, doi:10.1080/00224545.1986.9713623 | validated (record) | `E V D P` | not cited | Crossref | 2026-12-23 |
+| `bandlergrinder1979` | R. Bandler and J. Grinder, Frogs into Princes: Neuro Linguistic Programming, Real People Press, 1979 | validated (record) | `E V` | not cited; that a phobia is removed in one session was not found for this book | booksellers' records (ISBN 0-911226-19-2; no DOI) | 2026-12-23 |
+| `moineherd1984` | D. J. Moine and J. H. Herd, Modern Persuasion Strategies: The Hidden Advantage in Selling, Prentice-Hall, Englewood Cliffs, N.J., 1984 | validated (record) | `E V` | not cited | Open Library, which names Moine only; Herd through records of a later audiobook (no DOI) | 2026-12-23 |
+| `moine1982` | D. J. Moine, To Trust, Perchance to Buy, Psychology Today, August 1982, 51-54 | unresolved | none | not cited | two searches found no record; the reference list named in the brief answered HTTP 403 | 2026-12-23 |
+
+### Court opinions (`lean/Custodes/Legal`)
+
+Read in the text of the Caselaw Access Project (static.case.law), which marks the pages of the reports: the opinions of the
+Supreme Court in the copies saved in step LG on 2026-12-22, Lott on its page there. `P` = the cited pages hold what the
+module says of them.
+
+| key | reference | status | checked | claim it supports | source | date |
+|---|---|---|---|---|---|---|
+| `anderson1986` | Anderson v. Liberty Lobby, Inc., 477 U.S. 242 (1986), at 252 to 255 | validated | `E V P C` | degrees of proof (252 to 255); credibility and weight are for the jury (255); Burden, Testimony | static.case.law/us/477 | 2026-12-23 |
+| `crawford2004` | Crawford v. Washington, 541 U.S. 36 (2004), at 61 | validated | `E V P C` | the quoted words on how reliability is to be assessed; Challenge | static.case.law/us/541 | 2026-12-23 |
+| `melendezdiaz2009` | Melendez-Diaz v. Massachusetts, 557 U.S. 305 (2009), at 311 n.1 | validated | `E V P C` | the prosecution establishes the chain of custody, not everyone must be called, gaps go to weight; Custody | static.case.law/us/557 | 2026-12-23 |
+| `lott1988` | United States v. Lott, 854 F.2d 244 (7th Cir. 1988), at 250 | validated | `E V P C` | the passage that Melendez-Diaz quotes; Custody | static.case.law/f2d/854, through a reading tool that reports the text; the quoted words themselves in Melendez-Diaz | 2026-12-23 |
+| `murray1988` | Murray v. United States, 487 U.S. 533 (1988), at 537, 539, 542 | validated | `E V P C` | independent source (537, 542), inevitable discovery (539); Evidence | static.case.law/us/487 | 2026-12-23 |
+| `wongsun1963` | Wong Sun v. United States, 371 U.S. 471 (1963), at 487, 488, 491 | validated | `E V P C` | fruit by exploitation and not by "but for" alone (487 to 488), attenuation (487, 491); Evidence | static.case.law/us/371 | 2026-12-23 |
+| `greenwich1994` | Director, OWCP v. Greenwich Collieries, 512 U.S. 267 (1994), at 272 | validated | `E V P C` | burden of persuasion and burden of production; Burden | static.case.law/us/512 | 2026-12-23 |
+| `schaffer2005` | Schaffer v. Weast, 546 U.S. 49 (2005), at 56 to 58 | validated | `E V P C` | the default rule (56, 58) and its exceptions (57); Burden | static.case.law/us/546 | 2026-12-23 |
+| `winship1970` | In re Winship, 397 U.S. 358 (1970), at 364 | validated | `E V P C` | proof beyond a reasonable doubt; Burden | static.case.law/us/397 | 2026-12-23 |
+| `paroline2014` | Paroline v. United States, 572 U.S. 434 (2014), at 444, 451 | validated | `E V P C` | the two assertions in proximate cause (444); the treatise on several acts (451, Prosser and Keeton); Causation | static.case.law/us/572 | 2026-12-23 |
+| `pierce1988` | Pierce v. Underwood, 487 U.S. 552 (1988), at 558 | validated | `E V P C` | the three standards of review; Appeal | static.case.law/us/487 | 2026-12-23 |
+| `salve1991` | Salve Regina College v. Russell, 499 U.S. 225 (1991), at 231 | validated | `E V P C` | questions of law are reviewed de novo (the case is about state law); Appeal | static.case.law/us/499 | 2026-12-23 |
+
+### Notes (step 13c)
+
+- No citation in the texts was found wrong. The sidecars leave out the subtitle of `witkowski2010`, the publisher of
+  `lewis1969` and the issue numbers of `selten1975`, `monderershapley1996` and `rosenthal1973`.
+- `monderershapley1996`: `C` is left out. The sidecar of `matching_pennies` names the paper as its source; that this game
+  stands in the paper was not checked. The certificate does not depend on it.
+- `witkowski2010`: the pages 58-66 are as cited; a search result repeats them, no register read here does.
+- The rules cited beside the opinions (Fed. R. Evid. 104 and 402, Fed. R. Civ. P. 52) have no row; they were not part of
+  this pass.
+- The sidecars still say "unvalidated"; changing them is the generators' job, as above.
