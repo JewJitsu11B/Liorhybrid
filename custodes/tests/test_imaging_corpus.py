@@ -161,6 +161,12 @@ def test_a_stage_of_kind_other_keeps_its_stated_factor() -> None:
     assert imaging_rules.composed_bound(run_corpus.plan(e)) == F(5, 2)
 
 
+def test_a_rounding_stage_keeps_the_source_of_its_error() -> None:
+    e: dict[str, Any] = {"d0": "0", "kind": ["round"], "e_source": ["measured"], "e": ["1/8"], "L": ["1"], "kernel": [["1"]]}
+    assert run_corpus.plan(e) == imaging_rules.Chain(F(0), (
+        imaging_rules.Stage("round", "stencil", (F(1),), factor=F(1), rounded=True, e=F(1, 8), e_source="measured"),))
+
+
 def test_one_kernel_stands_for_sharpening_and_blurring() -> None:
     two = [run_corpus.stencil(*SHARPEN), run_corpus.stencil(*BLUR)]
     one = [run_corpus.stencil(*run_corpus.COMPOSED)]
@@ -188,6 +194,37 @@ def test_the_images_that_the_texts_describe() -> None:
                                        ("pyramid_from_base", "block_mean", "base", "1/2")):
         claim = built[name].claims[-1]
         assert [claim[k] for k in ("steps", "ideal", "source", "bound")] == [3, ideal, source, bound]
+
+
+def test_each_stage_and_each_run_is_measured_against_the_ideal_that_its_text_names() -> None:
+    """The maps, by hand, and the error against them, also where 1/2 is on record: on a flat slide a wrong filter
+    leaves M as it is."""
+    sharpen, blur = ({"map": "stencil", "axis": "x", "kernel": k, "border": "ring"} for k in (SHARPEN, BLUR))
+    halve, mean = {"map": "blocks", "size": 2}, {"map": "blocks", "size": 8}
+    shift = {"map": "affine", "factor": "1", "offset": "1/2"}
+    three: list[Any] = [([], "1"), ([sharpen], "1/2"), ([blur], "1/2"), ([sharpen, blur], "2")]
+    want: dict[str, list[Any]] = {
+        "pyramid_chained": [([halve], "1/2"), ([halve], "1/2"), ([halve], "1/2"), ([halve] * 3, "7/8")],
+        "pyramid_from_base": [([mean], "1/8"), ([mean], "1/8")],
+        "chain_pass": three, "chain_fail": three, "chain_abstain": three,
+        "chain_composed": [([], "1"), ([sharpen, blur], "1/8"), ([sharpen, blur], "1")],
+        "shifts_rounded_each": [([shift], "1/2"), ([shift], "1/2"), ([shift], "1/2"), ([shift] * 3, "3/2")],
+        "shifts_rounded_once": [([shift] * 3, "1/2"), ([shift] * 3, "1/2")]}
+    assert set(want) == set(RAW) & set(STACKS) - {"budget_split"}
+    for name, rows in want.items():
+        claims = [c for c in run_corpus.RECIPES[name]().claims if c["claim"] == "stage_error"]
+        assert [(c["ideal"], c["e"]) for c in claims] == rows, name
+
+
+def test_each_run_starts_from_the_slide_that_its_entry_names() -> None:
+    """Also the level of a pyramid and the claim about it: a mean that rounds to 0 hides another slide."""
+    for name in RAW:
+        built = run_corpus.RECIPES[name]()
+        if built.entry["slide"] != "none":
+            slide = gen_slides.slide(built.entry["slide"])
+            starts = {k: v == slide for k, v in built.images.items()
+                      if k in ("stage_0_input.raw", "chain_input.raw", "base.raw", "slide.raw")}
+            assert starts and all(starts.values()), (name, starts)
 
 
 def test_what_is_asked_of_the_decoders(monkeypatch: Patch) -> None:
@@ -277,7 +314,8 @@ def test_the_run_writes_the_file_that_it_checks(raw_only: Path, capsys: Capture)
     ('name = "chain_fail"', 'name = "chain_fails"', "DIFFERENCE chain_fail: entry_missing"),
     ('name = "chain_fail"', 'name = "chain_fails"', "DIFFERENCE chain_fails: no run makes this entry"),
     ("# The inputs", "# Some inputs", "DIFFERENCE entries.toml: the text is not the one this program writes"),
-], ids=["number", "line gone", "line more", "two numbers", "hash", "missing", "stray", "comment"])
+    ("# The inputs", "# Your inputs", "DIFFERENCE entries.toml: the text is not the one this program writes"),
+], ids=["number", "line gone", "line more", "two numbers", "hash", "missing", "stray", "comment", "comment, later in order"])
 def test_a_changed_file_is_named(raw_only: Path, capsys: Capture, old: str, new: str, said: str) -> None:
     text = raw_only.read_text(encoding="utf-8")
     assert old in text
@@ -326,6 +364,12 @@ def test_a_changed_sample_of_a_slide_is_refused(raw_only: Path, monkeypatch: Pat
         assert "DIFFERENCE pyramid_from_base: slide_hash_mismatch (impulse_gray8)" in out
         assert run(capsys) == (1, ["REFUSED slide_hash_mismatch: impulse_gray8; nothing written"])
         assert raw_only.read_text(encoding="utf-8") == before
+
+
+@pytest.mark.parametrize("digit", ["0", "f"])
+def test_a_hash_on_either_side_of_the_right_one_is_refused(monkeypatch: Patch, digit: str) -> None:
+    monkeypatch.setitem(gen_slides.REFERENCE, "impulse_gray8", digit * 64)
+    refused("pyramid_from_base", exact="slide_hash_mismatch: impulse_gray8")
 
 
 # (entry, change in entries.toml, the same change in the certificate, reason)
@@ -432,12 +476,13 @@ def test_an_unexpected_verdict_is_a_difference(raw_only: Path, monkeypatch: Patc
     assert any(x.startswith("DIFFERENCE chain_pass: chain_pass: the verdict is pass, the entry expects fail") for x in out)
 
 
-def test_allowances_that_miss_the_budget_are_refused(tmp_path: Path, monkeypatch: Patch) -> None:
+@pytest.mark.parametrize("budget", ["5", "7"])
+def test_allowances_that_miss_the_budget_are_refused(tmp_path: Path, monkeypatch: Patch, budget: str) -> None:
     text = run_corpus.BUDGET.read_text(encoding="utf-8")
     assert text.count('budget = "6"') == 1
     monkeypatch.setattr(run_corpus, "BUDGET", tmp_path / "split.toml")
-    run_corpus.BUDGET.write_text(text.replace('budget = "6"', 'budget = "7"'), encoding="utf-8")
-    refused("budget_split", exact="budget_not_met: the allowances cost 6, the budget is 7")
+    run_corpus.BUDGET.write_text(text.replace('budget = "6"', f'budget = "{budget}"'), encoding="utf-8")
+    refused("budget_split", exact=f"budget_not_met: the allowances cost 6, the budget is {budget}")
 
 
 def test_a_factor_without_an_allowance_is_refused(tmp_path: Path, monkeypatch: Patch) -> None:
