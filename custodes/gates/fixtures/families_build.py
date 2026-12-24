@@ -375,6 +375,7 @@ def files() -> dict[Path, bytes]:
         "no wording is known that cites these theorems for more than they say, 6 limits\n"
         "library family imaging_loops: 6 theorems stated (text check, no proof checked), 10 planted faults, no scope rule: "
         "no wording is known that cites these theorems for more than they say, 3 limits\n"
+        "library family boost_flow: 27 theorems stated (text check, no proof checked), 8 planted faults, no scope rule: the module states its three limits itself; no wording is known that cites the family for free fall, for the curvature of spacetime or for the causal accumulation law, 4 limits\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
         "untrusted tools: cadical, drat-trim declared with their pins\n").encode()
     for fname_case, key, fname, planted, fline in SCOPE_FILES:

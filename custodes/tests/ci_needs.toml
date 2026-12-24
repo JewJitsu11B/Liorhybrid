@@ -302,3 +302,13 @@ tests = [
   "test_weaker_statements_that_lean_accepts_are_caught",
   "test_the_statements_mean_what_they_say_and_need_their_hypotheses",
 ]
+
+[[file]]
+path = "test_boost_flow.py"
+marker = "lean"
+why = "compiles lean/Custodes/Algebra/BoostFlow.lean: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_a_weakened_statement_that_lean_accepts_is_caught",
+]

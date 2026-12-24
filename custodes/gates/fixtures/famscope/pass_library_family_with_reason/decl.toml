@@ -499,6 +499,20 @@ limits = [
 ]
 
 [[library_family]]
+id = "boost_flow"
+module = "lean/Custodes/Algebra/BoostFlow.lean"
+theorems = ["isHermitian_iff", "det_pos", "exp_hyperbolic", "exp_circular", "flow_eq", "hasDerivAt_flow", "traj_eq_integral", "traj_eq_exp", "height_newton", "fourVelocity_iff", "act_fourVelocity", "three_conditions", "closure_fourVelocity_iff", "closure_eq_iff", "two_legs", "hasDerivAt_closure", "hasDerivAt_det", "transport", "constant_generator", "two_sided_unique", "one_sided_right_iff", "counterexample", "sideways", "sideways_acceleration", "two_boosts_isHermitian_iff", "wigner", "wigner_small_step"]
+recheck = "python/check_boost_flow.py"
+no_scope_rule = "the module states its three limits itself; no wording is known that cites the family for free fall, for the curvature of spacetime or for the causal accumulation law"
+claims = "The motion under a constant boost generator in flat spacetime, with 2x2 complex matrices: from rest the four-velocity is an exponential and, for a rate other than 0, the position its integral; from any four-velocity U0 as the start a constant generator K with Re tr K = 0 acts from both sides, L U0 L^+ with L = exp(tau K / 2), and this is the only solution. A single factor exp(tau K) on the left is right at all times exactly when a Hermitian generator commutes with a Hermitian start. Two boosts along the axes x and z are a boost and a rotation, whose half angle has the tangent tanh(xi/2) tanh(zeta/2). The closure J J^+ is a four-velocity exactly when |det J| = 1 and does not fix an invertible J."
+limits = [
+  "the motion is that of a rocket, or of a charge in a uniform field, in flat spacetime: a projectile in free fall has proper acceleration 0, and the parabola is the limit of small velocity",
+  "that the order of boosts matters is not curvature of spacetime; the rotation belongs to the space of velocities",
+  "nothing here derives or tests a statement of the causal accumulation law",
+  "for a generator that varies the propagator L is a premise; that it exists as an ordered exponential is not proved",
+]
+
+[[library_family]]
 id = "planted"
 module = "lean/Custodes/Dynamics/ImageDynamics.lean"
 theorems = ["image_count"]

@@ -51,7 +51,8 @@ IMPORTED = ("Custodes.Semiotics.Readings", "Custodes.Semiotics.Histories", "Cust
             "Custodes.Legal.Challenge", "Custodes.Legal.Evidence", "Custodes.Legal.Custody", "Custodes.Legal.Testimony", "Custodes.Legal.Causation",
             "Custodes.Legal.Appeal", "Custodes.Legal.Burden",
             "Custodes.Imaging.Stack", "Custodes.Imaging.Grid", "Custodes.Imaging.Tile", "Custodes.Imaging.Verdict",
-            "Custodes.Imaging.Compose", "Custodes.Imaging.Budget", "Custodes.Imaging.Loop")
+            "Custodes.Imaging.Compose", "Custodes.Imaging.Budget", "Custodes.Imaging.Loop",
+            "Custodes.Algebra.BoostFlow")
 # step of steps.toml -> paths of its scope
 SCOPES: dict[str, tuple[str, ...]] = {
     "z3": (
@@ -92,6 +93,7 @@ SCOPES: dict[str, tuple[str, ...]] = {
         "python/check_imaging_specs.py", "python/gen_imaging_corpus.py", "python/corpus/imaging/*", "python/faults/imaging/*",
         "python/check_imaging_budget.py", "python/gen_imaging_budget_corpus.py", "python/corpus/imaging_budget/*.json",
         "python/check_imaging_loops.py", "python/gen_imaging_decision_corpus.py", "python/corpus/imaging_decision/*.json",
+        "lean/Custodes/Algebra/BoostFlow.lean", "lean/Custodes/Algebra/Lorentz.lean", "lean/Custodes/Algebra/Pauli.lean", "lean/Custodes/Matrix/Transport.lean", "lean/Custodes/Matrix/Basic.lean", "lean/Custodes/Scalar/QI.lean", "tests/fixtures/boost_flow/*.txt", "python/check_boost_flow.py",
     ),
     "beartype": ("python/gen_readings.py", "python/check_evolution.py", "python/gen_evolution_corpus.py",
                  "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py",
@@ -122,6 +124,7 @@ DECLARED = {
     "legal_burden": "45106c0a5dd296e8",
     "imaging_budget": "995132d8da7db779",
     "imaging_loops": "c6e00bf1b959c88f",
+    "boost_flow": "8b034d48e29e92c6",
 }
 # text that no other check reads -> its hash, for what steps LG and 5 to 13b brought: titles, descriptions, reasons, limits, conditions. If
 # only a hash differs here, read the text against what it speaks of before the new one is put in
