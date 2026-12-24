@@ -451,6 +451,12 @@ def test_a_wrong_value_is_left_to_the_kernel(cert: dict[str, Any], reason: str) 
     assert decoder_says(cert) is None and why is not None and why.startswith(f"{reason}: ")
 
 
+def test_a_chain_starts_exact_and_speaks_of_all_inputs_if_nothing_else_is_said() -> None:
+    stage = specs_imaging.imaging.Stage("other", "declared", Fraction(1), Fraction(2), ())
+    d = specs_imaging.QImgStack.produce([stage], Fraction(0), Fraction(5))
+    assert (d["d0"], d["scope"], d["U"], d["verdict"]) == ("0", "all_inputs", "1", "pass")
+
+
 @pytest.mark.parametrize("source", ["proved", "declared", "measured"])
 @pytest.mark.parametrize("kind", ["exact", "round", "other"])
 def test_each_kind_of_stage_has_its_sources(kind: str, source: str) -> None:

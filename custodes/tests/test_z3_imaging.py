@@ -60,6 +60,21 @@ def test_z3_refutes_or_refuses_every_fault_for_its_own_reason() -> None:
         assert got[name].startswith("REFUSED") and "malformed_imaging" in got[name], got[name]
 
 
+def test_z3_knows_the_sources_of_each_kind_of_stage(tmp_path: Path) -> None:
+    """All nine pairs in the first stage, about the listed inputs only, so that no other condition refuses one of them."""
+    known = {("exact", "proved"), ("round", "proved"), ("round", "measured"), ("other", "declared"), ("other", "measured")}
+    pairs = [(k, s) for k in ("exact", "round", "other") for s in ("proved", "declared", "measured")]
+    for kind, source in pairs:
+        cert = json.loads((ROOT / "python" / "corpus" / "imaging" / "stack_pass.json").read_text(encoding="utf-8"))
+        cert["data"]["kind"][0], cert["data"]["e_source"][0], cert["data"]["scope"] = kind, source, "listed_inputs"
+        (tmp_path / f"{kind}_{source}.json").write_text(json.dumps(schema.make("Q.img_stack", "Q", cert["data"])), encoding="utf-8")
+    got = z3_lines(Z3, *[tmp_path / f"{k}_{s}.json" for k, s in pairs])
+    assert {p for p in pairs if got["_".join(p)].startswith("CONFIRMED imaging")} == known, got
+    for kind, source in {*pairs} - known:
+        line = got[f"{kind}_{source}"]
+        assert line.startswith("REFUTED") and f"stage 0 of kind {kind} cannot have an error of source {source}" in line, line
+
+
 def test_z3_reads_at_most_400_weights(tmp_path: Path) -> None:
     """The limit of the decoder, with weights that the factor 1 covers, none of them 0."""
     paths: list[Path] = []
