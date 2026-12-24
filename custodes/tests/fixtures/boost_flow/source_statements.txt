@@ -1,0 +1,124 @@
+import Mathlib.Analysis.Calculus.Deriv.Prod
+import Mathlib.Analysis.Calculus.Deriv.Star
+import Mathlib.Analysis.Calculus.MeanValue
+import Mathlib.Analysis.Normed.Algebra.MatrixExponential
+import Mathlib.Analysis.SpecialFunctions.Exponential
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.ArctanDeriv
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+import Custodes.Algebra.Lorentz
+namespace Custodes.BoostFlow
+open Matrix NormedSpace
+open Complex (I I_sq re im)
+noncomputable section
+abbrev M := Matrix (Fin 2) (Fin 2) ℂ
+def qi : M := !![0, -I; -I, 0]
+def qj : M := !![0, -1; 1, 0]
+def qk : M := !![-I, 0; 0, I]
+theorem hamilton : qi * qi = -1 ∧ qj * qj = -1 ∧ qk * qk = -1 ∧ qi * qj * qk = -1
+lemma qi_mul_qj : qi * qj = qk
+lemma qk_mul_qj : qk * qj = -qi
+theorem units_eq : qi = Cert.toCM Pauli.e1 ∧ qj = Cert.toCM Pauli.e2 ∧ qk = Cert.toCM Pauli.e3
+def pos (t x y z : ℝ) : M := (t : ℂ) • 1 + I • ((x : ℂ) • qi + (y : ℂ) • qj + (z : ℂ) • qk)
+theorem pos_eq (t x y z : ℝ) : pos t x y z = !![(t : ℂ) + z, x - I * y; x + I * y, t - z]
+theorem pos_real (t x y z : ℝ) : pos t x y z = t • (1 : M) + x • (I • qi) + y • (I • qj) + z • (I • qk)
+theorem pos_rational (v : Fin 4 → ℚ) : Cert.toCM (Lorentz.herm fun μ => (v μ : QI)) = pos (v 0) (v 1) (v 2) (v 3)
+theorem pos_isHermitian (t x y z : ℝ) : (pos t x y z).IsHermitian
+theorem det_pos (t x y z : ℝ) : (pos t x y z).det = ((t ^ 2 - x ^ 2 - y ^ 2 - z ^ 2 : ℝ) : ℂ)
+theorem isHermitian_iff (X : M) : X.IsHermitian ↔ ∃ t x y z : ℝ, X = pos t x y z
+theorem pos_injective {t x y z t' x' y' z' : ℝ} (h : pos t x y z = pos t' x' y' z') : t = t' ∧ x = x' ∧ y = y' ∧ z = z'
+theorem hasDerivAt_exp (K : M) (τ : ℝ) : HasDerivAt (fun s : ℝ => exp (s • K)) (K * exp (τ • K)) τ
+open scoped Matrix.Norms.Operator in exact hasDerivAt_exp_smul_const' K τ
+lemma exp_mul_exp_neg (K : M) (τ : ℝ) : exp (τ • K) * exp (τ • -K) = 1
+lemma hasDerivAt_mul' {F G : ℝ → M} {F' G' : M} {τ : ℝ} (hF : HasDerivAt F F' τ) (hG : HasDerivAt G G' τ) : HasDerivAt (fun s => F s * G s) (F' * G τ + F τ * G') τ
+open scoped Matrix.Norms.Operator in exact hF.mul hG
+lemma hasDerivAt_star {F : ℝ → M} {F' : M} {τ : ℝ} (hF : HasDerivAt F F' τ) : HasDerivAt (fun s => (F s)ᴴ) F'ᴴ τ
+lemma hasDerivAt_smul {c : ℝ → ℝ} {c' τ : ℝ} (hc : HasDerivAt c c' τ) (A : M) : HasDerivAt (fun s => c s • A) (c' • A) τ
+open scoped Matrix.Norms.Operator in exact hc.smul_const A
+lemma hasDerivAt_fixed (A : M) (τ : ℝ) : HasDerivAt (fun _ : ℝ => A) 0 τ
+open scoped Matrix.Norms.Operator in exact hasDerivAt_const τ A
+lemma hasDerivAt_unique {F : ℝ → M} {F' G' : M} {τ : ℝ} (hF : HasDerivAt F F' τ) (hG : HasDerivAt F G' τ) : F' = G'
+open scoped Matrix.Norms.Operator in exact hF.unique hG
+lemma hasDerivAt_add {F G : ℝ → M} {F' G' : M} {τ : ℝ} (hF : HasDerivAt F F' τ) (hG : HasDerivAt G G' τ) : HasDerivAt (fun s => F s + G s) (F' + G') τ
+open scoped Matrix.Norms.Operator in exact hF.add hG
+lemma eq_of_deriv_zero {F : ℝ → M} (h : ∀ τ, HasDerivAt F 0 τ) (τ : ℝ) : F τ = F 0
+open scoped Matrix.Norms.Operator in exact is_const_of_deriv_eq_zero (fun s => (h s).differentiableAt) (fun s => (h s).deriv) τ 0
+theorem one_sided_unique {K : M} {F : ℝ → M} (h : ∀ τ, HasDerivAt F (K * F τ) τ) (τ : ℝ) : F τ = exp (τ • K) * F 0
+theorem exp_hyperbolic {S : M} (hS : S * S = 1) (η : ℝ) : exp (η • S) = Real.cosh η • (1 : M) + Real.sinh η • S
+theorem exp_circular {N : M} (hN : N * N = -1) (θ : ℝ) : exp (θ • N) = Real.cos θ • (1 : M) + Real.sin θ • N
+lemma Iqi_mul_Iqk : (I • qi) * (I • qk) = qj
+lemma Iqk_mul_Iqi : (I • qk) * (I • qi) = -qj
+def gen (a : ℝ) : M := (-a) • (I • qk)
+lemma Iqk_sq : (I • qk) * (I • qk) = 1
+lemma Iqi_sq : (I • qi) * (I • qi) = 1
+theorem gen_isHermitian (a : ℝ) : (gen a).IsHermitian
+theorem det_gen (a : ℝ) : (gen a).det = ((-a ^ 2 : ℝ) : ℂ)
+def flow (a τ : ℝ) : M := exp (τ • gen a)
+theorem flow_eq (a τ : ℝ) : flow a τ = pos (Real.cosh (a * τ)) 0 0 (-Real.sinh (a * τ))
+theorem flow_diag (a τ : ℝ) : flow a τ = !![((Real.exp (-(a * τ)) : ℝ) : ℂ), 0; 0, ((Real.exp (a * τ) : ℝ) : ℂ)]
+theorem det_flow (a τ : ℝ) : (flow a τ).det = 1
+theorem hasDerivAt_flow (a τ : ℝ) : HasDerivAt (flow a) (gen a * flow a τ) τ
+theorem det_flow_deriv (a τ : ℝ) : (gen a * flow a τ).det = ((-a ^ 2 : ℝ) : ℂ)
+def traj (H a τ : ℝ) : M := H • (I • qk) + (Real.sinh (a * τ) / a) • (1 : M) - ((Real.cosh (a * τ) - 1) / a) • (I • qk)
+theorem traj_eq_pos (H a τ : ℝ) : traj H a τ = pos (Real.sinh (a * τ) / a) 0 0 (H - (Real.cosh (a * τ) - 1) / a)
+theorem traj_zero (H a : ℝ) : traj H a 0 = pos 0 0 0 H
+theorem traj_eq_exp (H a τ : ℝ) : traj H a τ = traj H a 0 + a⁻¹ • ((I • qk) * (1 - flow a τ))
+theorem hasDerivAt_traj (H : ℝ) {a : ℝ} (ha : a ≠ 0) (τ : ℝ) : HasDerivAt (traj H a) (flow a τ) τ
+theorem traj_eq_integral (H : ℝ) {a : ℝ} (ha : a ≠ 0) (τ : ℝ) (i j : Fin 2) : traj H a τ i j = traj H a 0 i j + ∫ s in (0 : ℝ)..τ, flow a s i j
+theorem height_newton (H : ℝ) {a : ℝ} (ha : 0 < a) {τ t z : ℝ} (h : traj H a τ = pos t 0 0 z) : H - a * t ^ 2 / 2 ≤ z ∧ z ≤ H - a * t ^ 2 / 2 + a ^ 3 * t ^ 4 / 8
+def act (L U : M) : M := L * U * Lᴴ
+def Positive (U : M) : Prop := ∀ v : Fin 2 → ℂ, v ≠ 0 → 0 < (star v ⬝ᵥ (U *ᵥ v)).re
+def FourVelocity (U : M) : Prop := U.IsHermitian ∧ Positive U ∧ U.det = 1
+theorem act_isHermitian (L : M) {U : M} (hU : U.IsHermitian) : (act L U).IsHermitian
+theorem act_positive {L : M} (hL : L.det ≠ 0) {U : M} (hU : Positive U) : Positive (act L U)
+theorem det_act (L U : M) : (act L U).det = ((‖L.det‖ ^ 2 : ℝ) : ℂ) * U.det
+theorem act_fourVelocity {L : M} (hL : ‖L.det‖ = 1) {U : M} (hU : FourVelocity U) : FourVelocity (act L U)
+theorem pos_fourVelocity {t x y z : ℝ} (ht : 0 < t) (h : t ^ 2 - x ^ 2 - y ^ 2 - z ^ 2 = 1) : FourVelocity (pos t x y z)
+theorem fourVelocity_iff (U : M) : FourVelocity U ↔ ∃ x y z : ℝ, U = pos (√(1 + x ^ 2 + y ^ 2 + z ^ 2)) x y z
+theorem three_conditions : (∃ U : M, U.IsHermitian ∧ U.det = 1 ∧ ¬Positive U) ∧ (∃ U : M, U.IsHermitian ∧ Positive U ∧ U.det ≠ 1) ∧ ∃ U : M, Positive U ∧ U.det = 1 ∧ ¬U.IsHermitian
+def closure (J : M) : M := J * Jᴴ
+theorem closure_mul (L J : M) : closure (L * J) = act L (closure J)
+theorem det_closure (J : M) : (closure J).det = ((‖J.det‖ ^ 2 : ℝ) : ℂ)
+theorem one_fourVelocity : FourVelocity 1
+theorem closure_fourVelocity_iff (J : M) : FourVelocity (closure J) ↔ ‖J.det‖ = 1
+theorem closure_eq_iff {L J₀ : M} (hL : L.det ≠ 0) (hJ : J₀.det ≠ 0) (J : M) : closure J = act L (closure J₀) ↔ ∃ V : M, V * Vᴴ = 1 ∧ J = L * J₀ * V
+theorem two_legs : ∃ L₁ L₂ J₀ : M, L₁.det = 1 ∧ L₂.det = 1 ∧ J₀.det = 1 ∧ (L₁ * J₀ * (L₂ * J₀)ᴴ).det = 1 ∧ ¬(L₁ * J₀ * (L₂ * J₀)ᴴ).IsHermitian
+theorem hasDerivAt_closure {J K N : ℝ → M} {τ : ℝ} (hN : (N τ)ᴴ = -N τ) (hJ : HasDerivAt J ((1 / 2 : ℝ) • (K τ * J τ) + J τ * N τ) τ) : HasDerivAt (fun s => closure (J s)) ((1 / 2 : ℝ) • (K τ * closure (J τ) + closure (J τ) * (K τ)ᴴ)) τ
+theorem hasDerivAt_act {L K : ℝ → M} {τ : ℝ} (hL : HasDerivAt L ((1 / 2 : ℝ) • (K τ * L τ)) τ) (U₀ : M) : HasDerivAt (fun s => act (L s) U₀) ((1 / 2 : ℝ) • (K τ * act (L τ) U₀ + act (L τ) U₀ * (K τ)ᴴ)) τ
+theorem boost_and_rotation_part (K U : M) {B R : M} (hB : B = (1 / 2 : ℝ) • (K + Kᴴ)) (hR : R = (1 / 2 : ℝ) • (K - Kᴴ)) : Bᴴ = B ∧ Rᴴ = -R ∧ K = B + R ∧ (1 / 2 : ℝ) • (K * U + U * Kᴴ) = (1 / 2 : ℝ) • (B * U + U * B) + (1 / 2 : ℝ) • (R * U - U * R)
+theorem hasDerivAt_det {U : ℝ → M} {K : M} {τ : ℝ} (h : HasDerivAt U ((1 / 2 : ℝ) • (K * U τ + U τ * Kᴴ)) τ) : HasDerivAt (fun s => (U s).det) ((K.trace.re : ℂ) * (U τ).det) τ
+theorem det_act_const_iff {L K : ℝ → M} (hL : ∀ τ, HasDerivAt L ((1 / 2 : ℝ) • (K τ * L τ)) τ) (h0 : L 0 = 1) {U₀ : M} (hU : U₀.det = 1) : (∀ τ, (act (L τ) U₀).det = 1) ↔ ∀ τ, (K τ).trace.re = 0
+theorem transport {L K : ℝ → M} (hL : ∀ τ, HasDerivAt L ((1 / 2 : ℝ) • (K τ * L τ)) τ) (h0 : L 0 = 1) (hK : ∀ τ, (K τ).trace.re = 0) {U₀ : M} (hU : FourVelocity U₀) : act (L 0) U₀ = U₀ ∧ ∀ τ, FourVelocity (act (L τ) U₀) ∧ HasDerivAt (fun s => act (L s) U₀) ((1 / 2 : ℝ) • (K τ * act (L τ) U₀ + act (L τ) U₀ * (K τ)ᴴ)) τ
+theorem det_transport {L K : ℝ → M} (hL : ∀ τ, HasDerivAt L ((1 / 2 : ℝ) • (K τ * L τ)) τ) (hK : ∀ τ, (K τ).trace = 0) (τ : ℝ) : (L τ).det = (L 0).det
+def half (K : M) (τ : ℝ) : M := exp ((τ / 2) • K)
+theorem half_zero (K : M) : half K 0 = 1
+theorem hasDerivAt_half (K : M) (τ : ℝ) : HasDerivAt (half K) ((1 / 2 : ℝ) • (K * half K τ)) τ
+theorem det_half {K : M} (hK : K.trace = 0) (τ : ℝ) : (half K τ).det = 1
+theorem two_sided_unique {K : M} {U : ℝ → M} (h : ∀ τ, HasDerivAt U ((1 / 2 : ℝ) • (K * U τ + U τ * Kᴴ)) τ) (τ : ℝ) : U τ = act (half K τ) (U 0)
+theorem constant_generator {K : M} (hK : K.trace.re = 0) {U₀ : M} (hU : FourVelocity U₀) : act (half K 0) U₀ = U₀ ∧ ∀ τ, FourVelocity (act (half K τ) U₀) ∧ HasDerivAt (fun s => act (half K s) U₀) ((1 / 2 : ℝ) • (K * act (half K τ) U₀ + act (half K τ) U₀ * Kᴴ)) τ
+theorem one_sided_right_iff {K U₀ : M} (hK : K.IsHermitian) (hU : U₀.IsHermitian) : (∀ τ : ℝ, (exp (τ • K) * U₀).IsHermitian) ↔ K * U₀ = U₀ * K
+theorem one_sided_eq_two_sided_iff {K U₀ : M} (hK : K.IsHermitian) (hU : U₀.IsHermitian) : (∀ τ : ℝ, exp (τ • K) * U₀ = act (half K τ) U₀) ↔ K * U₀ = U₀ * K
+theorem one_sided_isHermitian_iff {a τ : ℝ} (ha : a ≠ 0) (hτ : τ ≠ 0) (t x y z : ℝ) : (flow a τ * pos t x y z).IsHermitian ↔ x = 0 ∧ y = 0
+def launch (p : ℝ) : M := pos (√(1 + p ^ 2)) p 0 0
+theorem launch_fourVelocity (p : ℝ) : FourVelocity (launch p)
+theorem one_sided_launch (a p τ : ℝ) : flow a τ * launch p = pos (√(1 + p ^ 2) * Real.cosh (a * τ)) (p * Real.cosh (a * τ)) 0 (-(√(1 + p ^ 2) * Real.sinh (a * τ))) + (p * Real.sinh (a * τ)) • qj
+theorem counterexample {a p τ : ℝ} (ha : 0 < a) (hp : 0 < p) (hτ : 0 < τ) : (flow a τ * launch p).det = 1 ∧ ¬(flow a τ * launch p).IsHermitian
+theorem half_gen (a τ : ℝ) : half (gen a) τ = flow a (τ / 2)
+theorem sideways (a p τ : ℝ) : act (half (gen a) τ) (launch p) = !![((√(1 + p ^ 2) * Real.exp (-(a * τ)) : ℝ) : ℂ), p; p, ((√(1 + p ^ 2) * Real.exp (a * τ) : ℝ) : ℂ)]
+theorem sideways_acceleration (a p τ : ℝ) : ∃ A : M, HasDerivAt (fun s => act (half (gen a) s) (launch p)) A τ ∧ -A.det = (((a * √(1 + p ^ 2)) ^ 2 : ℝ) : ℂ)
+theorem sideways_larger {a p : ℝ} (ha : 0 < a) (hp : p ≠ 0) : a < a * √(1 + p ^ 2)
+def boostX (ξ : ℝ) : M := exp ((ξ / 2) • (I • qi))
+def boostZ (ζ : ℝ) : M := exp ((ζ / 2) • (I • qk))
+theorem boostX_eq (ξ : ℝ) : boostX ξ = pos (Real.cosh (ξ / 2)) (Real.sinh (ξ / 2)) 0 0
+theorem boostZ_eq (ζ : ℝ) : boostZ ζ = pos (Real.cosh (ζ / 2)) 0 0 (Real.sinh (ζ / 2))
+theorem two_boosts (ξ ζ : ℝ) : boostX ξ * boostZ ζ = pos (Real.cosh (ξ / 2) * Real.cosh (ζ / 2)) (Real.sinh (ξ / 2) * Real.cosh (ζ / 2)) 0 (Real.cosh (ξ / 2) * Real.sinh (ζ / 2)) + (Real.sinh (ξ / 2) * Real.sinh (ζ / 2)) • qj
+lemma pos_add_qj_isHermitian_iff (t x y z s : ℝ) : (pos t x y z + s • qj).IsHermitian ↔ s = 0
+theorem two_boosts_isHermitian_iff (ξ ζ : ℝ) : (boostX ξ * boostZ ζ).IsHermitian ↔ ξ = 0 ∨ ζ = 0
+theorem wigner_small_step (ξ : ℝ) : HasDerivAt (fun ζ : ℝ => 2 * Real.arctan (Real.tanh (ξ / 2) * Real.tanh (ζ / 2))) (Real.tanh (ξ / 2)) 0 ∧ Real.tanh (ξ / 2) * Real.sinh ξ = Real.cosh ξ - 1
+def rotY (θ : ℝ) : M := exp ((θ / 2) • qj)
+theorem rotY_eq (θ : ℝ) : rotY θ = Real.cos (θ / 2) • (1 : M) + Real.sin (θ / 2) • qj
+theorem wigner {ξ ζ θ : ℝ} (h : θ = 2 * Real.arctan (Real.tanh (ξ / 2) * Real.tanh (ζ / 2))) : ∃ B : M, FourVelocity B ∧ boostX ξ * boostZ ζ = B * rotY θ
+end
+end Custodes.BoostFlow
+sha256 of this text with its proofs: 54f911da03b7c683ca1278f3aa4f9cb92fd26fa4cd5cba4ede1b4f5e2fb5d1db
