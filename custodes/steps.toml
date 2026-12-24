@@ -576,7 +576,7 @@ after = ["g3", "g4"]
 # ---- steps estimated over 600 s come last (smoke lane, 19 Dec 2026: every cheap step is listed, and starts, before any long one) ----
 
 # ---- Wave 3: Mutmut (unit U13). Scope: the original seven modules, plus since v0.1.9 step 0 (s0e) the seven spec checker modules specs, coop, marginal, voting, sat, moderation and iis,
-# and since step 4c the two modules evolution and specs_evolution ----
+# since step 4c the two modules evolution and specs_evolution, and since step 13c specs_imaging, imaging and imaging_rules ----
 
 [tool.mutmut]
 pin = "3.10.0"
@@ -591,11 +591,10 @@ description = "Mutates every function of the listed modules one change at a time
 command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--jobs", "8", "--only", "custodes_cert.schema.*", "custodes_cert.emit.*", "custodes_cert.gen.*", "custodes_cert.reduce.*", "custodes_cert.lp.*", "custodes_cert.games.*", "gates.g8_scope.*", "custodes_cert.specs.*", "custodes_cert.coop.*", "custodes_cert.marginal.*", "custodes_cert.voting.*", "custodes_cert.sat.*", "custodes_cert.moderation.*", "custodes_cert.iis.*", "custodes_cert.evolution.*", "custodes_cert.specs_evolution.*", "custodes_cert.specs_imaging.*", "custodes_cert.imaging.*", "custodes_cert.imaging_rules.*"]
 needs = ["python", "pytest", "mutmut"]
 threads = 8   # --jobs 8 mutant workers (F4, 19 Dec 2026: the default 4 of 12 threads)
-est_s = 1226   # measured 22 Dec 2026 on 45882d6: 14 modules, 6,703 mutants, --jobs 8, planted fault included, 1225.9 s, with the
-               # stage beside the result file on drive T, where the smoke lane keeps its reports; over 600 s, so listed here
-               # evolution and specs_evolution (step 4c) are not in that time: 1,020 mutants more. With emit they took 274 s alone
-               # on 23 Dec 2026, nearly all of it the start, so the step should take about 1,400 s; not measured as a whole
-timeout_s = 2460   # A3: ledger max 1225.88 s (the only full run at this scope), x2, rounded up to a minute, floor 300 s
+est_s = 1375   # measured 24 Dec 2026 (UTC) on 199eb937, this command: 19 modules, 8,813 mutants, --jobs 8, planted fault included,
+               # with the stage beside the result file on drive T, where the smoke lane keeps its reports; over 600 s, so listed here
+               # (675 s with the stage on the Linux disk; 14 modules took 1,226 s on 22 Dec 2026, on drive T)
+timeout_s = 2760   # A3: the largest time measured at this scope, 1375 s, x2, rounded up to a minute, floor 300 s
 disk_gb = 20   # declared: mutmut stages a full copy of the package and its tests, and its cache filled the disk here on 19 Dec 2026; peak memory measured 3.75 GB
 interpreter = "venv"
 scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py", "python/custodes_cert/specs.py", "python/custodes_cert/coop.py", "python/custodes_cert/marginal.py", "python/custodes_cert/voting.py", "python/custodes_cert/sat.py", "python/custodes_cert/moderation.py", "python/custodes_cert/iis.py", "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "python/custodes_cert/specs_imaging.py", "python/custodes_cert/imaging.py", "python/custodes_cert/imaging_rules.py"], families = ["mutation"], exclude = [] }
