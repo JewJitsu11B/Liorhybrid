@@ -98,7 +98,7 @@ SCOPES: dict[str, tuple[str, ...]] = {
                  "python/custodes_cert/imaging.py", "python/custodes_cert/specs_imaging.py", "python/custodes_cert/imaging_rules.py",
                  "python/check_imaging_specs.py", "python/gen_imaging_corpus.py", "tools/imaging/gen_slides.py", "tools/imaging/readers.py",
                  "tools/imaging/preflight_imaging.py", "tools/imaging/measure.py", "tools/imaging/run_corpus.py"),
-    "mutmut": ("python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py"),
+    "mutmut": ("python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "python/custodes_cert/specs_imaging.py"),
 }
 # family of certificate kinds -> the modules whose planted changes the audit counts for it (tools/audit/checker_modules.toml)
 CHECKERS = {"F2-evo": ["custodes_cert.evolution", "custodes_cert.specs_evolution"],
