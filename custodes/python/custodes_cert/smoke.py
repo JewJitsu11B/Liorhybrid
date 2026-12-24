@@ -101,7 +101,7 @@ SKIPPED_BY_DESIGN: dict[str, str] = {
     "g3": "the independent kernel replay: hours, and certified work the lane must not repeat",
     "selftest": "needs the Rust CLI built (a release cargo build) and runs about 4 minutes on top",
     "docstats": "rewrites README.md and docs/SELFTEST.md from the self-test's results, so it needs the self-test",
-    "pytest_lean": "the lean_kernel tests: Lean and kernel runs, about 8 minutes on top; G3's cold and incremental "
+    "pytest_lean": "the lean_kernel tests: Lean and kernel runs, about 40 minutes on top; G3's cold and incremental "
                    "runs are certified work",
     "crosshair": "symbolic search with a fixed 690 s budget, no reduced form",
     "sandboxbuild": "builds the Lean library in the bubblewrap sandbox; the cold build is the runner's own build",
