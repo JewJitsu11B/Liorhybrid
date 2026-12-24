@@ -122,10 +122,10 @@ custodiet selftest          # or: custodiet --selftest
 ```
 
 Run this right after installing (pip itself cannot run anything during an install). It is a full-system
-A/B test: it takes 47 certificates known to be correct (29 matrix and algebra certificates, 4 linear programs, 14 finite games) and 3,083 copies of them with planted mistakes (wrong numbers, wrong types, sloppy encodings,
+A/B test: it takes 53 certificates known to be correct (31 matrix and algebra certificates, 4 linear programs, 18 finite games) and 3,585 copies of them with planted mistakes (wrong numbers, wrong types, sloppy encodings,
 wrong shapes, broken paperwork, swapped rows, swapped or transposed payoff tables), most of them
 with a freshly recomputed fingerprint so the tool cannot rely on it, and runs them all through every
-checking layer available. About 150 seconds later (on a 12-thread machine, Lean included) it writes
+checking layer available. About 300 seconds later (on a 12-thread machine, Lean included) it writes
 `custodiet-selftest-report.md`, which says in
 plain English whether everything behaved as designed, how many wrong certificates got through and how
 many false alarms it raised, and, for anything that went wrong, where and why. The Lean layer is used

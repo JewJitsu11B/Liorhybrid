@@ -126,6 +126,7 @@
   "tests/test_release_policy.py": 9.6,
   "tests/test_release_principal.py": 6.0,
   "tests/test_release_publish_gate.py": 44.0,
+  "tests/test_release_ready_static.py": 0.0,
   "tests/test_release_version.py": 0.0,
   "tests/test_reuse.py": 0.3,
   "tests/test_reuse_store.py": 0.4,
