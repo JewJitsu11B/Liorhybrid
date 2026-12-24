@@ -22,6 +22,7 @@ F2-evo = ["custodes_cert.evolution", "custodes_cert.specs_evolution"]
 F3 = ["custodes_cert.voting"]
 F3b = ["custodes_cert.sat"]
 F4 = ["custodes_cert.moderation"]
+IMG = ["custodes_cert.imaging", "custodes_cert.specs_imaging"]
 
 [spec]
 "Q.lp_iis" = ["custodes_cert.iis"]

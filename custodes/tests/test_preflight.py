@@ -109,7 +109,9 @@ NUMBERS = ("This is about the stated numbers only: a textbook or constructed ins
 PAYOFFS = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic."
 RULE = ("This is about the stated numbers and the stated rule only: it does not say that the technique works or that it does not "
         "work.")
-TABLE = {"readings": RELABELINGS, "histories": RELABELINGS, "signaling": GAME, "heldout": NUMBERS, "evolution": PAYOFFS, "exposure": RULE}
+CHAIN = "This is about the stated numbers only: a constructed chain of three stages, no statement about any program, device or image."
+TABLE = {"readings": RELABELINGS, "histories": RELABELINGS, "signaling": GAME, "heldout": NUMBERS, "evolution": PAYOFFS, "exposure": RULE,
+         "imaging_budget": CHAIN}
 
 
 def side(scope: object) -> str:
@@ -168,12 +170,12 @@ def test_the_table_of_scope_sentences_is_as_agreed() -> None:
 
 def test_a_corpus_in_order_passes_and_this_checkout_too(tmp_path: Path) -> None:
     c = sidecar_check(tmp_path, {})
-    assert c.ok and c.notes == ["6 sidecars in 6 folders read for their scope sentence"], c
+    assert c.ok and c.notes == ["7 sidecars in 7 folders read for their scope sentence"], c
     c = sidecar_check(tmp_path, {"files": {G: side(RELABELINGS)}})      # the sentence alone
     assert c.ok, c.findings
     c = sidecar_check(tmp_path, {"real": True})
     n = sum(len(list((REPO / "python" / "corpus" / f).glob("*.meta.toml"))) for f in pf.SCOPE_SENTENCES)
-    assert c.ok and n >= 55 and c.notes == [f"{n} sidecars in 6 folders read for their scope sentence"], c
+    assert c.ok and n >= 59 and c.notes == [f"{n} sidecars in 7 folders read for their scope sentence"], c
 
 
 @pytest.mark.parametrize("folder", TABLE)

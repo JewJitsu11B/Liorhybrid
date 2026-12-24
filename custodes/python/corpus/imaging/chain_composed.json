@@ -1,0 +1,44 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.img_stack",
+ "field": "Q",
+ "data": {
+  "n": 2,
+  "d0": "0",
+  "kind": [
+   "other",
+   "round"
+  ],
+  "e_source": [
+   "measured",
+   "proved"
+  ],
+  "e": [
+   "1",
+   "1/2"
+  ],
+  "L": [
+   "1",
+   "3/2"
+  ],
+  "kernel": [
+   [
+    "1"
+   ],
+   [
+    "-1/8",
+    "1/4",
+    "3/4",
+    "1/4",
+    "-1/8"
+   ]
+  ],
+  "U": "2",
+  "M": "1",
+  "t": "3",
+  "dominant": 0,
+  "scope": "listed_inputs",
+  "verdict": "pass"
+ },
+ "sha256": "05c2344385d60d2a943a48ad9bda445f01f0d9d42dacf91e2c370fadb7a912b4"
+}

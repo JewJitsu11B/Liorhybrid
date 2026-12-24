@@ -18,6 +18,7 @@ use custodes_cert::{spec, Certificate};
 mod coop;
 mod evolution;
 mod games;
+mod imaging;
 mod linalg;
 mod lp;
 mod marginal;
@@ -45,7 +46,7 @@ pub struct ExactRecheck;
 type Arm = fn(&serde_json::Map<String, serde_json::Value>) -> util::R<()>;
 
 /// The spec ids with a Rust re-check, and the re-check of each. Keep equal to `spec::SPECS` (tested).
-pub const RECHECKED: [(&str, Arm); 50] = [
+pub const RECHECKED: [(&str, Arm); 52] = [
     ("Q.unique_solve", linalg::unique_solve),
     ("Q.inverse", linalg::inverse),
     ("Q.posdef", linalg::posdef_q),
@@ -95,6 +96,8 @@ pub const RECHECKED: [(&str, Arm); 50] = [
     ("Q.game_not_ess", evolution::not_ess),
     ("Q.game_potential", evolution::potential),
     ("Q.game_no_potential", evolution::no_potential),
+    ("Q.img_stack", imaging::stack),
+    ("Q.img_grid", imaging::grid),
 ];
 
 impl Recheck for ExactRecheck {

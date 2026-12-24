@@ -46,6 +46,8 @@ FAMILIES = [
     # v0.1.9 step 4c: a mixture that ties against itself and loses in the second condition, a value fault
     ("evolution", "check_evolution.py", "", PY / "faults" / "evolution" / "ess_second_condition_fails.json",
      "FAIL: evolution certificate bad.json: pivots_positive: a pivot is -2"),
+    ("imaging", "check_imaging_specs.py", "", PY / "faults" / "imaging" / "stack_tie_claimed_pass.json",
+     "imaging certificate bad.json: verdict_mismatch: reported 'pass', decided 'abstain'"),
 ]
 # One genuine certificate per family for the pass cases (the corpus names).
 GENUINE = {"coop": ["glove_one_left_two_right", "majority_three_empty"],
@@ -54,12 +56,13 @@ GENUINE = {"coop": ["glove_one_left_two_right", "majority_three_empty"],
            "iis": ["three_rows_pairwise_feasible", "one_row_boundary"],
            "marginal": ["sixty_forty_tie", "specker_no_joint"],
            "sat": ["poc_3var", "arrow_2x3"],
-           "evolution": ["hawk_dove_mixed", "two_roads"]}
+           "evolution": ["hawk_dove_mixed", "two_roads"],
+           "imaging": ["stack_tie_upper", "grid_small"]}
 G5_REJECT = "bad.json: REJECT"
 # what each re-check reports on the two genuine certificates (its own checks plus, for check_lp.py and
 # check_core.py, the fixed examples it always runs), measured 2026-12-18
 G6_PASSED = {"coop": "14/14", "moderation": "9/9", "voting": "22/22", "iis": "34/34", "marginal": "2/2",
-             "sat": "2/2", "evolution": "2/2"}
+             "sat": "2/2", "evolution": "2/2", "imaging": "2/2"}
 
 
 # FAMCHECK (gates/famcheck_check.py): each family's shipped checker, and a planted copy with one condition removed,
@@ -119,6 +122,20 @@ def sabNoMaximum {N : ℕ} {s : Fin N → ℕ} (u : Fin N → Profile N s → �
 end FamSab
 """, PY / "faults" / "evolution" / "potential_not_a_maximizer.json", PY / "corpus" / "evolution" / "stag_hunt_hare.json",
      "checker_skips_maximum"),
+    ("imaging", "Custodes.Imaging.checkStack", "FamSab.sabNoScope", """namespace FamSab
+open Custodes.Imaging
+/-- PLANTED: checkStack without its scope line (a claim about all inputs may rest on an error measured on some). -/
+def sabNoScope (c : StackCert) : Bool :=
+  checkBound c.d₀ (c.stages.map Stage.e) (c.stages.map Stage.L) c.U && c.stages.all Stage.ok &&
+    decide (0 ≤ c.M) && decide (0 ≤ c.t) && decide (c.M ≤ c.U) &&
+    decide (c.dominant < c.stages.length) &&
+    decide (∀ i < c.stages.length, termQ c.stages i ≤ termQ c.stages c.dominant) &&
+    decide (∀ i < c.dominant, termQ c.stages i < termQ c.stages c.dominant) &&
+    decide (verdictQ c.U c.M c.t = c.verdict) &&
+    decide ((c.stages.map (fun s => s.kernel.length)).sum ≤ 400)
+end FamSab
+""", PY / "faults" / "imaging" / "stack_scope_exceeds_evidence.json", PY / "corpus" / "imaging" / "stack_pass.json",
+     "checker_skips_scope"),
 ]
 
 
@@ -331,8 +348,9 @@ def files() -> dict[Path, bytes]:
         "rational_matrices: 4 kinds declared, 5 limits, Z3 f0\nlinear_programs: 3 kinds declared, 5 limits, Z3 lp\n"
         "evolutionary_stability: 2 kinds declared, 2 limits, Z3 games\n"
         "exact_potential: 2 kinds declared, 2 limits, Z3 games\n"
-        "scope texts: all 50 registered kinds have one\n"
-        "rust re-check: all 50 registry specs have an entry in RECHECKED\n"
+        "imaging: 2 kinds declared, 4 limits, Z3 imaging\n"
+        "scope texts: all 52 registered kinds have one\n"
+        "rust re-check: all 52 registry specs have an entry in RECHECKED\n"
         "scope exclusions: 3, all known\n"
         "documents checked, none cites equal images as equal dynamics\n"
         "documents checked, none cites a theorem about a structure for what a sign means\n"
@@ -346,6 +364,18 @@ def files() -> dict[Path, bytes]:
         "no scope rule: no wording is known that cites these theorems for more than they say, 5 limits\n"
         "library family games_repeated: 4 theorems stated (text check, no proof checked), 10 planted faults, "
         "no scope rule: no wording is known that cites these theorems for more than they say, 2 limits\n"
+        "library family legal_challenge: 6 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the statement that surviving is proof has its own condition, complete questions; no wording is known that cites it and drops the condition, 3 limits\n"
+        "library family legal_evidence: 6 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the theorems are about items, inferences and verdicts as given; no wording is known that cites them for what a court would admit, 3 limits\n"
+        "library family legal_custody: 5 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the statement names the collision that it leaves possible; no wording is known that cites it for records that were right when they entered, 3 limits\n"
+        "library family legal_testimony: 6 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the theorems are about what can be true together; no wording is known that cites them for who is right, 2 limits\n"
+        "library family legal_causation: 21 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the theorems state themselves that the scope stays open; no wording is known that cites them for a finding of liability, 3 limits\n"
+        "library family legal_appeal: 7 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: that errors multiply is stated for separate sources only; no wording is known that cites it for checkers that share a source, as the two kernels share an export (G3 also compares this export with Lean's own files, and Lean's kernel replays straight from them), 2 limits\n"
+        "library family legal_burden: 7 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the statement about the gate names the cold run; no wording is known that cites it for a warm run or for a standard of proof in court, 3 limits\n"
+        "library family imaging_budget: 9 theorems stated (text check, no proof checked), 8 planted faults, no scope rule: "
+        "no wording is known that cites these theorems for more than they say, 6 limits\n"
+        "library family imaging_loops: 6 theorems stated (text check, no proof checked), 10 planted faults, no scope rule: "
+        "no wording is known that cites these theorems for more than they say, 3 limits\n"
+        "library family boost_flow: 27 theorems stated (text check, no proof checked), 8 planted faults, no scope rule: the module states its three limits itself; no wording is known that cites the family for free fall, for the curvature of spacetime or for the causal accumulation law, 4 limits\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
         "untrusted tools: cadical, drat-trim declared with their pins\n").encode()
     for fname_case, key, fname, planted, fline in SCOPE_FILES:

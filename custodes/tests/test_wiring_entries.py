@@ -22,8 +22,9 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "python"))
-from custodes_cert import api, runner  # noqa: E402
+sys.path[:0] = [str(ROOT / "python"), str(ROOT)]
+from custodes_cert import api, emit, runner, selftest, specs_imaging  # noqa: E402
+from gates.g8_scope import Z3_FAMILIES  # noqa: E402
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -37,22 +38,29 @@ else:   # the type target is 3.10 (pyproject); the suite itself runs on 3.14t
 CORPUS = ROOT / "python" / "corpus"
 LEAN = ROOT / "lean"
 
-# the choices of `api search --family` that a part brings; F2-evo is a family of certificate kinds, the others are library families
+# the choices of `api search --family` that a part brings; F2-evo and IMG are families of certificate kinds, the others are library families
 FAMILIES = ("semiotics_readings", "semiotics_histories", "semiotics_signaling", "F2-evo", "shortest_path",
-            "games_perfect", "games_repeated")
+            "games_perfect", "games_repeated", "IMG")
 # folders of python/corpus whose certificates the Z3 sweep decides
-SWEPT = ("signaling", "heldout", "evolution", "exposure")
+SWEPT = ("signaling", "heldout", "evolution", "exposure", "imaging", "imaging_budget", "imaging_decision")
 # certificate kinds whose planted faults (python/faults) the Z3 sweep decides as well
-FAULTS_SWEPT = ("Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential")
+FAULTS_SWEPT = ("Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential", "Q.img_stack", "Q.img_grid")
 # modules that lean/Custodes.lean imports itself
 IMPORTED = ("Custodes.Semiotics.Readings", "Custodes.Semiotics.Histories", "Custodes.Games.Signaling",
-            "Custodes.Games.Evolution", "Custodes.Games.Potential", "Custodes.Optimization.ShortestPath", "Custodes.Games.Perfect", "Custodes.Games.Repeated")
+            "Custodes.Games.Evolution", "Custodes.Games.Potential", "Custodes.Optimization.ShortestPath", "Custodes.Games.Perfect", "Custodes.Games.Repeated",
+            "Custodes.Legal.Challenge", "Custodes.Legal.Evidence", "Custodes.Legal.Custody", "Custodes.Legal.Testimony", "Custodes.Legal.Causation",
+            "Custodes.Legal.Appeal", "Custodes.Legal.Burden",
+            "Custodes.Imaging.Stack", "Custodes.Imaging.Grid", "Custodes.Imaging.Tile", "Custodes.Imaging.Verdict",
+            "Custodes.Imaging.Compose", "Custodes.Imaging.Budget", "Custodes.Imaging.Loop",
+            "Custodes.Algebra.BoostFlow")
 # step of steps.toml -> paths of its scope
 SCOPES: dict[str, tuple[str, ...]] = {
     "z3": (
         "python/corpus/signaling/*.json", "python/corpus/heldout/*.json", "python/corpus/evolution/*.json", "python/corpus/exposure/*.json",
         "python/custodes_cert/selftest_certs/game_ess.json", "python/custodes_cert/selftest_certs/game_not_ess.json",
         "python/custodes_cert/selftest_certs/game_potential.json", "python/custodes_cert/selftest_certs/game_no_potential.json",
+        "python/corpus/imaging/*.json", "python/corpus/imaging_budget/*.json", "python/corpus/imaging_decision/*.json",
+        "python/custodes_cert/selftest_certs/img_stack.json", "python/custodes_cert/selftest_certs/img_grid.json",
     ),
     "pytest_scripts": (
         "python/corpus/readings/*.meta.toml", "python/corpus/histories/*.meta.toml",
@@ -61,6 +69,9 @@ SCOPES: dict[str, tuple[str, ...]] = {
         "python/corpus/evolution/*", "python/faults/evolution/*", "python/gen_evolution_corpus.py",
         "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml", "python/gen_heldout_corpus.py",
         "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml", "python/gen_exposure_corpus.py",
+        "tools/imaging/*", "docs/imaging/REQUIREMENTS.md", "python/corpus/imaging/*", "python/faults/imaging/*", "python/gen_imaging_corpus.py",
+        "python/corpus/imaging_budget/*.json", "python/corpus/imaging_budget/*.meta.toml", "python/gen_imaging_budget_corpus.py",
+        "python/corpus/imaging_decision/*.json", "python/corpus/imaging_decision/*.meta.toml", "python/gen_imaging_decision_corpus.py",
     ),
     "pytest_lean": (
         "lean/Custodes/Semiotics/Readings.lean", "lean/Custodes/Semiotics/Histories.lean", "lean/Custodes/Games/Signaling.lean",
@@ -76,13 +87,24 @@ SCOPES: dict[str, tuple[str, ...]] = {
         "tests/fixtures/heldout/*.txt", "python/check_heldout.py", "python/gen_heldout_corpus.py",
         "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml",
         "python/check_exposure.py", "python/gen_exposure_corpus.py", "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml",
+        "lean/Custodes/Legal/*.lean", "tests/fixtures/legal_pairs/*.txt", "python/check_legal_pairs.py",
+        "lean/Custodes/Imaging/*.lean", "lean/Custodes/Algebra/Gluing.lean", "tests/fixtures/imaging_stack/*.txt", "tests/fixtures/imaging_kernel/*.txt",
+        "tests/fixtures/imaging_compose/*.txt", "tests/fixtures/imaging_budget/*.txt", "tests/fixtures/imaging_loops/*.txt",
+        "python/check_imaging_specs.py", "python/gen_imaging_corpus.py", "python/corpus/imaging/*", "python/faults/imaging/*",
+        "python/check_imaging_budget.py", "python/gen_imaging_budget_corpus.py", "python/corpus/imaging_budget/*.json",
+        "python/check_imaging_loops.py", "python/gen_imaging_decision_corpus.py", "python/corpus/imaging_decision/*.json",
+        "lean/Custodes/Algebra/BoostFlow.lean", "lean/Custodes/Algebra/Lorentz.lean", "lean/Custodes/Algebra/Pauli.lean", "lean/Custodes/Matrix/Transport.lean", "lean/Custodes/Matrix/Basic.lean", "lean/Custodes/Scalar/QI.lean", "tests/fixtures/boost_flow/*.txt", "python/check_boost_flow.py",
     ),
     "beartype": ("python/gen_readings.py", "python/check_evolution.py", "python/gen_evolution_corpus.py",
-                 "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py"),
-    "mutmut": ("python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py"),
+                 "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py",
+                 "python/custodes_cert/imaging.py", "python/custodes_cert/specs_imaging.py", "python/custodes_cert/imaging_rules.py",
+                 "python/check_imaging_specs.py", "python/gen_imaging_corpus.py", "tools/imaging/gen_slides.py", "tools/imaging/readers.py",
+                 "tools/imaging/preflight_imaging.py", "tools/imaging/measure.py", "tools/imaging/run_corpus.py"),
+    "mutmut": ("python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "python/custodes_cert/specs_imaging.py", "python/custodes_cert/imaging.py", "python/custodes_cert/imaging_rules.py"),
 }
 # family of certificate kinds -> the modules whose planted changes the audit counts for it (tools/audit/checker_modules.toml)
-CHECKERS = {"F2-evo": ["custodes_cert.evolution", "custodes_cert.specs_evolution"]}
+CHECKERS = {"F2-evo": ["custodes_cert.evolution", "custodes_cert.specs_evolution"],
+            "IMG": ["custodes_cert.imaging", "custodes_cert.specs_imaging"]}
 # library family -> hash of its whole entry in gates/g8_family_scope.toml: its module, theorems, claim, limits and reason. No other
 # check reads the words of a claim or a limit. If only a hash differs here, read the entry against its module before the new one is put in
 DECLARED = {
@@ -93,6 +115,46 @@ DECLARED = {
     "shortest_path": "0b8f53caaf7f685c",
     "games_perfect": "6e2566eaa2a372b5",
     "games_repeated": "db70c24ac2b951be",
+    "legal_challenge": "2f122a11ffcc7234",
+    "legal_evidence": "078142fc0d14a330",
+    "legal_custody": "a4143b7655a307a9",
+    "legal_testimony": "ca1f4f0623489855",
+    "legal_causation": "c6ca88a16cf0f087",
+    "legal_appeal": "5d5ae6a06327df3e",
+    "legal_burden": "45106c0a5dd296e8",
+    "imaging_budget": "995132d8da7db779",
+    "imaging_loops": "c6e00bf1b959c88f",
+    "boost_flow": "8b034d48e29e92c6",
+}
+# text that no other check reads -> its hash, for what steps LG and 5 to 13b brought: titles, descriptions, reasons, limits, conditions. If
+# only a hash differs here, read the text against what it speaks of before the new one is put in
+READ: dict[str, str] = {
+    "family imaging": "2810381d01b5550f",
+    "step z3": "02589c1f65beaf71",
+    "step imaging": "4bd8c1a47b1e70d9",
+    "page of requirements": "77ef19c63bbc40cb",
+    "planted changes of the Rust re-check": "26e8afa51a9f56fc",
+    "tool imaging": "aac9ed38fb4f4da0",
+    "baseline legal_pairs": "6a948a5d74d8b745",
+    "baseline imaging": "0062942a807a8203",
+    "baseline imaging_specs": "39c62c200e788b38",
+    "baseline imaging_budget": "7a9e4b8c7f58b7c0",
+    "baseline imaging_loops": "46ca05ee4565326a",
+    "not in the paper legal_pairs": "8558cdba1461d83f",
+    "not in the paper imaging": "215d578fe95a109a",
+    "not in the paper imaging_specs": "e2b972614783e4dc",
+    "not in the paper imaging_budget": "e2b972614783e4dc",
+    "not in the paper imaging_loops": "af361f4526c6ad86",
+    "lean tests test_imaging_stack.py": "a367a88ce739fdac",
+    "lean tests test_imaging_specs.py": "cc2b78d6786d72e0",
+    "lean tests test_legal_pairs.py": "ad773fd7e52a7990",
+    "lean tests test_imaging_rules.py": "616780762dd25e53",
+    "lean tests test_imaging_budget.py": "317b1c049721ad64",
+    "lean tests test_imaging_loops.py": "b1ecf4e5007643a6",
+    "conditions Q.img_grid": "0fa81b08509ca71d",
+    "conditions Q.img_stack": "a8d822d67f85da4c",
+    "planted faults of the sweep": "074afb0e21e66302",
+    "changes that are no faults": "6ef5f2619364ed7c",
 }
 SCOPE_ROWS = [(step, path) for step, paths in SCOPES.items() for path in paths]
 
@@ -123,7 +185,7 @@ def test_every_family_of_the_corpus_is_a_choice_of_search() -> None:
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_a_family_that_is_no_choice_is_noticed(family: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    word = {"F2-evo": "game"}.get(family, family)       # a word that stands in the sidecars
+    word = {"F2-evo": "game", "IMG": "stage"}.get(family, family)       # a word that stands in the sidecars
     argv = ["search", word, "--kind", "corpus", "--family", family]
     found = api.dispatch(argv)["data"]["results"]
     assert found and {family_of(h["sidecar"]) for h in found} == {family}
@@ -131,6 +193,28 @@ def test_a_family_that_is_no_choice_is_noticed(family: str, monkeypatch: pytest.
     assert families_not_offered(less) == [family]
     monkeypatch.setattr(api, "FAMILIES", tuple(less))
     assert api.main(argv) == 2 and "invalid choice" in capsys.readouterr().err
+
+
+def test_every_choice_of_search_is_explained() -> None:
+    said = str(api.family.__doc__)
+    assert "IMG imaging (chains of image stages, tile grids)" in said
+    assert [f for f in ("F0", "F2-evo", "IMG") if f"{f} " not in said] == []
+
+
+@pytest.mark.parametrize("field", ["kind", "e_source", "scope", "verdict"])
+def test_the_form_check_knows_the_words_of_a_chain(field: str) -> None:
+    """The check that names the place of an error: the bundled certificate has none, a word of no list is named with its path."""
+    cert = json.loads((ROOT / "python" / "custodes_cert" / "selftest_certs" / "img_stack.json").read_text(encoding="utf-8"))
+    assert api.locate(cert) == []
+    listed = isinstance(cert["data"][field], list)
+    cert["data"][field] = ["perhaps", *cert["data"][field][1:]] if listed else "perhaps"
+    [found] = api.locate(cert)
+    assert found["path"] == f"$.data.{field}" + "[0]" * listed and "is not one of" in found["message"], found
+
+
+def test_a_certificate_of_the_new_kinds_opens_its_own_module() -> None:
+    assert {k: v for k, v in emit.IMPORTS.items() if k.startswith("Q.img_")} == {
+        "Q.img_stack": ("Custodes.Matrix.Transport", "Custodes.Imaging.Verdict"), "Q.img_grid": ("Custodes.Matrix.Transport", "Custodes.Imaging.Grid")}
 
 
 # ------------------------------------------------------------------------------------------- the folders of the Z3 sweep
@@ -175,6 +259,19 @@ def test_the_planted_faults_of_the_new_kinds_are_swept(z3_certs: ModuleType) -> 
     assert kinds_without_faults_in_the_sweep(kinds) == []
     for k in FAULTS_SWEPT:
         assert kinds_without_faults_in_the_sweep(without(kinds, k)) == [k]
+
+
+def test_the_sweep_and_the_gate_name_the_same_families(z3_certs: ModuleType) -> None:
+    of_kinds = set(z3_certs.FAMILY_OF.values()) | {"farkas"}      # farkas is read from two source files and has no kind of its own
+    assert set(z3_certs.FAMILIES) == Z3_FAMILIES == of_kinds and len(z3_certs.FAMILIES) == len(Z3_FAMILIES)
+    assert z3_certs.FAMILY_OF["Q.img_stack"] == z3_certs.FAMILY_OF["Q.img_grid"] == "imaging"
+
+
+def test_the_words_of_a_chain_are_the_same_in_rust_and_python() -> None:
+    rust = (ROOT / "rust" / "custodes-cert" / "src" / "spec.rs").read_text(encoding="utf-8")
+    body = rust[rust.index("fn img_stack("):rust.index("fn img_grid(")]
+    lists = [re.findall(r'"([a-z_]+)"', x) for x in (*re.findall(r'\("(?:kind|e_source)", \[(.*?)\]\)', body), *re.findall(r"img_word\(&data.*?&\[(.*?)\]\)", body))]
+    assert lists == [list(x) for x in (specs_imaging.KINDS, specs_imaging.SOURCES, specs_imaging.SCOPES, specs_imaging.VERDICTS)]
 
 
 # ------------------------------------------------------------------------------------------- the imports of the library
@@ -292,3 +389,42 @@ def test_the_text_of_every_library_family_is_the_one_that_was_read() -> None:
             if key != "id":
                 changed = {**f, key: value.replace(" ", "  ", 1) + "." if isinstance(value, str) else value[1:]}
                 assert declared_otherwise([*others, changed]) == [f["id"]], (f["id"], key)
+
+
+# ------------------------------------------------------------------------------------------- the texts that only a reader checks
+
+def texts() -> dict[str, object]:
+    def table(path: str) -> dict[str, Any]:
+        return toml_loads((ROOT / path).read_text(encoding="utf-8"))
+    steps, lean = table("steps.toml"), table("tests/ci_needs.toml")["file"]
+    counts = json.loads((ROOT / "tests" / "baseline_counts.json").read_text(encoding="utf-8"))
+    conditions = {c["spec_id"]: c for c in table("python/faults/conditions.toml")["spec"]}
+    faults = table("tools/independent/fixtures/z3/faults.toml")["fault"]
+    out: dict[str, object] = {f"family {f['id']}": f for f in table("gates/g8_family_scope.toml")["family"] if f["id"] == "imaging"}
+    by = {s["id"]: s for s in steps["step"]}
+    out["step z3"] = [by["z3"]["title"], by["z3"]["description"], by["z3"]["needs"], by["z3"]["scope"].get("families")]
+    out["step imaging"] = {k: v for k, v in by["imaging"].items() if k != "scope"}      # its paths are asked for by its own test
+    out["page of requirements"] = (ROOT / "docs" / "imaging" / "REQUIREMENTS.md").read_text(encoding="utf-8")      # approved by the owner as it stands
+    rust = (ROOT / "tools" / "rust_spec_sabotage.py").read_text(encoding="utf-8")
+    out["planted changes of the Rust re-check"] = re.findall(r'^    \("img_.*?\),$', rust, re.M | re.S)
+    out["tool imaging"] = steps["tool"]["imaging"]
+    names = ("legal_pairs", "imaging", "imaging_specs", "imaging_budget", "imaging_loops")
+    out |= {f"baseline {n}": counts[f"_about_{n}"] for n in names}
+    out |= {f"not in the paper {n}": table("docs/explainer/claims.toml")["not_in_total"][f"check_{n}"] for n in names}
+    out |= {f"lean tests {f['path']}": f["why"] for f in lean if re.match("test_(imaging|legal)", f["path"])}
+    out |= {f"conditions {k}": c for k, c in conditions.items() if k.startswith("Q.img_")}
+    out["planted faults of the sweep"] = [f for f in faults if f["id"].startswith("z3_img_")]
+    out["changes that are no faults"] = [list(e) for e in selftest.STILL_TRUE if e[0].startswith("img_")]
+    return out
+
+
+def read_otherwise(found: dict[str, object]) -> list[str]:
+    now = {k: hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()[:16] for k, v in found.items()}
+    return sorted({k for k, _ in set(now.items()) ^ set(READ.items())})
+
+
+def test_the_texts_are_the_ones_that_were_read() -> None:
+    found = texts()
+    assert read_otherwise(found) == []
+    for k, v in found.items():
+        assert read_otherwise({x: y for x, y in found.items() if x != k}) == read_otherwise({**found, k: [v]}) == [k]

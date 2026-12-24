@@ -691,7 +691,8 @@ def test_a_failing_mutant_generator_is_a_problem_never_a_pass(tmp_path: Path) ->
     text = script.read_text(encoding="utf-8")
     call = "res = create_file_mutants(path)\n"
     assert text.count(call) == 1
-    for crash, why in (("import os; os.abort()\n", "failed (exit -6)"), ("sys.exit(0)\n", "printed no list of mutants")):
+    killed = "import os; os.kill(os.getpid(), 9)\n"        # an end by a signal that writes no memory dump, unlike os.abort()
+    for crash, why in ((killed, "failed (exit -9)"), ("sys.exit(0)\n", "printed no list of mutants")):
         script.write_text(text.replace(call, crash), encoding="utf-8")
         problems, detail = smoke.equivalence_problems(root)
         assert len(problems) == 2 and detail.startswith("0 of "), (problems, detail)

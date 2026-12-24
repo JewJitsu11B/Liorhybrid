@@ -1,11 +1,11 @@
 //! The shape-only arms of `spec::check_data` for the v0.1.8.1 families (coalitions, moderation, collective
-//! decision, minimal infeasibility, marginal problems) and for evolutionary stability and exact potentials, against
-//! the Python corpus and planted faults. Prints PASS/FAIL counts; any FAIL fails the test.
+//! decision, minimal infeasibility, marginal problems), for evolutionary stability and exact potentials and for
+//! imaging, against the Python corpus and planted faults. Prints PASS/FAIL counts; any FAIL fails the test.
 //! Run: cargo test -p custodes-cert --test spec_arms -- --nocapture
 //!
 //! 1. Every corpus certificate of the six families validates in Rust (same canonical bytes, same sha256,
 //!    same form). The older corpora (lp, games) are swept too, as a control.
-//! 2. The Python planted faults (python/faults/{voting,coop,iis,evolution}/faults.toml): a fault whose `refused_by`
+//! 2. The Python planted faults (python/faults/{voting,coop,iis,evolution,imaging}/faults.toml): a fault whose `refused_by`
 //!    names "schema" must be refused by Rust (the arm mirrors the Python decoder); every other fault must be
 //!    ACCEPTED here, because its corruption is a value the kernel judges, and refusing it in the schema
 //!    would hide it from the kernel. The marginal family keeps its planted faults in python/check_marginal.py
@@ -92,6 +92,17 @@ fn enc_vec(v: &[Q]) -> Value {
     Value::Array(v.iter().map(|x| Value::String(enc_q(x))).collect())
 }
 
+/// A chain with one weight of 1/n in each place: stage i lists `sizes[i]` weights, its factor is 1.
+fn many_weights(sizes: &[usize]) -> Map<String, Value> {
+    let n = sizes.len();
+    let kernel: Vec<Vec<String>> =
+        sizes.iter().map(|k| vec![enc_q(&Q::new(1.into(), (*k as i64).into())); *k]).collect();
+    let data = json!({"n": n, "d0": "0", "kind": vec!["exact"; n], "e_source": vec!["proved"; n], "e": vec!["0"; n],
+        "L": vec!["1"; n], "kernel": kernel, "U": "0", "M": "0", "t": "1", "dominant": 0, "scope": "all_inputs",
+        "verdict": "pass"});
+    data.as_object().unwrap().clone()
+}
+
 /// `corrupt` of python/check_marginal.py, one named corruption (values only; the form is untouched).
 fn marg_corrupt(d: &mut Map<String, Value>, how: &str) {
     let fifth = Q::new(1.into(), 5.into());
@@ -150,7 +161,7 @@ fn spec_arms() {
 
     // 1. corpora
     let mut seen: Vec<String> = Vec::new();
-    for fam in ["voting", "coop", "moderation", "iis", "marginal", "evolution", "lp", "games"] {
+    for fam in ["voting", "coop", "moderation", "iis", "marginal", "evolution", "imaging", "lp", "games"] {
         let files = jsons(&py.join("corpus").join(fam));
         t.check(&format!("corpus {fam}: nonempty"), !files.is_empty());
         for p in files {
@@ -161,14 +172,15 @@ fn spec_arms() {
         }
     }
     let single = ["Q.lp_iis", "Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential"];
-    let new_family =
-        |s: &str| ["Q.vote_", "Q.coop_", "Q.mod_", "Q.marg_"].iter().any(|p| s.starts_with(p)) || single.contains(&s);
+    let new_family = |s: &str| {
+        ["Q.vote_", "Q.coop_", "Q.mod_", "Q.marg_", "Q.img_"].iter().any(|p| s.starts_with(p)) || single.contains(&s)
+    };
     for (id, _) in SPECS.iter().filter(|(s, _)| new_family(s)) {
         t.check(&format!("{id}: some corpus certificate exercises its arm"), seen.iter().any(|s| s == id));
     }
 
     // 2. the Python planted faults
-    for fam in ["voting", "coop", "iis", "evolution"] {
+    for fam in ["voting", "coop", "iis", "evolution", "imaging"] {
         let dir = py.join("faults").join(fam);
         let fs = faults(&dir.join("faults.toml"));
         t.check(&format!("faults {fam}: manifest read"), fs.len() >= 10);
@@ -824,6 +836,219 @@ fn spec_arms() {
             ],
         ),
         (
+            load("imaging", "stack_pass.json"),
+            vec![
+                (
+                    "one stage more than the limit",
+                    "n must be an integer in [1, 64]",
+                    Box::new(|d| {
+                        d.insert("n".into(), json!(65));
+                    }),
+                ),
+                (
+                    "n larger than the lists",
+                    "kind must be a list of 4 to 4 entries",
+                    Box::new(|d| {
+                        d.insert("n".into(), json!(4));
+                    }),
+                ),
+                (
+                    "unknown kind",
+                    "kind[1] must be one of exact, round, other",
+                    Box::new(|d| {
+                        d["kind"][1] = json!("rounding");
+                    }),
+                ),
+                (
+                    "unknown source",
+                    "e_source[0] must be one of proved, declared, measured",
+                    Box::new(|d| {
+                        d["e_source"][0] = json!("assumed");
+                    }),
+                ),
+                (
+                    "unknown scope",
+                    "scope must be one of all_inputs, listed_inputs",
+                    Box::new(|d| {
+                        d.insert("scope".into(), json!("all"));
+                    }),
+                ),
+                (
+                    "verdict of another family",
+                    "verdict must be one of pass, fail, abstain",
+                    Box::new(|d| {
+                        d.insert("verdict".into(), json!("accept"));
+                    }),
+                ),
+                (
+                    "negative stage error",
+                    "e[0] must be nonnegative",
+                    Box::new(|d| {
+                        d["e"][0] = json!("-1");
+                    }),
+                ),
+                (
+                    "negative factor",
+                    "L[2] must be nonnegative",
+                    Box::new(|d| {
+                        d["L"][2] = json!("-1");
+                    }),
+                ),
+                (
+                    "negative budget",
+                    "t must be nonnegative",
+                    Box::new(|d| {
+                        d.insert("t".into(), json!("-5"));
+                    }),
+                ),
+                (
+                    "stage error a decimal",
+                    "e[1]: ",
+                    Box::new(|d| {
+                        d["e"][1] = json!("0.5");
+                    }),
+                ),
+                (
+                    "weight not reduced",
+                    "kernel[2]: ",
+                    Box::new(|d| {
+                        d["kernel"][2][1] = json!("2/4");
+                    }),
+                ),
+                (
+                    "weight list missing",
+                    "kernel must be a list of 3 to 3 entries",
+                    Box::new(|d| {
+                        d["kernel"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "weights not a list",
+                    "kernel[0] must be a list of weights",
+                    Box::new(|d| {
+                        d["kernel"][0] = json!("1");
+                    }),
+                ),
+                (
+                    "negative bound of the chain",
+                    "U must be nonnegative",
+                    Box::new(|d| {
+                        d.insert("U".into(), json!("-1"));
+                    }),
+                ),
+                (
+                    "negative margin",
+                    "M must be nonnegative",
+                    Box::new(|d| {
+                        d.insert("M".into(), json!("-1"));
+                    }),
+                ),
+                (
+                    "one weight too many in one stage",
+                    "kernel holds more than 400 weights",
+                    Box::new(|d| {
+                        *d = many_weights(&[401]);
+                    }),
+                ),
+                (
+                    "one weight too many in all stages together",
+                    "kernel holds more than 400 weights",
+                    Box::new(|d| {
+                        *d = many_weights(&[1, 200, 200]);
+                    }),
+                ),
+                (
+                    "dominant past the last possible stage",
+                    "dominant must be an integer in [0, 63]",
+                    Box::new(|d| {
+                        d.insert("dominant".into(), json!(64));
+                    }),
+                ),
+                (
+                    "extra key",
+                    "unknown data key",
+                    Box::new(|d| {
+                        d.insert("color".into(), json!("red"));
+                    }),
+                ),
+            ],
+        ),
+        (
+            load("imaging", "grid_small.json"),
+            vec![
+                (
+                    "width zero",
+                    "W must be an integer in [1, 9007199254740991]",
+                    Box::new(|d| {
+                        d.insert("W".into(), json!(0));
+                    }),
+                ),
+                (
+                    "height above 2^53 - 1",
+                    "H must be an integer in [1, 9007199254740991]",
+                    Box::new(|d| {
+                        d.insert("H".into(), json!(1u64 << 53));
+                    }),
+                ),
+                (
+                    "end of a row missing",
+                    "y1 must be a list of 2 to 2 entries",
+                    Box::new(|d| {
+                        d["y1"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "no column",
+                    "x0 must be a list of 1 to 4096 entries",
+                    Box::new(|d| {
+                        d.insert("x0".into(), json!([]));
+                    }),
+                ),
+                (
+                    "start of a column negative",
+                    "x0[0] must be an integer in [0, 9007199254740991]",
+                    Box::new(|d| {
+                        d["x0"][0] = json!(-1);
+                    }),
+                ),
+                (
+                    "level without a column",
+                    "lw[0] must be an integer in [1, 9007199254740991]",
+                    Box::new(|d| {
+                        d["lw"][0] = json!(0);
+                    }),
+                ),
+                (
+                    "height of a level missing",
+                    "lh must be a list of 1 to 1 entries",
+                    Box::new(|d| {
+                        d.insert("lh".into(), json!([]));
+                    }),
+                ),
+                (
+                    "33 levels",
+                    "lw must be a list of 0 to 32 entries",
+                    Box::new(|d| {
+                        d.insert("lw".into(), json!(vec![1; 33]));
+                    }),
+                ),
+                (
+                    "level factor not reduced",
+                    "fx: ",
+                    Box::new(|d| {
+                        d["fx"][0] = json!("4/2");
+                    }),
+                ),
+                (
+                    "level factor missing",
+                    "fy: expected length 1, got 0",
+                    Box::new(|d| {
+                        d["fy"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+            ],
+        ),
+        (
             load("moderation", "dose_cond_accept.json"),
             vec![
                 (
@@ -1314,6 +1539,13 @@ fn spec_arms() {
             &format!("dictator {dictator} with counts {counts:?}: form is valid ({:?})", ok.as_ref().err()),
             ok.is_ok(),
         );
+    }
+
+    // 5. the most weights a chain may list, 400 in all, in one stage and in several
+    let chain = load("imaging", "stack_pass.json");
+    for sizes in [vec![400], vec![100; 4]] {
+        let ok = mutate(&chain, |d| *d = many_weights(&sizes));
+        t.check(&format!("{sizes:?} weights: form is valid ({:?})", ok.as_ref().err()), ok.is_ok());
     }
 
     println!("PASS={} FAIL={}", t.pass, t.fail);

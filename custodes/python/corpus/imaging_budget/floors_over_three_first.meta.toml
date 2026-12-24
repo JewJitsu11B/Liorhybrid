@@ -1,0 +1,15 @@
+# the plan and the meaning of floors_over_three_first.json (not part of the hashed certificate)
+spec_id = "Q.lp_iis"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "stages are numbered from 0; the factors, floors, ceilings and worths are given, not measured; an error costs at the end what the factors of the later stages allow at most; worth grows in proportion to the allowance; the chain starts without an error"
+claim = "The floors of the stages 0 and 1 cost 3 + 1/2 = 7/2 at the end, more than the budget 3; without any one of these stages the rest of them fits. Every floor is at least 0, so no split keeps this plan at this budget. It is not claimed that these are the only stages in conflict, nor that no set with fewer stages is."
+scope = "This is about the stated numbers only: a constructed chain of three stages, no statement about any program, device or image."
+expected = "ACCEPT"
+link = "Custodes.Imaging.Budget.demo_floor_program"
+factors = ["1", "3", "1"]
+floors = ["1", "1/2", "1/2"]
+ceilings = ["3", "2", "2"]
+gains = ["6", "1", "3"]
+budget = "3"
+named_stages = [0, 1]

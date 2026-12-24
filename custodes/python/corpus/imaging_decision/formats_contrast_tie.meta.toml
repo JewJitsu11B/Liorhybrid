@@ -1,0 +1,11 @@
+# provenance for formats_contrast_tie.json (not part of the hashed certificate)
+spec_id = "Q.mod_contrast"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the largest error does not rise with the quality (d(p, q) = 0 if quality p is at most quality q, else infinity; the points 0, 1, 2 are the qualities 70, 80, 90), which a real encoder can violate; the two formats are independent extension problems"
+claim = "With the declared largest errors 12 at quality 70 and 5 at quality 90 for format A, and 9 at quality 70 and 3 at quality 90 for format B, the largest error at quality 80 lies between 5 and 12 gray levels for A and between 3 and 9 for B. The largest value for A is the smallest one for B plus the threshold 9, 12 = 3 + 9, and equality at the threshold abstains: abstain. Here accept means that the error of A is above that of B by more than the threshold, so for a limit on this difference the good answer is reject."
+scope = "for the stated numbers and the stated assumption only; the numbers are declared, not measured, and no real format is meant"
+expected = "ACCEPT"
+expected_verdict = "abstain"
+e_source = "declared"
+units = "error and threshold: gray levels; quality: no unit"
