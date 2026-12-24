@@ -121,4 +121,4 @@ theorem rotY_eq (θ : ℝ) : rotY θ = Real.cos (θ / 2) • (1 : M) + Real.sin 
 theorem wigner {ξ ζ θ : ℝ} (h : θ = 2 * Real.arctan (Real.tanh (ξ / 2) * Real.tanh (ζ / 2))) : ∃ B : M, FourVelocity B ∧ boostX ξ * boostZ ζ = B * rotY θ
 end
 end Custodes.BoostFlow
-sha256 of this text with its proofs: 54f911da03b7c683ca1278f3aa4f9cb92fd26fa4cd5cba4ede1b4f5e2fb5d1db
+sha256 of this text with its proofs: 78d2cfef6b8694854a32707fcbbe681c416c1f9a7f6405a3ce303824ce21e49b

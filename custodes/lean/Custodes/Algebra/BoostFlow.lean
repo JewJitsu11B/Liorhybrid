@@ -839,8 +839,7 @@ theorem wigner_small_step (ξ : ℝ) :
     linarith
 
 /-- The rotation about `y` by the angle `θ`. -/
-def rotY (θ
- : ℝ) : M := exp ((θ / 2) • qj)
+def rotY (θ : ℝ) : M := exp ((θ / 2) • qj)
 
 /-- In closed form. -/
 theorem rotY_eq (θ : ℝ) : rotY θ = Real.cos (θ / 2) • (1 : M) + Real.sin (θ / 2) • qj :=
