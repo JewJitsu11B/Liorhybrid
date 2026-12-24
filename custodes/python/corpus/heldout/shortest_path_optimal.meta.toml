@@ -1,0 +1,12 @@
+# provenance for shortest_path_optimal.json (not part of the hashed certificate)
+spec_id = "Q.lp_optimal"
+link = "Custodes.LP.ShortestPath.graph_program"
+edges = ["0 1 1", "0 2 4", "1 2 2", "1 3 6", "2 3 3"]
+walk = "0 2 4"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "an edge is written as start, end, length; no length is negative; a walk may use an edge more than once"
+claim = "the largest potential of node 3 in the program of the graph with 5 edges is 6, the length of a shortest walk from node 0 to node 3, by the edges 0, 2, 4"
+scope = "This is about the stated numbers only: a textbook or constructed instance, no result of any paper and no statement about people. It covers a general kind of claim for documents that are not yet read. That the value belongs to a walk is not in the certificate; the walk is given beside it."
+expected = "ACCEPT"
+expected_verdict = "optimal"

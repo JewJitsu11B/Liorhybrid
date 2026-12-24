@@ -1,0 +1,3 @@
+pass
+potential_not_a_maximizer.json: Custodes.Games.checkPotential refuses it, as expected
+stag_hunt_hare.json: Custodes.Games.checkPotential accepts it, as expected

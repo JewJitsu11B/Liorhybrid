@@ -125,6 +125,18 @@ tests = [
 ]
 
 [[file]]
+path = "test_evolution.py"
+marker = "lean"
+why = "compiles lean/Custodes/Games/{Evolution,Potential}.lean and gives the certificates of stability and exact potentials to the kernel: needs the Lean toolchain (elan) and a built Mathlib"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_other_statements_that_lean_accepts_are_caught",
+  "test_an_open_proof_is_caught",
+  "test_the_kernel_decides_every_certificate_and_fault",
+  "test_the_whole_kernel_route",
+]
+
+[[file]]
 path = "test_image_dynamics.py"
 marker = "lean"
 why = "compiles lean/Custodes/Dynamics/ImageDynamics.lean: needs the Lean toolchain (elan) and a built Mathlib"
@@ -169,4 +181,58 @@ marker = "lean"
 why = "the nanoda_bin pin of the installed Lean toolchain"
 tests = [
   "test_nanoda_pin_on_this_machine",
+]
+
+[[file]]
+path = "test_readings.py"
+marker = "lean"
+why = "compiles lean/Custodes/Semiotics/Readings.lean: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_the_hypotheses_can_be_met_and_are_needed",
+]
+
+[[file]]
+path = "test_histories.py"
+marker = "lean"
+why = "compiles lean/Custodes/Semiotics/Histories.lean: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_the_common_end_can_be_met_and_is_needed",
+]
+
+[[file]]
+path = "test_signaling.py"
+marker = "lean"
+why = "compiles lean/Custodes/Games/Signaling.lean and runs one certificate through the kernel: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_the_hypotheses_can_be_met_and_are_needed",
+  "test_the_kernel_refuses_the_truthful_code",
+]
+
+[[file]]
+path = "test_heldout.py"
+marker = "lean"
+why = "compiles lean/Custodes/Optimization/ShortestPath.lean, lean/Custodes/Games/Perfect.lean and lean/Custodes/Games/Repeated.lean and runs one certificate through the kernel: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_lean_accepts_the_true_lines_and_refuses_the_false_one",
+  "test_the_kernel_refuses_the_plan_that_copies",
+]
+
+[[file]]
+path = "test_exposure.py"
+marker = "lean"
+why = "runs two certificates through the kernel: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_kernel_abstains_on_a_claim_without_a_rule_and_refuses_the_accept",
 ]

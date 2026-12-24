@@ -1,0 +1,26 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.game_not_ess",
+ "field": "Q",
+ "data": {
+  "A": [
+   [
+    "2",
+    "0"
+   ],
+   [
+    "0",
+    "1"
+   ]
+  ],
+  "x": [
+   "1/3",
+   "2/3"
+  ],
+  "y": [
+   "1",
+   "0"
+  ]
+ },
+ "sha256": "2e4e5a922be0d49b3555eba908d4ca60c2156af2c85c0d5f24b74ab7ce2f0262"
+}

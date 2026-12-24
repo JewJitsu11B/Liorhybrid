@@ -1,0 +1,3 @@
+[case]
+check = "ssh-keygen"
+shadow = true

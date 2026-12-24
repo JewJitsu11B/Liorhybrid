@@ -1,0 +1,49 @@
+Evolution: import Custodes.Games.Normal
+Evolution: import Custodes.Matrix.Transport
+Evolution: import Mathlib.Algebra.BigOperators.Field
+Evolution: namespace Custodes.Games
+Evolution: open Finset Matrix
+Evolution: section Generic
+Evolution: variable {n : ℕ} {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
+Evolution: def earn (A : Matrix (Fin n) (Fin n) K) (x y : Fin n → K) : K := x ⬝ᵥ A *ᵥ y
+Evolution: def IsESS (A : Matrix (Fin n) (Fin n) K) (x : Fin n → K) : Prop := IsDist x ∧ ∀ y, IsDist y → y ≠ x → earn A y x < earn A x x ∨ (earn A y x = earn A x x ∧ earn A y y < earn A x y)
+Evolution: omit [IsStrictOrderedRing K] in
+Evolution: theorem IsESS.best_reply {A : Matrix (Fin n) (Fin n) K} {x y : Fin n → K} (h : IsESS A x) (hy : IsDist y) : earn A y x ≤ earn A x x
+Evolution: end Generic
+Evolution: variable {n m : ℕ}
+Evolution: def tangent (A : Matrix (Fin n) (Fin n) ℚ) (o : Fin n) (r : Fin m → Fin n) : Matrix (Fin m) (Fin m) ℚ := of fun i j => -((A (r i) (r j) + A (r j) (r i)) - (A (r i) o + A o (r i)) - (A o (r j) + A (r j) o) + (A o o + A o o)) / 2
+Evolution: def checkESS (A : Matrix (Fin n) (Fin n) ℚ) (x : Fin n → ℚ) (o : Fin n) (r : Fin m → Fin n) (L : Matrix (Fin m) (Fin m) ℚ) (dv : Fin m → ℚ) : Bool := decide (IsDist x) && decide (∀ a, (A *ᵥ x) a ≤ earn A x x) && decide (∀ a, (A *ᵥ x) a = earn A x x ↔ a = o ∨ ∃ i, r i = a) && Custodes.Cert.checkLDL_Q (tangent A o r) L dv
+Evolution: theorem mulVec_cast (A : Matrix (Fin n) (Fin n) ℚ) (x : Fin n → ℚ) (a : Fin n) : (A.map (Rat.cast : ℚ → ℝ) *ᵥ fun a => (x a : ℝ)) a = ((A *ᵥ x) a : ℚ)
+Evolution: theorem earn_cast (A : Matrix (Fin n) (Fin n) ℚ) (x y : Fin n → ℚ) : earn (A.map (Rat.cast : ℚ → ℝ)) (fun a => (x a : ℝ)) (fun a => (y a : ℝ)) = (earn A x y : ℚ)
+Evolution: theorem checkESS_sound {A : Matrix (Fin n) (Fin n) ℚ} {x : Fin n → ℚ} {o : Fin n} {r : Fin m → Fin n} {L : Matrix (Fin m) (Fin m) ℚ} {dv : Fin m → ℚ} (h : checkESS A x o r L dv = true) : IsESS (A.map (Rat.cast : ℚ → ℝ)) fun a => (x a : ℝ)
+Evolution: def checkNotESS (A : Matrix (Fin n) (Fin n) ℚ) (x y : Fin n → ℚ) : Bool := decide (IsDist x) && decide (IsDist y) && decide (y ≠ x) && decide (earn A x x < earn A y x ∨ (earn A y x = earn A x x ∧ earn A x y ≤ earn A y y))
+Evolution: theorem checkNotESS_sound {A : Matrix (Fin n) (Fin n) ℚ} {x y : Fin n → ℚ} (h : checkNotESS A x y = true) : IsDist (fun a => (x a : ℝ)) ∧ ¬ IsESS (A.map (Rat.cast : ℚ → ℝ)) fun a => (x a : ℝ)
+Evolution: def rps : Matrix (Fin 3) (Fin 3) ℚ := !![0, -1, 1; 1, 0, -1; -1, 1, 0]
+Evolution: theorem rps_no_ess : ∀ x : Fin 3 → ℝ, ¬ IsESS (rps.map (Rat.cast : ℚ → ℝ)) x
+Evolution: def outside : Matrix (Fin 3) (Fin 3) ℚ := !![0, 0, 0; 0, -1, -2; 0, -2, -1]
+Evolution: theorem outside_ess : IsESS (outside.map (Rat.cast : ℚ → ℝ)) ![1, 0, 0]
+Evolution: theorem outside_not_posDef : ¬ ((tangent outside 0 ![1, 2]).map (Rat.cast : ℚ → ℝ)).PosDef
+Evolution: theorem outside_no_certificate : ∀ L dv, checkESS outside ![1, 0, 0] 0 ![1, 2] L dv = false
+Evolution: end Custodes.Games
+Evolution: sha256 of this text with its proofs: a311792c853d86b470d852d0fd71c0a01740c3a05d0204a11bbec2f0b035d39b
+Potential: import Custodes.Games.Normal
+Potential: import Mathlib.Data.Fintype.Lattice
+Potential: namespace Custodes.Games
+Potential: open Finset
+Potential: variable {N : ℕ} {s : Fin N → ℕ}
+Potential: section Generic
+Potential: variable {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
+Potential: def IsExactPotential (u : Fin N → Profile N s → K) (P : Profile N s → K) : Prop := ∀ i (p : Profile N s) (a : Fin (s i)), u i (Function.update p i a) - u i p = P (Function.update p i a) - P p
+Potential: instance (u : Fin N → Profile N s → K) (P : Profile N s → K) : Decidable (IsExactPotential u P) := by unfold IsExactPotential; infer_instance
+Potential: theorem IsExactPotential.pureNash {u : Fin N → Profile N s → K} {P : Profile N s → K} (h : IsExactPotential u P) {p : Profile N s} (hp : ∀ q, P q ≤ P p) : IsPureNash u p
+Potential: theorem exists_pureNash_of_potential [Nonempty (Profile N s)] {u : Fin N → Profile N s → K} {P : Profile N s → K} (h : IsExactPotential u P) : ∃ p, IsPureNash u p
+Potential: def loopSum (u : Fin N → Profile N s → K) (p : Profile N s) (i : Fin N) (a : Fin (s i)) (j : Fin N) (b : Fin (s j)) : K := let p₁ := Function.update p i a let p₂ := Function.update p₁ j b let p₃ := Function.update p₂ i (p i) (u i p₁ - u i p) + (u j p₂ - u j p₁) + (u i p₃ - u i p₂) + (u j p - u j p₃)
+Potential: omit [LinearOrder K] [IsStrictOrderedRing K] in
+Potential: theorem loopSum_eq_zero {u : Fin N → Profile N s → K} {P : Profile N s → K} (h : IsExactPotential u P) (p : Profile N s) (i : Fin N) (a : Fin (s i)) (j : Fin N) (b : Fin (s j)) : loopSum u p i a j b = 0
+Potential: end Generic
+Potential: def checkPotential (u : Fin N → Profile N s → ℚ) (P : Profile N s → ℚ) (p : Profile N s) : Bool := decide (IsExactPotential u P) && decide (∀ q, P q ≤ P p)
+Potential: theorem checkPotential_sound {u : Fin N → Profile N s → ℚ} {P : Profile N s → ℚ} {p : Profile N s} (h : checkPotential u P p = true) : IsExactPotential u P ∧ (∀ q, P q ≤ P p) ∧ IsPureNash u p
+Potential: def checkNoPotential (u : Fin N → Profile N s → ℚ) (p : Profile N s) (i : Fin N) (a : Fin (s i)) (j : Fin N) (b : Fin (s j)) : Bool := decide (loopSum u p i a j b ≠ 0)
+Potential: theorem checkNoPotential_sound {u : Fin N → Profile N s → ℚ} {p : Profile N s} {i : Fin N} {a : Fin (s i)} {j : Fin N} {b : Fin (s j)} (h : checkNoPotential u p i a j b = true) : ¬ ∃ P : Profile N s → ℝ, IsExactPotential (ru u) P
+Potential: end Custodes.Games
+Potential: sha256 of this text with its proofs: 9ee48364f77ed896e945e9216d76374d9f5d71c2f6175d4fb722b68e92fd1dda

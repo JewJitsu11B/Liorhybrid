@@ -1,0 +1,13 @@
+# provenance for common_pooling_equilibrium.json (not part of the hashed certificate)
+spec_id = "Q.game_pure_nash"
+source = "constructed; the kind of game is that of D. Lewis, Convention, 1969"
+citation_status = "unvalidated"
+assumptions = "the payoffs and the prior as stated; sending a message costs nothing"
+claim = "the sender always sends message 0 and the receiver picks act 0 at either message: a pure equilibrium of the common game that pays (2/3, 2/3)"
+scope = "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why. That players with a common interest end there is not claimed."
+expected = "ACCEPT"
+expected_verdict = "pure_equilibrium"
+game = "common"
+prior = ["2/3", "1/3"]
+sender = "pooling"
+link = "Custodes.Games.Signaling.common_table"

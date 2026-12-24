@@ -180,7 +180,7 @@ It installs:
 | Lean 4 v4.35.0 with Mathlib, the Custodes library | `lean/.lake` | `lean/lean-toolchain`, `lean/lake-manifest.json` |
 | leanexport, leanchecker, nanoda_bin (G3 replay) | ship with the Lean toolchain | `lean/lean-toolchain`; `lean`, `leanchecker` and `nanoda_bin` also by sha256 in [`gates/replay/binaries.toml`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/gates/replay/binaries.toml), checked by G3 before any replay |
 | Physlib at commit 8c87bdf, the PhysCheck project | `physcheck/.lake` | `physcheck/lakefile.toml` |
-| Cadabra2 2.4.5 and sympy for its Python 3.12 module | system package; `cadabra/.py312` | Ubuntu 24.04 package |
+| Cadabra2 2.4.5 and sympy for its Python 3.12 module | system package; sympy and mpmath in `~/.cache/custodes/cadabra-py312-<key>` | Ubuntu 24.04 package; [`tools/independent/cadabra/requirements-py312.txt`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/tools/independent/cadabra/requirements-py312.txt) (exact versions and sha256) |
 
 Heavy builds run under a 40 GB memory cap with at most 12 threads.
 

@@ -1,0 +1,3 @@
+pass
+ess_second_condition_fails.json: Custodes.Games.checkESS refuses it, as expected
+hawk_dove_mixed.json: Custodes.Games.checkESS accepts it, as expected

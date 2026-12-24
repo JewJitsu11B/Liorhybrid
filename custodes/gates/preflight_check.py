@@ -9,9 +9,9 @@ it for its named reason; a pass case must pass. Cases named real_* run the check
 
     [case]
     check = "toolchain"    # toolchain | binaries | keys | tree | disk | disk-hold | memory | timeouts | setup | flags |
-                           # release-pin |
+                           # release-pin | ssh-keygen | sidecar-scope |
                            # g3-build | g3-export | g3-memory | g3-coverage | g3-mode | g3-estimate
-    real = true            # run on this checkout (toolchain, binaries, g3-*), nothing planted
+    real = true            # run on this checkout (toolchain, binaries, sidecar-scope, g3-*), nothing planted
     ...                    # the planted inputs of that check (see the functions below)
 
 Exit 0 the check passed, 1 it refused (each finding printed with its named reason), 2 the case could not run.
@@ -120,6 +120,20 @@ def c_keys(c: pf.Check, k: Table, td: Path) -> None:
     pf.check_keys(c, root, key, kinds, bool(k.get("release", False)))
 
 
+def c_ssh_keygen(c: pf.Check, k: Table, td: Path) -> None:
+    """The trusted ssh-keygen (pinning audit item 5).
+        real = true        the system ssh-keygen with a PATH of /usr/bin:/bin, nothing planted
+        untrusted = true   a user-owned script planted as $CUSTODES_SSH_KEYGEN
+        shadow = true      a script named ssh-keygen first on PATH"""
+    env = {"PATH": BASE_PATH, "HOME": str(td)}
+    if k.get("untrusted"):
+        env[sign.SSH_KEYGEN_ENV] = str(script(td / "planted", "ssh-keygen", "exit 0"))
+    if k.get("shadow"):
+        script(td / "shadow", "ssh-keygen", "exit 0")
+        env["PATH"] = f"{td / 'shadow'}:{BASE_PATH}"
+    pf.check_ssh_keygen(c, env)
+
+
 def c_release_pin(c: pf.Check, k: Table, td: Path) -> None:
     """A checkout whose allowed_signers names a throwaway release key, and a pin file in the case folder (never
     ~/.config/custodes/release.fpr: the pin path is passed through CUSTODES_RELEASE_FPR in the check's env).
@@ -215,6 +229,30 @@ def c_flags(c: pf.Check, k: Table, td: Path) -> None:
     env = {"CUSTODES_COLD": "1"} if k.get("cold") else {}
     pf.check_flags(c, plans(k), list(k.get("extra_argv", [])), bool(k.get("release", False)), env,
                    bool(k.get("cold_flag", False)))
+
+
+def c_sidecar_scope(c: pf.Check, k: Table, td: Path) -> None:
+    """The first sentence of `scope`, on a planted corpus: every folder of the table with one certificate and its sidecar,
+    all in order. Then
+        remove = ["signaling/good.meta.toml", ...]   takes files or whole folders away
+        [case.files]                                 writes these files, by their path in the corpus
+        corpus = false                               leaves out the corpus itself, as in an installed package"""
+    if k.get("real"):
+        pf.check_sidecar_scope(c, CUSTODES / "python" / "corpus")
+        return
+    corpus = td / "corpus"
+    for folder, sentence in pf.SCOPE_SENTENCES.items() if k.get("corpus", True) else ():
+        (corpus / folder).mkdir(parents=True)
+        (corpus / folder / "good.json").write_text("{}\n", encoding="utf-8")
+        (corpus / folder / "good.meta.toml").write_text(f'claim = "planted"\nscope = "{sentence} One table only."\n', encoding="utf-8")
+    for rel in k.get("remove", []):
+        p = corpus / str(rel)
+        shutil.rmtree(p) if p.is_dir() else p.unlink()
+    for rel, text in dict(k.get("files", {})).items():
+        p = corpus / str(rel)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(str(text), encoding="utf-8")
+    pf.check_sidecar_scope(c, corpus)
 
 
 # -------------------------------------------------------------------------------------------------- G3
@@ -322,7 +360,7 @@ def c_g3_real(c: pf.Check, k: Table, td: Path) -> None:
 
 
 CHECKS = {"toolchain": c_toolchain, "binaries": c_binaries, "keys": c_keys, "tree": c_tree, "disk": c_disk,
-          "disk-hold": c_disk_hold,
+          "disk-hold": c_disk_hold, "ssh-keygen": c_ssh_keygen, "sidecar-scope": c_sidecar_scope,
           "memory": c_memory, "timeouts": c_timeouts, "setup": c_setup, "flags": c_flags, "release-pin": c_release_pin,
           "g3-build": c_g3_build,
           "g3-export": c_g3_export, "g3-memory": c_g3_memory, "g3-coverage": c_g3_coverage, "g3-mode": c_g3_mode,

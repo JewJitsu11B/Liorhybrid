@@ -107,6 +107,25 @@ same"), initials that are also words ("the processes, as J. An shows, are the sa
 like their images, which we compared above, are the same", "the motions although started at different points are the same"
 and "the curves are the same, although drawn as images, process", which pass, and the honest "the motion is periodic and the
 image is the same", which is refused until it cites a clock theorem.
+
+
+`structure-not-meaning` (v0.1.9 step 13a). The theorems of lean/Custodes/Semiotics/Readings.lean, Semiotics/Histories.lean and
+Games/Signaling.lean are about stated tables of relabelings and stated games. None of them says what a sign or a message means.
+A paragraph that names one of the declared theorems (`STRUCTURE_THEOREMS`) or one of the three modules and holds a phrase of the
+closed list `_MEANING` is refused, unless a reader is shown the denial in the same paragraph, in this fixed wording: "does not
+say what the sign means" or "do not say what the signs mean", with one to six words between "what" and the verb and no
+conjunction, comma or other verb of a short list among them. The names, the phrases and the denial are found by the reader of
+`image-not-dynamics`: a name and a phrase count wherever they stand, the denial only where `visible` shows it.
+
+This rule, too, is there for the slips of an author who writes in good faith, and it is no defense against one who hides a text.
+What it does not see:
+- a claim in words outside the list ("each community takes the slogan for a promise", "is understood as", "signifies"), over two
+  paragraphs, or without the name of a theorem or a module;
+- a denial followed by the claim: a paragraph that holds the fixed wording passes whole;
+- a text that the typesetting hides in a way that `visible` does not know.
+An honest paragraph with one of the phrases ("this means that no reading fits all three") is refused until it holds the denial
+or says it in other words. "by means of", "by no means" and the noun in "means of" are not among the phrases, nor is "mean" for
+an average.
 """
 from __future__ import annotations
 
@@ -115,15 +134,25 @@ import re
 import unicodedata
 from bisect import bisect_right
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from functools import lru_cache
+from typing import NamedTuple
 
 # rule name -> the function of this module that applies it (a literal: tools/audit/feature_audit.py reads it)
-RULES = {"image-not-dynamics": "image_dynamics_violations"}
+RULES = {"image-not-dynamics": "image_dynamics_violations", "structure-not-meaning": "structure_meaning_violations"}
 
 # The theorems of ImageDynamics the rule reads by name; `[[library_family]]` declares the same two lists.
 IMAGE_THEOREMS = ("image_eq_of_proportional", "image_eq_iff_grid", "image_count")
 CLOCK_THEOREMS = ("speed_diag", "accel_diag", "curve_ne_diag", "curve_ne_11_22")
+
+# library family -> the theorems that `structure-not-meaning` reads by name; `[[library_family]]` declares the same lists.
+STRUCTURE_THEOREMS: dict[str, tuple[str, ...]] = {
+    "semiotics_readings": ("hol_reads", "no_global_of_loop", "global_of_trivial", "scale_iff", "perm_slogan",
+                           "perm_loop_with_reading"),
+    "semiotics_histories": ("hol_loop", "agree_iff_loop_one", "alike_iff", "same_steps_other_order", "histories_one_reading"),
+    "semiotics_signaling": ("pooling_exists", "state_free_sender_unheard", "common_table", "conflict_table",
+                            "common_equilibria", "conflict_no_separating", "deception_gain", "babbling_says_nothing"),
+}
 
 # an image-equality theorem, or the module as a whole (`ImageDynamics`, ImageDynamics.lean), not another theorem of it
 _CITES_IMAGE = re.compile(rf"(?<![A-Za-z0-9_])(?:{'|'.join(IMAGE_THEOREMS)})(?![A-Za-z0-9_])"
@@ -1636,9 +1665,15 @@ _KEYS = (*IMAGE_THEOREMS, *("ImageDynamics same identical equal equivalent indis
                             " equality identity sameness equivalence coincidence agreement identify identifies identified"
                             " difference dynamically holds true evolve evolves move moves way manner of image images range"
                             " ranges point points set sets picture pictures shape shapes").split())
-# one of them with marks between its letters, and after an underscore also with a blank or the end of a line
-_KEY = re.compile(rf"(?<![A-Za-z0-9_])(?:{'|'.join(f'{NOTHING}*'.join(k) for k in sorted(_KEYS, key=len, reverse=True))})"
-                  .replace(f"_{NOTHING}*", rf"_[\s{NOTHING}]*") + r"(?![A-Za-z0-9_])", re.IGNORECASE)
+
+
+def _key(words: Iterable[str]) -> re.Pattern[str]:
+    """One of the words with marks between its letters, and after an underscore also with a blank or the end of a line."""
+    return re.compile(rf"(?<![A-Za-z0-9_])(?:{'|'.join(f'{NOTHING}*'.join(k) for k in sorted(words, key=len, reverse=True))})"
+                      .replace(f"_{NOTHING}*", rf"_[\s{NOTHING}]*") + r"(?![A-Za-z0-9_])", re.IGNORECASE)
+
+
+_KEY = _key(_KEYS)
 _SPLIT = re.compile(rf"\w{NOTHING}+\w|_[\s{NOTHING}]+\w")   # only here _KEY changes something
 
 
@@ -1680,20 +1715,26 @@ def _is_sign(c: str) -> bool:
             or unicodedata.decomposition(c).startswith(("<super>", "<sub>")))
 
 
-def _readings(para: str) -> Iterator[str]:
-    """A paragraph without its marks and with the arguments of every command, entities as characters and whitespace
-    collapsed; with its signs as the letters they stand for, and without them. A mark can separate two words or stand in
-    one: one reading takes each for nothing, another for a blank, both but within the names and words of the rule
-    (`the {s}ame{process}` is `the same process`)."""
+def _unmarked(para: str) -> Iterator[str]:
+    """A paragraph with NOTHING for each of its marks and with the arguments of every command, and entities as characters;
+    with its signs as the letters they stand for, and without them."""
     written = _BEFORE_SMALL.sub("", _ENTITY.sub(lambda m: html.unescape(m[0]), para))
     unsigned = _NOT_ASCII.sub(lambda m: _SIGN if len(m[0]) > 1 or _is_sign(m[0]) else m[0], written)
     for s in dict.fromkeys((written, _SIGNS_IN_A_ROW.sub(NOTHING, unsigned))):
         s = unicodedata.normalize("NFKC", _INVISIBLE.sub(NOTHING, s))
-        s = _MARK.sub(lambda m: _SHOWS.get(m.lastgroup or "", NOTHING), s)
+        yield _MARK.sub(lambda m: _SHOWS.get(m.lastgroup or "", NOTHING), s)
+
+
+def _joined(unmarked: Iterable[str], key: re.Pattern[str]) -> set[str]:
+    """The readings of such texts, with whitespace collapsed. A mark can separate two words or stand in one: one reading takes
+    each for nothing, another for a blank, both but within the names and words of the rule, which are those of `key`
+    (`the {s}ame{process}` is `the same process`)."""
+    ways: set[str] = set()
+    for s in unmarked:
         if _SPLIT.search(s):
-            s = _KEY.sub(lambda m: re.sub(rf"[\s{NOTHING}]", "", m[0]), s)
-        for gap in ("", " "):
-            yield re.sub(r"\s+", " ", _EMPHASIS.sub("", s.replace(NOTHING, gap))).strip()
+            s = key.sub(lambda m: re.sub(rf"[\s{NOTHING}]", "", m[0]), s)
+        ways |= {re.sub(r"\s+", " ", _EMPHASIS.sub("", s.replace(NOTHING, gap))).strip() for gap in ("", " ")}
+    return ways
 
 
 def _phrase(t: str) -> bool:
@@ -1736,14 +1777,22 @@ def _cites_clock(seen: str) -> bool:
     return bool(_CITES_CLOCK.search(_EMPHASIS.sub("", _INVISIBLE.sub("", seen).replace("*", ""))))
 
 
-def image_dynamics_violations(text: str, tex: bool = False) -> list[str]:
-    """One message per paragraph that cites an image-equality theorem of ImageDynamics, speaks of the same process,
-    dynamics, trajectory or history and cites no clock theorem where a reader sees it, each starting with the rule's
-    name `image-not-dynamics`. `tex` says that the document is LaTeX, else it is read as Markdown."""
+class _Paragraph(NamedTuple):
+    """What the rules read of a paragraph of a document."""
+    number: int
+    line: int
+    shown: str                 # as `visible` gives it
+    ways: frozenset[str]       # its readings, as written and as shown, where no mark stands inside a word: alike for all rules
+    split: frozenset[str]      # the other texts of `_unmarked`; `_joined` makes their readings with the names of one rule
+
+
+@lru_cache(maxsize=1)   # all rules read one document before the next, and this is the long part of each
+def _read_paragraphs(text: str, tex: bool) -> tuple[_Paragraph, ...]:
+    """The paragraphs of a document. `tex` says that it is LaTeX, else it is read as Markdown."""
     text = re.sub(r"\r\n?", "\n", text)
     page = _Latex(text) if tex else _Markdown(text)
     shown, marked = page.shown(), "".join(page.out)
-    out: list[str] = []
+    out: list[_Paragraph] = []
     for k, (a, b) in enumerate(((a, b) for a, b in _paragraphs(text) if text[a:b].strip()), 1):
         # the paragraph as written, with and without each kind of thing between words, without the marks of the page, as shown
         para = text[a:b]
@@ -1759,12 +1808,66 @@ def image_dynamics_violations(text: str, tex: bool = False) -> list[str]:
             if _COMMENT_MARKS in kinds:   # also as for a reader that ends no comment at `--!>`: there only the `>` is a mark
                 more |= {_COMMENT_MARKS.sub(lambda m: "--!" + NOTHING if m[0] == "--!>" else NOTHING, x) for x in texts}
             texts |= more
-        ways = {way for x in texts | {parted(marked[a:b]), parted(shown[a:b])} for way in _readings(x)}
-        if any(map(_CITES_IMAGE.search, ways)) and not _cites_clock(shown[a:b]) and any(map(_claims, set(map(_sentences, ways)))):
-            line = text.count("\n", 0, a) + len(para) - len(para.lstrip("\n")) + 1
-            out.append(f"image-not-dynamics: paragraph {k} (line {line}) cites an image theorem of ImageDynamics for the "
+        unmarked = frozenset(s for x in texts | {parted(marked[a:b]), parted(shown[a:b])} for s in _unmarked(x))
+        line = text.count("\n", 0, a) + len(para) - len(para.lstrip("\n")) + 1
+        split = frozenset(filter(_SPLIT.search, unmarked))
+        out.append(_Paragraph(k, line, shown[a:b], frozenset(_joined(unmarked - split, _KEY)), split))
+    return tuple(out)
+
+
+def image_dynamics_violations(text: str, tex: bool = False) -> list[str]:
+    """One message per paragraph that cites an image-equality theorem of ImageDynamics, speaks of the same process,
+    dynamics, trajectory or history and cites no clock theorem where a reader sees it, each starting with the rule's
+    name `image-not-dynamics`. `tex` says that the document is LaTeX, else it is read as Markdown."""
+    out: list[str] = []
+    for p in _read_paragraphs(text, tex):
+        ways = p.ways | _joined(p.split, _KEY)
+        if any(map(_CITES_IMAGE.search, ways)) and not _cites_clock(p.shown) and any(map(_claims, set(map(_sentences, ways)))):
+            out.append(f"image-not-dynamics: paragraph {p.number} (line {p.line}) cites an image theorem of ImageDynamics for the "
                        "same process, dynamics, trajectory or history without a clock theorem that a reader sees "
                        f"({', '.join(CLOCK_THEOREMS)}); equal images do not make equal dynamics. A sentence that denies the "
                        "sameness, or that speaks of sets of points only, passes once it cites one of these theorems in "
                        "plain text or as code")
+    return out
+
+
+# ---- structure-not-meaning
+
+# a declared theorem, or a module by its name with its folder or its ending: the bare words are plain English
+_STRUCTURE = (rf"(?:{'|'.join(n for names in STRUCTURE_THEOREMS.values() for n in names)}"
+              r"|Semiotics[./](?:Readings|Histories)|Games[./]Signaling|(?:Readings|Histories|Signaling)\.lean)")
+_CITES_STRUCTURE = re.compile(rf"(?<![A-Za-z0-9_]){_STRUCTURE}(?![A-Za-z0-9_])", re.IGNORECASE)
+# the same without blanks, marks and underscores: where this does not stand in a text, no reading of it names one
+_STRUCTURE_LETTERS = re.compile(_STRUCTURE.replace("_", ""), re.IGNORECASE)
+_BETWEEN = re.compile(rf"[\s_{NOTHING}]+")
+# the closed list of phrases about meaning
+_MEANING = re.compile(
+    r"(?<!\bby )(?<!\bby no )(?<!\bby all )(?<!\bby any )\bmeans\b(?! of\b(?! course\b))"
+    r"|\bmean (?:that|what|something|anything|nothing|everything|different|one|the (?:same|opposite))\b"
+    r"|\bmeant\b|\bmeaning(?:s|ful|less)?\b"
+    r"|\bwhat (?:[^\s.;:!?]+ ){1,8}?underst(?:ands?|ood)\b", re.IGNORECASE)
+_NO_SUBJECT = (r"(?:and|or|but|nor|so|yet|that|which|who|because|since|as|if|when|while|though|although|is|are|was|were|be|does|do"
+               r"|did|has|have|had|means?)")
+_DENIES_MEANING = re.compile(rf"\b(?:does|do) not say what(?: (?!{_NO_SUBJECT}(?![\w-]))[^\s.,;:!?()]+){{1,6}} means?(?![\w-])",
+                             re.IGNORECASE)
+_STRUCTURE_KEY = _key((*(n for names in STRUCTURE_THEOREMS.values() for n in names),
+                       *("Semiotics Readings Histories Games Signaling lean means mean meant meaning meanings meaningful"
+                         " meaningless understand understands understood does do not say what").split()))
+
+
+def structure_meaning_violations(text: str, tex: bool = False) -> list[str]:
+    """One message per paragraph that names a declared theorem or the module of `semiotics_readings`, `semiotics_histories` or
+    `semiotics_signaling`, holds a phrase about meaning and does not show the denial in its fixed wording, each starting with
+    the rule's name `structure-not-meaning`. `tex` says that the document is LaTeX, else it is read as Markdown."""
+    out: list[str] = []
+    for p in _read_paragraphs(text, tex):
+        if not (any(map(_CITES_STRUCTURE.search, p.ways)) or any(_STRUCTURE_LETTERS.search(_BETWEEN.sub("", s)) for s in p.split)):
+            continue   # no reading names a theorem or a module; most paragraphs end here, before the long part
+        ways = p.ways | _joined(p.split, _STRUCTURE_KEY)
+        if (any(map(_CITES_STRUCTURE.search, ways)) and any(map(_MEANING.search, ways))
+                and not any(map(_DENIES_MEANING.search, _joined(_unmarked(p.shown), _STRUCTURE_KEY)))):
+            out.append(f"structure-not-meaning: paragraph {p.number} (line {p.line}) cites a theorem of Semiotics.Readings, "
+                       "Semiotics.Histories or Games.Signaling and speaks of meaning; these theorems are about stated tables and "
+                       "stated games, and none says what a sign or a message means. The paragraph passes once a reader sees in it "
+                       "that the theorem \"does not say what ... means\"")
     return out

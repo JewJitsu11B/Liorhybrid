@@ -1,0 +1,11 @@
+# provenance for a theorem of lean/Custodes/Games/Signaling.lean; there is no certificate file
+decl = "Custodes.Games.Signaling.pooling_exists"
+module = "lean/Custodes/Games/Signaling.lean"
+family = "semiotics_signaling"
+source = "constructed; the kind of game is that of D. Lewis, Convention, 1969"
+citation_status = "unvalidated"
+assumptions = "as in the theorem; sending a message costs nothing"
+claim = "every game with finitely many states, two messages and at least one act has a pure equilibrium in which the sender always sends message 0 and the receiver gives the same answer to either message"
+scope = "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why. Nothing is said about whether anybody ends there."
+expected = "ACCEPT"
+expected_verdict = "equilibrium_exists"

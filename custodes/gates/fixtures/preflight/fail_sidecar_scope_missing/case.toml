@@ -1,0 +1,7 @@
+[case]
+check = "sidecar-scope"
+[case.files]
+"readings/good.meta.toml" = '''
+claim = "planted"
+scope = "One table of three relabelings."
+'''

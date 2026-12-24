@@ -1,0 +1,8 @@
+# provenance for rps_uniform_not_stable.json (not part of the hashed certificate)
+spec_id = "Q.game_not_ess"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the payoffs as stated"
+claim = "rock, paper, scissors with win 1 and loss 1: the uniform mixture is not evolutionarily stable, strategy 0 can enter"
+scope = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic. The mixture may still be an equilibrium."
+expected = "ACCEPT"

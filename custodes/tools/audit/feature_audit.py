@@ -135,7 +135,7 @@ K_COND_NONE = "spec without declared conditions"
 K_COND_ALONE = "condition without a fault that breaks it alone"
 K_COND_UNTAGGED = "planted fault without a condition tag"
 K_COND_STALE = "stale or unknown condition tag"
-K_LIBRARY = "library family without theorems, planted faults or a scope rule"
+K_LIBRARY = "library family without theorems, planted faults, or a scope rule or a reason for none"
 GAP_KINDS = (K_LEAN, K_RECHECK, K_Z3, K_RUST_FORM, K_RUST_RECHECK, K_FAULTS, K_GATE_DIR, K_GATE_FAIL, K_GATE_PASS,
              K_TIMEOUT, K_EXIT_GUI, K_API, K_BASELINE, K_GENERATOR, K_ZERO_TESTS, K_COLLECT, K_CLAIMS, K_MUT_NONE,
              K_MUT_RATE, K_MUT_SURV, K_COND_NONE, K_COND_ALONE, K_COND_UNTAGGED, K_COND_STALE, K_LIBRARY)
@@ -520,9 +520,10 @@ def sec_specs(f: Facts) -> Section:
 
 
 def library_families(f: Facts) -> Table:
-    """The `[[library_family]]` entries: library theorems with a scope rule and no registry spec. Each needs at least one
-    theorem and every declared one in its module, planted faults built into its re-check script, a scope rule that
-    `RULES` of scope_rules.py defines, and a G0 case that must fail for that rule."""
+    """The `[[library_family]]` entries: library theorems without a registry spec. Each needs at least one theorem and every
+    declared one in its module, planted faults built into its re-check script, and either a scope rule that `RULES` of
+    scope_rules.py defines, with a G0 case that must fail for that rule, or a stated reason for having none
+    (`no_scope_rule`), but not both."""
     root = f.root
     src = root / FAMILY_SCOPE_REL
     rules = as_dict(literal(root / SCOPE_RULES_REL, "RULES"))
@@ -539,12 +540,21 @@ def library_families(f: Facts) -> Table:
             missing.append("no theorem declared")
         if not planted:
             missing.append(f"no planted fault in `{script}`")
-        if rule not in rules:
+        shown = f"`{rule}`"
+        if "no_scope_rule" in e:
+            reason = e["no_scope_rule"]
+            if not isinstance(reason, str) or not any(map(str.isalnum, reason)):
+                missing.append("`no_scope_rule` states no reason")
+            if "scope_rule" in e:
+                missing.append(f"scope rule `{rule}` and a reason for having none")
+            else:
+                shown = "none (reason stated)"
+        elif rule not in rules:
             missing.append(f"scope rule `{rule}` not in `{SCOPE_RULES_REL}`")
         elif rule not in refused:
             missing.append(f"no G0 case refused by `{rule}`")
         t.rows.append([f"`{fid}`", f"`{module}`", ", ".join(f"`{x}`" for x in thms) or "none",
-                       ", ".join(f"`{x}`" for x in clocks) or "none", str(len(planted)), f"`{rule}`"])
+                       ", ".join(f"`{x}`" for x in clocks) or "none", str(len(planted)), shown])
         for w in missing:
             f.gap(K_LIBRARY, f"`{fid}`: {w}")
     return t

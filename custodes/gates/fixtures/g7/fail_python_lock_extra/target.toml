@@ -1,0 +1,9 @@
+name = "fx"
+root = "."
+[lean]
+project = "proj"
+toolchain = "leanprover/lean4:v4.35.0"
+[python]
+# planted: a lock that leaves out installed packages (sympy among them), as after an ad hoc pip install
+lock = "lock.txt"
+lock_extra = ["custodiet-scientiam"]

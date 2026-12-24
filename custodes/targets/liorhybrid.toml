@@ -20,6 +20,9 @@ standalone = ["docs/paper/nlemmas/**/*.lean"]
 dir = "canonicalization/python"
 checks = ["check_*.py"]
 timeout_s = 900
+# the same venv as targets/custodes.toml: G7 compares it with the custodes hash lock (relative to this file)
+lock = "../tools/requirements-lock.txt"
+lock_extra = ["custodiet-scientiam"]
 
 [python.requires]
 sympy = "1.14.0"

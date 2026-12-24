@@ -1,0 +1,13 @@
+# provenance for a theorem of lean/Custodes/Optimization/ShortestPath.lean; there is no certificate file
+decl = "Custodes.LP.ShortestPath.shortest"
+module = "lean/Custodes/Optimization/ShortestPath.lean"
+family = "shortest_path"
+edges = ["0 1 1", "0 2 4", "1 2 2", "1 3 6", "2 3 3"]
+walk = "0 2 4"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "an edge is written as start, end, length; no length is negative; a walk may use an edge more than once"
+claim = "in the graph with 5 edges the edges 0, 2, 4 lead from node 0 to node 3 with length 6, and no walk from node 0 to node 3 is shorter"
+scope = "This is about the stated numbers only: a textbook or constructed instance, no result of any paper and no statement about people. It covers a general kind of claim for documents that are not yet read. That no other walk is as short is not claimed."
+expected = "ACCEPT"
+expected_verdict = "shortest"

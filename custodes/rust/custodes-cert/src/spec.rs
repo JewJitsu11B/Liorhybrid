@@ -17,7 +17,7 @@ use num_traits::{One, Zero};
 use serde_json::{Map, Value};
 
 /// The known spec ids, with their field. Keep in step with `SPECS` in `custodes_cert/specs.py`.
-pub const SPECS: [(&str, &str); 46] = [
+pub const SPECS: [(&str, &str); 50] = [
     ("Q.unique_solve", "Q"),
     ("Q.inverse", "Q"),
     ("Q.det", "Q"),
@@ -70,6 +70,11 @@ pub const SPECS: [(&str, &str); 46] = [
     // F3b Boolean certificates, field B (v0.1.8.1 step 14; custodes_cert/specs_sat.py)
     ("B.sat_unsat", "B"),
     ("B.arrow_base", "B"),
+    // evolutionary stability and exact potentials (custodes_cert/specs_evolution.py)
+    ("Q.game_ess", "Q"),
+    ("Q.game_not_ess", "Q"),
+    ("Q.game_potential", "Q"),
+    ("Q.game_no_potential", "Q"),
 ];
 
 /// Limits on a game certificate, as in `custodes_cert/specs.py` (the kernel sums over every profile).
@@ -269,12 +274,17 @@ fn mixed(data: &Map<String, Value>, s: &[usize]) -> Result<(), SchemaError> {
 
 /// A player `i` and one of their strategies `a`. Returns s[i].
 fn player(data: &Map<String, Value>, s: &[usize]) -> Result<usize, SchemaError> {
-    let i = nat(data, "i")?;
+    player_key(data, s, "i", "a")
+}
+
+/// As `player`, reading the player from `who` and the strategy from `what`.
+fn player_key(data: &Map<String, Value>, s: &[usize], who: &str, what: &str) -> Result<usize, SchemaError> {
+    let i = nat(data, who)?;
     if i >= s.len() {
-        return err("i out of range");
+        return err(format!("{who} out of range"));
     }
-    if nat(data, "a")? >= s[i] {
-        return err("a out of range");
+    if nat(data, what)? >= s[i] {
+        return err(format!("{what} out of range"));
     }
     Ok(s[i])
 }
@@ -672,6 +682,30 @@ fn arrow_nvars(voters: u64, alts: u64) -> u64 {
     fact.pow(voters as u32) * (alts * alts.saturating_sub(1) / 2)
 }
 
+/// Evolutionary stability and exact potentials (`python/custodes_cert/specs_evolution.py`): a symmetric game is one
+/// square table `A` of at most 16 strategies. Whether `x` is a mixture, the list of best replies is complete, the
+/// factors fit or the loop fails to close is the kernel's question.
+const EVO_MAX_STRATEGIES: usize = 16;
+
+/// The table `A` and the mixture `x`. Returns the number of strategies.
+fn evo_core(data: &Map<String, Value>) -> Result<usize, SchemaError> {
+    let n = sq(data, "A", dec_q, None)?.len();
+    if n > EVO_MAX_STRATEGIES {
+        return err(format!("A must have 1 to {EVO_MAX_STRATEGIES} rows"));
+    }
+    vec_of(data, "x", dec_q, n)?;
+    Ok(n)
+}
+
+/// `B`: at least one of the strategies 0 to n - 1, strictly increasing. Returns how many follow the first.
+fn evo_replies(data: &Map<String, Value>, n: usize) -> Result<usize, SchemaError> {
+    let listed: Option<Vec<u64>> = data["B"].as_array().and_then(|b| b.iter().map(Value::as_u64).collect());
+    match listed {
+        Some(b) if !b.is_empty() && b.windows(2).all(|w| w[0] < w[1]) && b[b.len() - 1] < n as u64 => Ok(b.len() - 1),
+        _ => err(format!("B must list at least one of the strategies 0 to {}, strictly increasing", n - 1)),
+    }
+}
+
 pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Result<(), SchemaError> {
     let Some(&(_, want)) = SPECS.iter().find(|(s, _)| *s == spec_id) else {
         return err(format!("unknown spec_id {spec_id:?}"));
@@ -864,6 +898,31 @@ pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Resu
                 mat(data, k, dec_q, Some(s.len()), Some(profiles))?;
             }
             profile(data, "p", &s)?;
+        }
+        "Q.game_ess" => {
+            keys(data, &["A", "x", "B", "L", "dv"], &[])?;
+            let n = evo_core(data)?;
+            let m = evo_replies(data, n)?;
+            mat(data, "L", dec_q, Some(m), Some(m))?;
+            vec_of(data, "dv", dec_q, m)?;
+        }
+        "Q.game_not_ess" => {
+            keys(data, &["A", "x", "y"], &[])?;
+            let n = evo_core(data)?;
+            vec_of(data, "y", dec_q, n)?;
+        }
+        "Q.game_potential" => {
+            keys(data, &["s", "u", "pot", "p"], &[])?;
+            let (s, profiles) = game_core(data)?;
+            vec_of(data, "pot", dec_q, profiles)?;
+            profile(data, "p", &s)?;
+        }
+        "Q.game_no_potential" => {
+            keys(data, &["s", "u", "p", "i", "a", "j", "b"], &[])?;
+            let (s, _) = game_core(data)?;
+            profile(data, "p", &s)?;
+            player(data, &s)?;
+            player_key(data, &s, "j", "b")?;
         }
         "Q.coop_core_member" => {
             keys(data, &["n", "v", "x"], &[])?;

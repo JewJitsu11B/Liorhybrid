@@ -5,6 +5,7 @@ And the self-test's reading of the Rust re-check (repair A3 of step AR): a wrong
 one it contradicts are problems, whatever the family of the certificate; a missing re-check is not."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -55,30 +56,70 @@ def test_a_stale_site_is_named(tmp_path: Path) -> None:
     assert missing_sites(tmp_path) == ["stale"]
 
 
-@pytest.mark.parametrize("where", ["checkout", "shared", "none"])
+FAKE_PIP = """#!/bin/sh
+# python3.12 as build_env.sh calls it: "-m pip install ... --target DIR ..." and "-I -c CHECK"
+echo "$*" >> "$LOG"
+[ "$1" = -m ] || exit "${FAKE_CHECK:-0}"
+[ -z "$FAKE_PIP_FAILS" ] || exit 1
+while [ $# -gt 0 ]; do if [ "$1" = --target ]; then mkdir -p "$2/sympy" "$2/mpmath"; fi; shift; done
+"""
+
+
+@pytest.mark.parametrize("where", ["shared", "none", "pip refuses", "another version"])
 def test_cadabra_launcher_finds_sympy(tmp_path: Path, where: str) -> None:
-    """The launcher uses the checkout's sympy, else the shared one, and installs only when neither exists."""
+    """The launcher uses the folder that is keyed by the hashed lock and shared by every checkout, and has it built only
+    when it is missing. A sympy in the checkout or in the older unkeyed folder is never used, and an installation that
+    is refused or gives another version leaves nothing behind (pinning audit item 10)."""
     bash = shutil.which("bash")
     if bash is None:
         pytest.skip("needs bash")
-    here, cache, bin_ = tmp_path / "cadabra", tmp_path / "cache", tmp_path / "bin"
-    for d in (here, cache, bin_):
-        d.mkdir()
+    here, cache, bin_ = tmp_path / "co" / "cadabra", tmp_path / "cache", tmp_path / "bin"
+    installer = tmp_path / "co" / "tools" / "independent" / "cadabra"
+    for d in (here, cache, bin_, installer):
+        d.mkdir(parents=True)
     text = (ROOT / "cadabra" / "run.sh").read_text(encoding="utf-8")
     assert text.count("exec env -i PATH=/usr/bin:/bin") == 1
     (here / "run.sh").write_text(text.replace("exec env -i PATH=/usr/bin:/bin", "exec echo"), encoding="utf-8")
-    (bin_ / "python3.12").write_text('#!/bin/sh\necho "install $*"\n', encoding="utf-8")
+    src = ROOT / "tools" / "independent" / "cadabra"
+    text = (src / "build_env.sh").read_text(encoding="utf-8")
+    assert text.count("env -i PATH=/usr/bin:/bin ") == 1
+    keep = f'env -i LOG="$LOG" FAKE_CHECK="${{FAKE_CHECK:-0}}" PATH={bin_}:/usr/bin:/bin '
+    (installer / "build_env.sh").write_text(text.replace("env -i PATH=/usr/bin:/bin ", keep), encoding="utf-8")
+    shutil.copy(src / "requirements-py312.txt", installer)
+    (bin_ / "python3.12").write_text(FAKE_PIP, encoding="utf-8")
     (bin_ / "python3.12").chmod(0o755)
-    own, shared = here / ".py312", cache / "custodes" / "cadabra-py312"
-    if where != "none":
+    key = hashlib.sha256((installer / "requirements-py312.txt").read_bytes()).hexdigest()
+    shared = cache / "custodes" / f"cadabra-py312-{key[:16]}"
+    for old in (here / ".py312", cache / "custodes" / "cadabra-py312"):
+        (old / "sympy").mkdir(parents=True)
+    if where == "shared":
         (shared / "sympy").mkdir(parents=True)
-    if where == "checkout":
-        (own / "sympy").mkdir(parents=True)
-    env = {**os.environ, "XDG_CACHE_HOME": str(cache), "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}"}
-    r = subprocess.run([bash, str(here / "run.sh")], capture_output=True, text=True, env=env, timeout=60)
-    assert r.returncode == 0, r.stderr
-    assert f"CADABRA_SYMPY={shared if where == 'shared' else own} " in r.stdout
-    assert ("install" in r.stdout) == (where == "none")
+        (shared / ".custodes-lock-sha256").write_text(key + "\n", encoding="utf-8")
+    log = tmp_path / "log"
+    log.write_text("", encoding="utf-8")
+    env = {**os.environ, "XDG_CACHE_HOME": str(cache), "LOG": str(log),
+           "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "FAKE_PIP_FAILS": "1" if where == "pip refuses" else "",
+           "FAKE_CHECK": "1" if where == "another version" else "0"}
+    env.pop("CUSTODES_CADABRA_ENV_ROOT", None)
+
+    def launch() -> subprocess.CompletedProcess[str]:
+        return subprocess.run([bash, str(here / "run.sh")], capture_output=True, text=True, env=env, timeout=60)
+    try:
+        r = launch()
+        pip = [x for x in log.read_text(encoding="utf-8").splitlines() if x.startswith("-m pip install")]
+        if where in ("shared", "none"):
+            assert r.returncode == 0, r.stderr
+            assert f"CADABRA_SYMPY={shared} " in r.stdout
+            assert len(pip) == (where == "none")
+            assert all(f"--require-hashes --no-deps --target {cache}" in x and x.endswith(f"-r {installer}/requirements-py312.txt")
+                       for x in pip), pip
+            seen = log.read_text(encoding="utf-8")
+            assert launch().returncode == 0 and log.read_text(encoding="utf-8") == seen     # nothing is installed twice
+        else:
+            assert r.returncode != 0 and "CADABRA_SYMPY" not in r.stdout and len(pip) == 1
+            assert sorted(p.name for p in (cache / "custodes").iterdir()) == ["cadabra-py312"]
+    finally:
+        subprocess.run(["chmod", "-R", "u+w", str(cache)], check=False)        # the built folder is read-only
 
 
 KERNEL: selftest.KernelInfo = {"ran": True, "why": "stand-in"}

@@ -1,0 +1,8 @@
+# provenance for rps_win_counts_more.json (not part of the hashed certificate)
+spec_id = "Q.game_ess"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the payoffs as stated"
+claim = "rock, paper, scissors with win 2 and loss 1: the uniform mixture is evolutionarily stable"
+scope = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic. Sufficient, not necessary: a missing certificate would not mean that the mixture is not stable."
+expected = "ACCEPT"

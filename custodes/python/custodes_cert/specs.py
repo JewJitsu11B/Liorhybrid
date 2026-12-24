@@ -1397,3 +1397,6 @@ from . import specs_marginal as specs_marginal  # noqa: E402  (re-exported: impo
 # ---------- F3b Boolean certificates, field B (lean/Custodes/Social/Rup.lean, Arrow.lean; v0.1.8.1 step 14) ----------
 # specs_sat adds B.sat_unsat and B.arrow_base to SPECS and PRODUCERS on import.
 from . import specs_sat as specs_sat  # noqa: E402  (re-exported: imported for its effect)
+# ---------- Stability and exact potentials (lean/Custodes/Games/Evolution.lean, Potential.lean, v0.1.9 stage 2, step 4c) ----------
+# specs_evolution adds Q.game_ess, Q.game_not_ess, Q.game_potential and Q.game_no_potential to SPECS and PRODUCERS on import.
+from . import specs_evolution as specs_evolution  # noqa: E402  (re-exported: imported for its effect)

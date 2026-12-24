@@ -1,11 +1,11 @@
 //! The shape-only arms of `spec::check_data` for the v0.1.8.1 families (coalitions, moderation, collective
-//! decision, minimal infeasibility, marginal problems), against the Python corpus and planted faults. Prints
-//! PASS/FAIL counts; any FAIL fails the test.
+//! decision, minimal infeasibility, marginal problems) and for evolutionary stability and exact potentials, against
+//! the Python corpus and planted faults. Prints PASS/FAIL counts; any FAIL fails the test.
 //! Run: cargo test -p custodes-cert --test spec_arms -- --nocapture
 //!
-//! 1. Every corpus certificate of the five families validates in Rust (same canonical bytes, same sha256,
+//! 1. Every corpus certificate of the six families validates in Rust (same canonical bytes, same sha256,
 //!    same form). The older corpora (lp, games) are swept too, as a control.
-//! 2. The Python planted faults (python/faults/{voting,coop,iis}/faults.toml): a fault whose `refused_by`
+//! 2. The Python planted faults (python/faults/{voting,coop,iis,evolution}/faults.toml): a fault whose `refused_by`
 //!    names "schema" must be refused by Rust (the arm mirrors the Python decoder); every other fault must be
 //!    ACCEPTED here, because its corruption is a value the kernel judges, and refusing it in the schema
 //!    would hide it from the kernel. The marginal family keeps its planted faults in python/check_marginal.py
@@ -150,7 +150,7 @@ fn spec_arms() {
 
     // 1. corpora
     let mut seen: Vec<String> = Vec::new();
-    for fam in ["voting", "coop", "moderation", "iis", "marginal", "lp", "games"] {
+    for fam in ["voting", "coop", "moderation", "iis", "marginal", "evolution", "lp", "games"] {
         let files = jsons(&py.join("corpus").join(fam));
         t.check(&format!("corpus {fam}: nonempty"), !files.is_empty());
         for p in files {
@@ -160,14 +160,15 @@ fn spec_arms() {
             }
         }
     }
+    let single = ["Q.lp_iis", "Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential"];
     let new_family =
-        |s: &str| ["Q.vote_", "Q.coop_", "Q.mod_", "Q.marg_"].iter().any(|p| s.starts_with(p)) || s == "Q.lp_iis";
+        |s: &str| ["Q.vote_", "Q.coop_", "Q.mod_", "Q.marg_"].iter().any(|p| s.starts_with(p)) || single.contains(&s);
     for (id, _) in SPECS.iter().filter(|(s, _)| new_family(s)) {
         t.check(&format!("{id}: some corpus certificate exercises its arm"), seen.iter().any(|s| s == id));
     }
 
     // 2. the Python planted faults
-    for fam in ["voting", "coop", "iis"] {
+    for fam in ["voting", "coop", "iis", "evolution"] {
         let dir = py.join("faults").join(fam);
         let fs = faults(&dir.join("faults.toml"));
         t.check(&format!("faults {fam}: manifest read"), fs.len() >= 10);
@@ -546,6 +547,278 @@ fn spec_arms() {
                     "x: ",
                     Box::new(|d| {
                         d["x"][0] = json!("0.5");
+                    }),
+                ),
+            ],
+        ),
+        (
+            load("evolution", "rps_win_counts_more.json"),
+            vec![
+                (
+                    "payoff a decimal",
+                    "A: ",
+                    Box::new(|d| {
+                        d["A"][0][1] = json!("-1.0");
+                    }),
+                ),
+                (
+                    "payoff not reduced",
+                    "A: ",
+                    Box::new(|d| {
+                        d["A"][2][1] = json!("4/2");
+                    }),
+                ),
+                (
+                    "table not square",
+                    "A must be square",
+                    Box::new(|d| {
+                        d["A"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "empty table",
+                    "A: empty matrix",
+                    Box::new(|d| {
+                        d.insert("A".into(), json!([]));
+                    }),
+                ),
+                (
+                    "17 strategies",
+                    "A must have 1 to 16 rows",
+                    Box::new(|d| {
+                        d.insert("A".into(), json!(vec![vec!["0"; 17]; 17]));
+                    }),
+                ),
+                (
+                    "mixture short",
+                    "x: expected length 3, got 2",
+                    Box::new(|d| {
+                        d["x"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "no best reply",
+                    "B must list at least one of the strategies 0 to 2",
+                    Box::new(|d| {
+                        d.insert("B".into(), json!([]));
+                    }),
+                ),
+                (
+                    "best replies unordered",
+                    "B must list at least one of the strategies 0 to 2",
+                    Box::new(|d| {
+                        d.insert("B".into(), json!([1, 0, 2]));
+                    }),
+                ),
+                (
+                    "best reply repeated",
+                    "B must list at least one of the strategies 0 to 2",
+                    Box::new(|d| {
+                        d.insert("B".into(), json!([0, 1, 1]));
+                    }),
+                ),
+                (
+                    "best reply out of range",
+                    "B must list at least one of the strategies 0 to 2",
+                    Box::new(|d| {
+                        d["B"][2] = json!(3);
+                    }),
+                ),
+                (
+                    "best reply negative",
+                    "B must list at least one of the strategies 0 to 2",
+                    Box::new(|d| {
+                        d["B"][0] = json!(-1);
+                    }),
+                ),
+                (
+                    "best reply left out, factors kept",
+                    "L: expected 1 rows, got 2",
+                    Box::new(|d| {
+                        d["B"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "factor row short",
+                    "L: expected 2 columns, got 1",
+                    Box::new(|d| {
+                        d["L"] = json!([["1"], ["1/2"]]);
+                    }),
+                ),
+                (
+                    "pivot missing",
+                    "dv: expected length 2, got 1",
+                    Box::new(|d| {
+                        d["dv"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "pivot not reduced",
+                    "dv: ",
+                    Box::new(|d| {
+                        d["dv"][1] = json!("6/8");
+                    }),
+                ),
+                (
+                    "extra key",
+                    "unknown data key",
+                    Box::new(|d| {
+                        d.insert("y".into(), json!(["1", "0", "0"]));
+                    }),
+                ),
+            ],
+        ),
+        (
+            load("evolution", "rps_uniform_not_stable.json"),
+            vec![
+                (
+                    "second mixture short",
+                    "y: expected length 3, got 2",
+                    Box::new(|d| {
+                        d["y"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "second mixture a number",
+                    "y: ",
+                    Box::new(|d| {
+                        d["y"][0] = json!(1);
+                    }),
+                ),
+                (
+                    "row short",
+                    "A: ragged matrix",
+                    Box::new(|d| {
+                        d["A"][1].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "second mixture missing",
+                    "missing data key",
+                    Box::new(|d| {
+                        d.remove("y");
+                    }),
+                ),
+                (
+                    "data of the other kind",
+                    "unknown data key",
+                    Box::new(|d| {
+                        d.insert("B".into(), json!([0]));
+                    }),
+                ),
+            ],
+        ),
+        (
+            load("evolution", "three_drivers.json"),
+            vec![
+                (
+                    "potential short",
+                    "pot: expected length 8, got 7",
+                    Box::new(|d| {
+                        d["pot"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "potential not reduced",
+                    "pot: ",
+                    Box::new(|d| {
+                        d["pot"][0] = json!("-24/2");
+                    }),
+                ),
+                (
+                    "payoffs of one player missing",
+                    "u: expected 3 rows, got 2",
+                    Box::new(|d| {
+                        d["u"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "strategy out of range",
+                    "p must list one in-range strategy per player",
+                    Box::new(|d| {
+                        d["p"][1] = json!(2);
+                    }),
+                ),
+                (
+                    "profile short",
+                    "p must list one in-range strategy per player",
+                    Box::new(|d| {
+                        d["p"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "extra key",
+                    "unknown data key",
+                    Box::new(|d| {
+                        d.insert("i".into(), json!(0));
+                    }),
+                ),
+            ],
+        ),
+        (
+            load("evolution", "jordan.json"),
+            vec![
+                (
+                    "player out of range",
+                    "j out of range",
+                    Box::new(|d| {
+                        d["j"] = json!(3);
+                    }),
+                ),
+                (
+                    "first player out of range",
+                    "i out of range",
+                    Box::new(|d| {
+                        d["i"] = json!(3);
+                    }),
+                ),
+                (
+                    "strategy of the second player out of range",
+                    "b out of range",
+                    Box::new(|d| {
+                        d["b"] = json!(2);
+                    }),
+                ),
+                (
+                    "strategy of the first player out of range",
+                    "a out of range",
+                    Box::new(|d| {
+                        d["a"] = json!(2);
+                    }),
+                ),
+                (
+                    "player negative",
+                    "j must be a non-negative integer",
+                    Box::new(|d| {
+                        d["j"] = json!(-1);
+                    }),
+                ),
+                (
+                    "profile out of range",
+                    "p must list one in-range strategy per player",
+                    Box::new(|d| {
+                        d["p"][2] = json!(2);
+                    }),
+                ),
+                (
+                    "payoff a decimal",
+                    "u: ",
+                    Box::new(|d| {
+                        d["u"][0][0] = json!("0.5");
+                    }),
+                ),
+                (
+                    "table short",
+                    "u: ragged matrix",
+                    Box::new(|d| {
+                        d["u"][2].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "second change missing",
+                    "missing data key",
+                    Box::new(|d| {
+                        d.remove("b");
                     }),
                 ),
             ],
