@@ -104,6 +104,7 @@ ENDS: dict[str, tuple[dict[str, Any], dict[str, Any], str, str]] = {
     "pixel_0_in_no_row": (GRID, {"H": 3, "y0": [1], "y1": [3], "fy": ["3"]}, "REFUTED", "a pixel of the y axis lies in no cell"),
     "cell_ends_at_0": (GRID, {"x1": [0]}, "REFUTED", "from 0 to 0 is empty"),
     "cell_from_below_0": (GRID, {"x0": [-1]}, "REFUSED", "x0 must be"),
+    "cell_to_below_0": (GRID, {"x1": [-1]}, "REFUSED", "x1 must be"),
     "no_width": (GRID, {"W": 0}, "REFUSED", "W must be"),
     "width_true": (GRID, {"W": True}, "REFUSED", "W must be"),
     "no_height": (GRID, {"H": 0}, "REFUSED", "H must be"),
