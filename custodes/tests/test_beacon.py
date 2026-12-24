@@ -32,12 +32,14 @@ import http.client
 import io
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
 import sys
 import threading
 import time
+import types
 import urllib.error
 import urllib.request
 import urllib.response
@@ -728,6 +730,46 @@ def test_a_locked_log_is_waited_for_and_then_refused(tmp_path: Path, monkeypatch
         t.join()
 
 
+def test_the_lock_of_windows_is_one_byte_beyond_the_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The branch for Windows with a module that stands in for msvcrt: which byte, which modes, how it waits."""
+    calls: list[tuple[str, int, int]] = []
+    busy = [0]
+
+    def locking(fd: int, mode: str, n: int) -> None:
+        calls.append((mode, os.lseek(fd, 0, os.SEEK_CUR), n))
+        if mode == "try" and busy[0]:
+            busy[0] -= 1
+            raise OSError("held")
+
+    stand_in = types.ModuleType("msvcrt")
+    for name, value in (("locking", locking), ("LK_NBLCK", "try"), ("LK_UNLCK", "free")):
+        setattr(stand_in, name, value)
+    body, _, _, _ = good(World(tmp_path))
+    log = tmp_path / "log.jsonl"
+    slept: list[float] = []
+    clock = [0.0]
+    monkeypatch.setattr(time, "sleep", slept.append)
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setitem(sys.modules, "msvcrt", stand_in)
+    monkeypatch.setattr(sys, "platform", "win32")
+    once = [("try", 0x7FFFFFF0, 1), ("free", 0x7FFFFFF0, 1)]          # the largest log that can be locked: 2 GB
+    bc.append_log(log, commit_event(body))
+    assert calls == once and slept == []
+    busy[0] = 2
+    events = bc.read_log(log)
+    assert [e["commitment_id"] for e in events] == [bc.commitment_id(body)]
+    assert calls[2:] == [once[0], once[0], *once] and slept == [0.01, 0.01]
+    before, busy[0] = log.read_bytes(), 2
+
+    def late(s: float) -> None:
+        clock[0] = 30.0
+
+    monkeypatch.setattr(time, "sleep", late)
+    with pytest.raises(bc.BeaconError) as e:                          # refused at the last second, not after it
+        bc.append_log(log, {"event": "abandoned", "commitment_id": bc.commitment_id(body), "reason": "x"})
+    assert e.value.reason == bc.R_BUSY and busy[0] == 0 and log.read_bytes() == before
+
+
 def test_an_altered_log_is_refused(tmp_path: Path) -> None:
     log, _, _, _ = three_campaigns(tmp_path)
     lines = log.read_bytes().split(b"\n")[:-1]
@@ -822,6 +864,19 @@ def test_times_are_read_in_one_form_only() -> None:
         with pytest.raises(bc.BeaconError) as e:
             bc.parse_time(s)
         assert e.value.reason == bc.R_RECORD and detail in e.value.detail, (s, str(e.value))
+
+
+def test_the_letter_z_is_read_by_the_driver_itself(monkeypatch: pytest.MonkeyPatch) -> None:
+    """datetime.fromisoformat reads it only since Python 3.11, and the driver is for 3.10 as well."""
+
+    class Python310(datetime):
+        @classmethod
+        def fromisoformat(cls, date_string: str, /) -> Any:
+            assert re.fullmatch(r"[-0-9]{10}T[:0-9]{8}\.[0-9]{6}[+-][0-9]{2}:[0-9]{2}", date_string)
+            return datetime.fromisoformat(date_string)
+
+    monkeypatch.setattr(bc, "datetime", Python310)
+    assert bc.parse_time("2026-12-19T04:00:00Z") == bc.parse_time("2026-12-19T05:00:00.0+01:00") == T_TARGET
 
 
 def test_drand_rounds_and_their_times() -> None:
@@ -1074,6 +1129,9 @@ def test_only_true_from_a_verifier_and_only_the_witnessed_time_count(tmp_path: P
     def no_zone(kind: str, digest: str, receipt: bytes) -> datetime:
         return datetime(2026, 12, 19, 3, 56)
 
+    def no_word(kind: str, digest: str, receipt: bytes) -> datetime:
+        raise bc.BeaconError("receipt too old")
+
     def verify(rec: Table = rec, **v: Any) -> list[str]:
         return [f.line() for f in bc.verify_record(rec, w.pins, dataclasses.replace(w.ver, **v))]
 
@@ -1090,6 +1148,7 @@ def test_only_true_from_a_verifier_and_only_the_witnessed_time_count(tmp_path: P
     assert verify({**rec, "witness": 5}) == [f"{bc.R_WITNESS}: witness is not an object"]
     # a verifier that answers with something that is no time with a zone has not attested a time
     assert verify(witness=no_zone)[-1].startswith(f"{bc.R_RECORD}: TypeError")
+    assert verify(witness=no_word)[0] == f"{bc.R_WITNESS}: receipt too old"
     # a certificate that only the commitment names is not a pinned one
     assert [f.reason for f in bc.verify_record(rec, bc.Pins({}, w.pins.drand_chains), w.ver)] == [bc.R_CERT]
     # the record's own words count as well
