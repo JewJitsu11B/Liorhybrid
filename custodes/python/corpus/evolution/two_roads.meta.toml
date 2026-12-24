@@ -1,0 +1,8 @@
+# provenance for two_roads.json (not part of the hashed certificate)
+spec_id = "Q.game_potential"
+source = "constructed; congestion games after R. W. Rosenthal, A class of games possessing pure-strategy Nash equilibria, International Journal of Game Theory 2 (1973), 65-67"
+citation_status = "unvalidated"
+assumptions = "the payoffs as stated"
+claim = "two drivers, two roads that cost 2r and 3r with r drivers on them: the game has an exact potential, largest when each driver has a road of their own"
+scope = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic. The maximizer need not be the best equilibrium for the players."
+expected = "ACCEPT"

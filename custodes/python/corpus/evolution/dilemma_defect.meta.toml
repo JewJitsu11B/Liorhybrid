@@ -1,0 +1,8 @@
+# provenance for dilemma_defect.json (not part of the hashed certificate)
+spec_id = "Q.game_ess"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the payoffs as stated"
+claim = "defection in the prisoner's dilemma is evolutionarily stable: it is the only best reply to itself"
+scope = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic. Sufficient, not necessary: a missing certificate would not mean that the mixture is not stable."
+expected = "ACCEPT"

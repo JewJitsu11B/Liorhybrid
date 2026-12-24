@@ -1,0 +1,15 @@
+# provenance for a theorem of lean/Custodes/Games/Perfect.lean; there is no certificate file
+decl = "Custodes.Games.Perfect.support_is_not_enough"
+module = "lean/Custodes/Games/Perfect.lean"
+family = "games_perfect"
+game = "Custodes.Games.Perfect.rowGame"
+profile = ["1/2 1/2 0", "0 0 1"]
+dominator = "0 0 1"
+beliefs = ["4/15 1/30 1/30 4/15 1/30 1/30 4/15 1/30 1/30", "1/30 4/15 1/30 1/30 4/15 1/30 1/30 4/15 1/30"]
+source = "constructed; the notion of a perfect equilibrium is that of R. Selten, Reexamination of the perfectness concept for equilibrium points in extensive games, International Journal of Game Theory 4, 1975, 25-55"
+citation_status = "unvalidated"
+assumptions = "two players who choose at the same time; the payoffs as stated"
+claim = "in the game in which player 0 gets the entry of the rows (4, 0, 1), (0, 4, 1), (3, 3, 1) and player 1 gets 0, the profile (1/2, 1/2, 0), (0, 0, 1) is an equilibrium and is not perfect: against the strategies of player 1 the part of player 0 earns (2, 2, 1), and the mixture (0, 0, 1) earns (3, 3, 1); no mixture weakly dominates strategy 0 or strategy 1 by itself"
+scope = "This is about the stated numbers only: a textbook or constructed instance, no result of any paper and no statement about people. It covers a general kind of claim for documents that are not yet read. So a test of the used strategies one by one is not enough; that a test of the whole mixture is enough for two players is not claimed."
+expected = "ACCEPT"
+expected_verdict = "not_perfect"

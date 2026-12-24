@@ -1,0 +1,13 @@
+# provenance for conflict_separating_refuted.json (not part of the hashed certificate)
+spec_id = "Q.game_interval_reject"
+source = "constructed; after V. Crawford and J. Sobel, Strategic information transmission, Econometrica 50(6), 1982, 1431-1451"
+citation_status = "unvalidated"
+assumptions = "the payoffs and the prior as stated; sending a message costs nothing"
+claim = "the truthful code with the matching answers is no equilibrium of the conflict game: it pays (2/3, 1), and by always sending message 0 the sender would get 1"
+scope = "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why. The certificate is of the kind for payoffs between two tables; here both tables are the same. It is a small finite game of this kind; the continuous model of the cited paper is not formalized."
+expected = "ACCEPT"
+expected_verdict = "no_equilibrium"
+game = "conflict"
+prior = ["2/3", "1/3"]
+sender = "separating"
+link = "Custodes.Games.Signaling.conflict_table"

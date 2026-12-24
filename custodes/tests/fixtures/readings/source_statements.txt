@@ -1,0 +1,48 @@
+import Custodes.Algebra.NonAbelianExamples
+import Mathlib.Algebra.Group.Action.Defs
+import Mathlib.Data.Fintype.Pi
+import Mathlib.Data.Matrix.Mul
+import Mathlib.Data.ZMod.Basic
+import Mathlib.LinearAlgebra.Matrix.Notation
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.LinearCombination
+namespace Custodes.Semiotics.Readings
+open Custodes.NonAbelian
+section General
+variable {G X : Type*} [Group G] [MulAction G X] {n : ℕ}
+def IsGlobal (N : Nerve n) (g : Fin n → Fin n → G) (ρ : Fin n → X) : Prop := ∀ e ∈ N.edges, ρ e.1 = g e.1 e.2 • ρ e.2
+def checkGlobal [DecidableEq X] (N : Nerve n) (g : Fin n → Fin n → G) (ρ : Fin n → X) : Bool := decide (∀ e ∈ N.edges, ρ e.1 = g e.1 e.2 • ρ e.2)
+theorem global_of_check [DecidableEq X] {N : Nerve n} {g : Fin n → Fin n → G} {ρ : Fin n → X} (c : checkGlobal N g ρ = true) : IsGlobal N g ρ
+theorem hol_reads {N : Nerve n} {g : Fin n → Fin n → G} {ρ : Fin n → X} (h : IsGlobal N g ρ) : ∀ (a : Fin n) (p : List (Fin n × Bool)), onEdges N a p = true → ρ a = hol g a p • ρ (endpt a p)
+theorem no_global_of_loop {N : Nerve n} {g : Fin n → Fin n → G} {a : Fin n} {p : List (Fin n × Bool)} (hp : onEdges N a p = true) (hc : endpt a p = a) (hf : ∀ x : X, hol g a p • x ≠ x) : ¬ ∃ ρ : Fin n → X, IsGlobal N g ρ
+theorem global_of_trivial {N : Nerve n} {g : Fin n → Fin n → G} (h : IsTrivial N g) (x : X) : ∃ ρ : Fin n → X, IsGlobal N g ρ
+def ofTable (t : List ((Fin n × Fin n) × G)) (i j : Fin n) : G := (t.lookup (i, j)).getD 1
+def covers (N : Nerve n) (t : List ((Fin n × Fin n) × G)) : Bool := decide (t.map Prod.fst = N.edges)
+end General
+section Scale
+open Matrix
+def scaleD0 (p : ℕ) : Matrix (Fin 3) (Fin 3) (ZMod p) := !![-1, 1, 0; -1, 0, 1; 0, -1, 1]
+theorem scale_iff (p : ℕ) (c : Fin 3 → ZMod p) : (∃ t : Fin 3 → ZMod p, scaleD0 p *ᵥ t = c) ↔ c 0 - c 1 + c 2 = 0
+theorem scale_coherent : scaleD0 5 *ᵥ ![0, 1, 3] = ![1, 3, 2]
+theorem scale_slogan : (∀ k : Fin 3, ∃ t : Fin 3 → ZMod 5, ∀ e, e ≠ k → (scaleD0 5 *ᵥ t) e = (![1, 0, 0] : Fin 3 → ZMod 5) e) ∧ ¬ ∃ t : Fin 3 → ZMod 5, scaleD0 5 *ᵥ t = ![1, 0, 0]
+theorem scale_length_matters : (∃ t : Fin 3 → ZMod 3, scaleD0 3 *ᵥ t = ![1, -1, 1]) ∧ ¬ ∃ t : Fin 3 → ZMod 5, scaleD0 5 *ᵥ t = ![1, -1, 1]
+end Scale
+section Relabelings
+open DihedralGroup Custodes.NonAbelian.Examples
+def act : DihedralGroup 3 → ZMod 3 → ZMod 3 | r k, x => x - k | sr k, x => k - x
+theorem act_one : ∀ x, act 1 x = x
+theorem act_mul : ∀ (a b : DihedralGroup 3) (x : ZMod 3), act (a * b) x = act a (act b x)
+theorem act_faithful : ∀ a b : DihedralGroup 3, (∀ x, act a x = act b x) → a = b
+theorem act_keeps : ∀ a : DihedralGroup 3, (∃ x, act a x = x) ↔ a = 1 ∨ ∃ k, a = sr k
+theorem rotation_is_offset : ∀ k x y : ZMod 3, x = act (r k) y ↔ y - x = k
+@[reducible] def relabel : MulAction (DihedralGroup 3) (ZMod 3) where smul := act one_smul := act_one mul_smul := act_mul
+attribute [local instance] relabel
+def triangle : Nerve 3 := ⟨[(0, 1), (1, 2), (0, 2)], [(0, 1, 2)]⟩
+def coherentTbl : List ((Fin 3 × Fin 3) × DihedralGroup 3) := [((0, 1), r 2), ((1, 2), sr 2), ((0, 2), sr 0)]
+def keptTbl : List ((Fin 3 × Fin 3) × DihedralGroup 3) := [((0, 1), sr 0), ((1, 2), 1), ((0, 2), 1)]
+theorem perm_coherent : covers triangle coherentTbl = true ∧ triangle.WellFormed ∧ IsCocycle triangle (ofTable coherentTbl) ∧ IsTrivial triangle (ofTable coherentTbl) ∧ IsGlobal triangle (ofTable coherentTbl) (![1, 0, 2] : Fin 3 → ZMod 3)
+theorem perm_slogan : (∀ k ∈ circle.edges, ∃ ρ : Fin 3 → ZMod 3, ∀ e ∈ circle.edges, e ≠ k → ρ e.1 = circle_g e.1 e.2 • ρ e.2) ∧ ¬ ∃ ρ : Fin 3 → ZMod 3, IsGlobal circle circle_g ρ
+theorem perm_loop_with_reading : covers circle keptTbl = true ∧ ¬ IsTrivial circle (ofTable keptTbl) ∧ ∀ ρ : Fin 3 → ZMod 3, IsGlobal circle (ofTable keptTbl) ρ ↔ ρ = ![0, 0, 0]
+end Relabelings
+end Custodes.Semiotics.Readings
+sha256 of this text with its proofs: 52cfd00708c2a4f315d42acd6361be1aa13528d684e7a26cb04e10e711aebb63

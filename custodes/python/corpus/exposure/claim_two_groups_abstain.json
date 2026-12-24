@@ -1,0 +1,54 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.mod_contrast",
+ "field": "Q",
+ "data": {
+  "n": 2,
+  "x": 1,
+  "tau": "0",
+  "strata": [
+   {
+    "d": [
+     [
+      "0",
+      "inf"
+     ],
+     [
+      "inf",
+      "0"
+     ]
+    ],
+    "pts": [
+     0
+    ],
+    "vals": [
+     "1"
+    ]
+   },
+   {
+    "d": [
+     [
+      "0",
+      "inf"
+     ],
+     [
+      "inf",
+      "0"
+     ]
+    ],
+    "pts": [
+     0
+    ],
+    "vals": [
+     "0"
+    ]
+   }
+  ],
+  "L1": "0",
+  "U1": "inf",
+  "L2": "0",
+  "U2": "inf",
+  "verdict": "abstain"
+ },
+ "sha256": "be49cd67fbbf9e2b1e8cfda515bf5b2494c45063281479f44621d2a6ee727da9"
+}

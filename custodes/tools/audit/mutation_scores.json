@@ -14,7 +14,16 @@
    "file": "python/custodes_cert/emit.py",
    "killed": 58,
    "mutants": 58,
-   "sha256": "2aed5601df0833fb177caddc9cd9ba1a9009179da2c01b3e91d3a62e34587c06",
+   "sha256": "2477057f072c471212ca9e8c7cffea8d3ae608a28f2dbf911a65fc4c1f1d9efa",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.evolution": {
+   "equivalent": 1,
+   "file": "python/custodes_cert/evolution.py",
+   "killed": 415,
+   "mutants": 416,
+   "sha256": "fadc8d2dd23d81d6b6466d5ff9e93bbfab2fd0a3f960f992afe4610ca13aa5fe",
    "survived": 0,
    "survivors": []
   },
@@ -108,6 +117,15 @@
    "survived": 0,
    "survivors": []
   },
+  "custodes_cert.specs_evolution": {
+   "equivalent": 0,
+   "file": "python/custodes_cert/specs_evolution.py",
+   "killed": 604,
+   "mutants": 604,
+   "sha256": "81f9a7df305eab7bff2a27e7c70fdf2c95bb25fcec687e623a379681bc3c0746",
+   "survived": 0,
+   "survivors": []
+  },
   "custodes_cert.voting": {
    "equivalent": 0,
    "file": "python/custodes_cert/voting.py",
@@ -128,7 +146,7 @@
   }
  },
  "schema": "custodes.mutation_scores/1",
- "source": "v0.1.9 step 0-2 (2026-12-22), commit 45882d6, mutmut 3.10.0; custodes_cert.emit measured again in step K2 (2026-12-22)",
+ "source": "v0.1.9 step 0-2 (2026-12-22), commit 45882d6, mutmut 3.10.0; custodes_cert.emit measured again in step K2 (2026-12-22); custodes_cert.emit, custodes_cert.evolution and custodes_cert.specs_evolution measured in step 13a (2026-12-23)",
  "tool": "mutmut",
  "version": "3.10.0"
 }

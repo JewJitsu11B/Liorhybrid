@@ -1,0 +1,16 @@
+# provenance for a theorem of lean/Custodes/Semiotics/Histories.lean; there is no certificate file
+family = "semiotics_histories"
+module = "lean/Custodes/Semiotics/Histories.lean"
+decl = "Custodes.Semiotics.Histories.histories_agree"
+kind = "histories"
+edges = [[0, 1], [1, 3], [0, 2], [2, 3]]
+values = ["sr0", "sr1", "r2", "r2"]
+witness = { first = [0, 1, 3], second = [0, 2, 3], loop = [0, 1, 3, 2, 0], first_product = "r1", second_product = "r1", loop_product = "1", alike = [0, 1, 2], relabeling = ["1", "sr0", "r1", "r2"] }
+order = "the relabeling of the edge (i, j) carries what stands at j into the terms of i; a product along a path is taken from left to right and carries what stands at the end of the path back to its start"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "four states; two histories, 0, 1, 3 and 0, 2, 3; one sign; the readings 0, 1, 2; the table of relabelings as stated; r k turns x into x - k, sr k turns x into k - x, modulo 3"
+claim = "the history 0, 1, 3 with the steps (sr0, sr1) and the history 0, 2, 3 with the steps (r2, r2) carry every reading alike: the products are r1 and r1, the loop 0, 1, 3, 2, 0 is 1, and the table comes from one relabeling of each state, (1, sr0, r1, r2)"
+scope = "This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it so, or why. Which history took place is not claimed, nor that a difference is an error."
+expected = "ACCEPT"
+expected_verdict = "carried_alike"

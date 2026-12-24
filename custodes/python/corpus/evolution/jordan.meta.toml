@@ -1,0 +1,8 @@
+# provenance for jordan.json (not part of the hashed certificate)
+spec_id = "Q.game_no_potential"
+source = "J. S. Jordan, Three problems in learning mixed-strategy Nash equilibria, Games and Economic Behavior 5 (1993), 368-386"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "Jordan's three-player matching pennies has no exact potential: a loop of players 0 and 1 adds up to -4"
+scope = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic. Exact potentials only, not weighted or ordinal ones; the game may still have an equilibrium."
+expected = "ACCEPT"

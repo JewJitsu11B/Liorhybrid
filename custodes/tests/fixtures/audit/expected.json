@@ -2,7 +2,7 @@
  "about": "Expected audit of tests/fixtures/audit/fake_repo (tests/test_audit_fixtures.py): each gap is one planted instance of a rule of tools/audit/feature_audit.py; each total is a counting rule's known value.",
  "totals": {
   "Families and specs": "12 specs in 5 families.",
-  "Lean library": "1 module, 11 theorems and lemmas, 0 lean_exe targets, 3 library families.",
+  "Lean library": "1 module, 11 theorems and lemmas, 0 lean_exe targets, 6 library families.",
   "Gates": "4 gates in `gates/gates.toml`, 4 planted cases.",
   "Runner": "2 steps, 3 exit code rows, 0 signing namespaces, 0 preflight checks.",
   "CLI and API": "0 subcommands, 1 api verb, 0 GUI tabs.",
@@ -16,7 +16,7 @@
   "Self-test pool and claim map": "1 count claim, 1 total claim, 0 mutants, 0 scripts not in any total.",
   "Mutation score per spec checker": "3 measured modules, 11 of 12 specs with every checker module measured; 1 family spec module not mutated (stated limit).",
   "Conditions and fault tags": "13 conditions declared for 11 specs (1 implied by others), 16 tags (2 out of scope) on 15 taggable faults.",
-  "Gaps found while auditing": "34 gaps of 25 kinds."
+  "Gaps found while auditing": "36 gaps of 25 kinds."
  },
  "gap": [
   {
@@ -60,23 +60,31 @@
    "item": "GD: no case expects `fail`"
   },
   {
-   "kind": "library family without theorems, planted faults or a scope rule",
+   "kind": "library family without theorems, planted faults, or a scope rule or a reason for none",
    "item": "`bad`: no planted fault in `python/check_orphan.py`"
   },
   {
-   "kind": "library family without theorems, planted faults or a scope rule",
+   "kind": "library family without theorems, planted faults, or a scope rule or a reason for none",
    "item": "`bad`: scope rule `no-such-rule` not in `python/custodes_cert/scope_rules.py`"
   },
   {
-   "kind": "library family without theorems, planted faults or a scope rule",
+   "kind": "library family without theorems, planted faults, or a scope rule or a reason for none",
    "item": "`bad`: theorem `absent` not found in `lean/Fake/Basic.lean`"
   },
   {
-   "kind": "library family without theorems, planted faults or a scope rule",
+   "kind": "library family without theorems, planted faults, or a scope rule or a reason for none",
+   "item": "`blank`: `no_scope_rule` states no reason"
+  },
+  {
+   "kind": "library family without theorems, planted faults, or a scope rule or a reason for none",
+   "item": "`both`: scope rule `fake-rule` and a reason for having none"
+  },
+  {
+   "kind": "library family without theorems, planted faults, or a scope rule or a reason for none",
    "item": "`empty`: no G0 case refused by `unused-rule`"
   },
   {
-   "kind": "library family without theorems, planted faults or a scope rule",
+   "kind": "library family without theorems, planted faults, or a scope rule or a reason for none",
    "item": "`empty`: no theorem declared"
   },
   {

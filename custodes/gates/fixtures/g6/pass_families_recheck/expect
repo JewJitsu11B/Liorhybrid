@@ -5,3 +5,4 @@ run_voting.py: 22/22 passed
 run_iis.py: 34/34 passed
 run_marginal.py: 2/2 passed
 run_sat.py: 2/2 passed
+run_evolution.py: 2/2 passed

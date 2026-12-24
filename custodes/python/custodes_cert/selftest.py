@@ -115,11 +115,11 @@ def _is_obj(v: object) -> TypeGuard[dict[Any, Any]]:
     return isinstance(v, dict)
 
 CERTS = Path(__file__).resolve().parent / "selftest_certs"
-N_BUNDLED = 47   # 11 linear-algebra and monoid certificates, one of each linear-programming kind and one of
+N_BUNDLED = 51   # 11 linear-algebra and monoid certificates, one of each linear-programming kind and one of
                  # each finite-game kind (v0.1.6: 14 kinds); v0.1.8.1: one of each coalition (2), moderation (2),
                  # collective-decision (7), minimal-infeasibility (1), marginal-problem (5) and Boolean (2:
                  # B.sat_unsat, the pigeonhole 4 into 3 refutation; B.arrow_base, Arrow for 2 voters and 3
-                 # alternatives) kind
+                 # alternatives) kind; v0.1.9: one of each kind of evolutionary stability (2) and exact potentials (2)
 LAYERS = ("validate", "recheck", "check")
 FAMS = ["integrity", "numeric", "type", "encoding", "shape", "schema", "semantic"]
 FAM_DESC = {
@@ -320,6 +320,8 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
              "Q.game_pure_nash": "Q.game_pareto_efficient", "Q.game_pareto_efficient": "Q.game_pure_nash",
              "Q.game_correlated": "Q.game_not_correlated", "Q.game_not_correlated": "Q.game_correlated",
              "Q.game_interval_accept": "Q.game_interval_reject", "Q.game_interval_reject": "Q.game_interval_accept",
+             "Q.game_ess": "Q.game_not_ess", "Q.game_not_ess": "Q.game_ess",
+             "Q.game_potential": "Q.game_no_potential", "Q.game_no_potential": "Q.game_potential",
              # v0.1.8.1 families (step 18). A pair whose data keys differ is still a change of claim: the
              # relabelled certificate must be refused, by the decoder or by the kernel.
              "Q.coop_core_member": "Q.coop_core_empty", "Q.coop_core_empty": "Q.coop_core_member",
@@ -523,6 +525,16 @@ _STILL_TRUE_ALL: list[tuple[str, str, str | None]] = [
     ("sat_unsat", "cnf: drop last column", "every clause loses its last literal, so each is stronger: the unit clauses -1 and -2 already falsify the row 1 or 2"),
     ("sat_unsat", "cnf: extra row", "the added row repeats a clause of the formula: the same constraints, still unsatisfiable"),
     ("sat_unsat", "cnf: ragged", "the row 1 or 2 or 3 becomes 1 or 2, a stronger clause: still unsatisfiable"),
+    # Evolutionary stability and exact potentials (v0.1.9 stage 2, step 4c). Each entry was accepted by the Lean kernel and
+    # re-decided TRUE by python/check_evolution.py and by Z3 (tools/independent/z3_certs.py --cert). game_ess and
+    # game_potential had none. game_not_ess: A = (2,0;0,1), y = strategy 0. game_no_potential: matching pennies, the loop of
+    # players 0 and 1 from (0,0), whose gains add up to -8.
+    ("game_not_ess", "A first entry +1", "strategy 0 then earns 1 against x = (1/3,2/3), more than the 7/9 of x itself: it enters by the first condition"),
+    ("game_no_potential", "u first entry +1", "u0(0,0) = 2: the loop from (0,0) then adds up to -9"),
+    ("game_no_potential", "u last entry +1", "u1(1,1) = 0: the loop from (0,0) then adds up to -7"),
+    ("game_no_potential", "u sign flip of a nonzero entry", "u0(0,0) = -1: the loop from (0,0) then adds up to -6"),
+    ("game_no_potential", "u nonzero entry halved", "u0(0,0) = 1/2: the loop from (0,0) then adds up to -15/2"),
+    ("game_no_potential", "players' payoff tables swapped", "matching pennies with the roles exchanged: the loop from (0,0) then adds up to 8"),
 ]
 STILL_TRUE = [t for t in _STILL_TRUE_ALL if t[2]]
 

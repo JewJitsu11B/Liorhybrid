@@ -26,9 +26,13 @@ v0.1.9 step 0: a registry spec with no entry in the Rust `RECHECKED` table of ru
 (`no_rust_recheck`), or an entry there naming no registered spec (`unregistered`).
 
 v0.1.9 step 0d: a document that cites an image-equality theorem of lean/Custodes/Dynamics/ImageDynamics.lean for the
-same process, dynamics, trajectory or history without a clock theorem (`image-not-dynamics`, the rule of
-custodes_cert.scope_rules, run over the same documents); a [[library_family]] (library theorems with a scope rule and
-no registry spec) whose module, theorems, planted faults, scope rule, claim or limits are missing (`library_family`).
+same process, dynamics, trajectory or history without a clock theorem (`image-not-dynamics`, a rule of
+custodes_cert.scope_rules, run over the same documents); a [[library_family]] (library theorems without a registry spec)
+whose module, theorems, planted faults, claim or limits are missing, or that has neither a scope rule nor a stated reason
+for having none, or both (`library_family`).
+
+v0.1.9 step 13a: a document that cites a theorem of Semiotics.Readings, Semiotics.Histories or Games.Signaling and speaks
+of what a sign or a message means without the denial (`structure-not-meaning`). Every rule of scope_rules.RULES is run.
 
 A [scope_texts] exclusion that is not one of KNOWN_EXCLUDES (`scope_exclude`): the exclude list cannot grow
 without a change here, reviewed with its reason.
@@ -149,17 +153,26 @@ def check_texts(files: list[Path], root: Path, rep: Report) -> None:
                  "without the reduction")
 
 
-def check_image_texts(files: list[Path], root: Path, rep: Report) -> None:
-    """The step 0d scope rule (scope_rules.image_dynamics_violations) over every document. An empty document set is
-    refused by check_texts, which reads the same files."""
-    n0 = len(rep.findings)
+# what the note says of a rule that no document breaks
+RULE_KEPT = {"image-not-dynamics": "none cites equal images as equal dynamics",
+             "structure-not-meaning": "none cites a theorem about a structure for what a sign means"}
+
+
+def check_rule_texts(files: list[Path], root: Path, rep: Report) -> None:
+    """Every rule of scope_rules.RULES over every document: all rules read one document before the next, since they share
+    the reading of it. An empty document set is refused by check_texts, which reads the same files."""
+    broken: set[str] = set()
     for p in files:
-        for v in scope_rules.image_dynamics_violations(p.read_text(encoding="utf-8", errors="replace"),
-                                                       tex=p.suffix == ".tex"):
-            rel = p.relative_to(root) if p.is_relative_to(root) else p.name
-            rep.fail(f"{v.split(':', 1)[0]}: {rel}:{v.split(':', 1)[1]}")
-    if len(rep.findings) == n0:
-        rep.note(f"image-not-dynamics: {len(files)} documents checked, none cites equal images as equal dynamics")
+        text = p.read_text(encoding="utf-8", errors="replace")
+        for rule, function in scope_rules.RULES.items():
+            found: list[str] = getattr(scope_rules, function)(text, tex=p.suffix == ".tex")
+            for v in found:
+                broken.add(rule)
+                rel = p.relative_to(root) if p.is_relative_to(root) else p.name
+                rep.fail(f"{v.split(':', 1)[0]}: {rel}:{v.split(':', 1)[1]}")
+    for rule in scope_rules.RULES:
+        if rule not in broken:
+            rep.note(f"{rule}: {len(files)} documents checked, {RULE_KEPT.get(rule, 'none breaks the rule')}")
 
 
 LEAN_COMMENT_RE = re.compile(r"/-.*?-/|--[^\n]*", re.S)
@@ -180,7 +193,8 @@ def planted_names(script: Path) -> list[str]:
 def check_library_families(decl: Table, root: Path, rep: Report) -> None:
     """Every [[library_family]]: the text of its module states each declared theorem (a text check: whether the module
     compiles is for its Lean build to show), its re-check script has planted faults, its scope rule is one of
-    scope_rules.RULES, and it states a claim and a limit. At least one family is declared for every rule, so a rule
+    scope_rules.RULES, and it states a claim and a limit. A family that no known wording overstates has `no_scope_rule`
+    with the reason in place of `scope_rule`, never beside it. At least one family is declared for every rule, so a rule
     cannot lose its declaration."""
     fams: list[Table] = decl.get("library_family", [])
     for rule in sorted(set(scope_rules.RULES) - {str(f.get("scope_rule", "")) for f in fams}):
@@ -202,15 +216,24 @@ def check_library_families(decl: Table, root: Path, rep: Report) -> None:
         faults = planted_names(script) if script.is_file() else []
         if not faults:
             rep.fail(f"library_family: {fid} has no planted fault (PLANTED of {f.get('recheck', '') or 'no script'})")
-        if str(f.get("scope_rule", "")) not in scope_rules.RULES:
+        reason: object = f.get("no_scope_rule")
+        stated = isinstance(reason, str) and any(ch.isalnum() for ch in reason)
+        if "no_scope_rule" in f:
+            if not stated:
+                rep.fail(f"library_family: {fid} has a no_scope_rule that states no reason ({reason!r})")
+            if "scope_rule" in f:
+                rep.fail(f"library_family: {fid} has the scope rule {f.get('scope_rule')!r} and a reason for having none; "
+                         "one of the two has to go")
+        elif str(f.get("scope_rule", "")) not in scope_rules.RULES:
             rep.fail(f"library_family: {fid} names the scope rule {f.get('scope_rule', '')!r}, which "
                      "custodes_cert/scope_rules.py does not define")
         limits = [x for x in f.get("limits", []) if isinstance(x, str) and x.strip()]
         if not str(f.get("claims", "")).strip() or not limits:
             rep.fail(f"library_family: {fid} states no claim or no limit")
         if len(rep.findings) == n0:
+            rule_text = f"no scope rule: {reason}" if "no_scope_rule" in f else f"scope rule {f.get('scope_rule')}"
             rep.note(f"library family {fid}: {len(names)} theorems stated (text check, no proof checked), "
-                     f"{len(faults)} planted faults, scope rule {f.get('scope_rule')}, {len(limits)} limits")
+                     f"{len(faults)} planted faults, {rule_text}, {len(limits)} limits")
 
 
 def check_tools(decl: Table, pins: Table, trusted: list[Path], rep: Report) -> None:
@@ -295,7 +318,7 @@ def gate() -> int:
     texts = ([case.parent / t for t in cfg["texts"]] if "texts" in cfg
              else _globbed(CUSTODES, list(st.get("include", [])), list(st.get("exclude", []))))
     check_texts(texts, CUSTODES, rep)
-    check_image_texts(texts, CUSTODES, rep)
+    check_rule_texts(texts, CUSTODES, rep)
     check_library_families(decl, CUSTODES, rep)
     tp: Table = decl.get("trusted_path", {})
     trusted = ([case.parent / t for t in cfg["trusted"]] if "trusted" in cfg

@@ -1,0 +1,10 @@
+# provenance for both_second_equilibrium.json (not part of the hashed certificate)
+spec_id = "Q.game_pure_nash"
+link = "Custodes.Games.Perfect.both"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "two players who choose at the same time; the payoffs as stated"
+claim = "in the game in which both players get 1 if both choose their first strategy and 0 otherwise, the pair of strategies (1, 1) is a pure equilibrium and pays (0, 0)"
+scope = "This is about the stated numbers only: a textbook or constructed instance, no result of any paper and no statement about people. It covers a general kind of claim for documents that are not yet read. Strategies are numbered from 0. A certificate of this kind says nothing about perfection: this equilibrium is not perfect, by the theorem not_perfect_both_second."
+expected = "ACCEPT"
+expected_verdict = "pure_equilibrium"

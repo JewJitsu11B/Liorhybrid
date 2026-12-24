@@ -1,0 +1,8 @@
+# provenance for matching_pennies.json (not part of the hashed certificate)
+spec_id = "Q.game_no_potential"
+source = "D. Monderer and L. S. Shapley, Potential games, Games and Economic Behavior 14 (1996), 124-143"
+citation_status = "unvalidated"
+assumptions = "the payoffs as stated"
+claim = "matching pennies has no exact potential: on the way around the four outcomes the movers' gains add up to -8"
+scope = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic. Exact potentials only, not weighted or ordinal ones; the game may still have an equilibrium."
+expected = "ACCEPT"
