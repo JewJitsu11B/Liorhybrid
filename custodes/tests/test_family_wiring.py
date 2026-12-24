@@ -79,6 +79,10 @@ def test_left_to_kernel_reclassification_is_semantic() -> None:
     assert fams["ballots: ragged (one row shortened)"] == "semantic"
     fams = {lbl: fam for fam, lbl, _c in selftest.variants(b["lp_iis"])}
     assert fams["rows: vector emptied"] == "shape"   # not left to the kernel: the decoder refuses it
+    fams = {lbl: fam for fam, lbl, _c in selftest.variants(b["img_stack"])}      # fewer weights are another chain, a stage fewer is no form
+    assert {lbl: fam for lbl, fam in fams.items() if lbl.startswith("kernel: ") and fam in ("shape", "semantic")} == {
+        "kernel: drop last row": "shape", "kernel: drop last column": "semantic", "kernel: extra row": "shape",
+        "kernel: ragged (one row shortened)": "semantic", "kernel: empty": "shape"}
 
 
 # ---------------------------------------------------------------- Z3: Q.lp_iis

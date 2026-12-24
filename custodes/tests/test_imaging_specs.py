@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 import check_imaging_specs as script  # noqa: E402
 import gen_imaging_corpus as gen  # noqa: E402
-from custodes_cert import emit, run, schema, specs, specs_imaging  # noqa: E402
+from custodes_cert import emit, imaging, run, schema, specs, specs_imaging  # noqa: E402
 
 SCRIPT = ROOT / "python" / "check_imaging_specs.py"
 CORPUS = ROOT / "python" / "corpus" / "imaging"
@@ -452,7 +452,7 @@ def test_a_wrong_value_is_left_to_the_kernel(cert: dict[str, Any], reason: str) 
 
 
 def test_a_chain_starts_exact_and_speaks_of_all_inputs_if_nothing_else_is_said() -> None:
-    stage = specs_imaging.imaging.Stage("other", "declared", Fraction(1), Fraction(2), ())
+    stage = imaging.Stage("other", "declared", Fraction(1), Fraction(2), ())
     d = specs_imaging.QImgStack.produce([stage], Fraction(0), Fraction(5))
     assert (d["d0"], d["scope"], d["U"], d["verdict"]) == ("0", "all_inputs", "1", "pass")
 

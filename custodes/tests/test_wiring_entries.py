@@ -22,8 +22,9 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "python"))
+sys.path[:0] = [str(ROOT / "python"), str(ROOT)]
 from custodes_cert import api, emit, runner, selftest  # noqa: E402
+from gates.g8_scope import Z3_FAMILIES  # noqa: E402
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -127,7 +128,9 @@ DECLARED = {
 READ: dict[str, str] = {
     "family imaging": "2810381d01b5550f",
     "step z3": "02589c1f65beaf71",
-    "step imaging": "d5c1454ee77cbea7",
+    "step imaging": "4bd8c1a47b1e70d9",
+    "page of requirements": "77ef19c63bbc40cb",
+    "planted changes of the Rust re-check": "26e8afa51a9f56fc",
     "tool imaging": "aac9ed38fb4f4da0",
     "baseline legal_pairs": "6a948a5d74d8b745",
     "baseline imaging": "0062942a807a8203",
@@ -253,6 +256,12 @@ def test_the_planted_faults_of_the_new_kinds_are_swept(z3_certs: ModuleType) -> 
     assert kinds_without_faults_in_the_sweep(kinds) == []
     for k in FAULTS_SWEPT:
         assert kinds_without_faults_in_the_sweep(without(kinds, k)) == [k]
+
+
+def test_the_sweep_and_the_gate_name_the_same_families(z3_certs: ModuleType) -> None:
+    of_kinds = set(z3_certs.FAMILY_OF.values()) | {"farkas"}      # farkas is read from two source files and has no kind of its own
+    assert set(z3_certs.FAMILIES) == Z3_FAMILIES == of_kinds and len(z3_certs.FAMILIES) == len(Z3_FAMILIES)
+    assert z3_certs.FAMILY_OF["Q.img_stack"] == z3_certs.FAMILY_OF["Q.img_grid"] == "imaging"
 
 
 # ------------------------------------------------------------------------------------------- the imports of the library
@@ -382,7 +391,12 @@ def texts() -> dict[str, object]:
     conditions = {c["spec_id"]: c for c in table("python/faults/conditions.toml")["spec"]}
     faults = table("tools/independent/fixtures/z3/faults.toml")["fault"]
     out: dict[str, object] = {f"family {f['id']}": f for f in table("gates/g8_family_scope.toml")["family"] if f["id"] == "imaging"}
-    out |= {f"step {s['id']}": [s["title"], s["description"], s["needs"], s["scope"].get("families")] for s in steps["step"] if s["id"] in ("z3", "imaging")}
+    by = {s["id"]: s for s in steps["step"]}
+    out["step z3"] = [by["z3"]["title"], by["z3"]["description"], by["z3"]["needs"], by["z3"]["scope"].get("families")]
+    out["step imaging"] = {k: v for k, v in by["imaging"].items() if k != "scope"}      # its paths are asked for by its own test
+    out["page of requirements"] = (ROOT / "docs" / "imaging" / "REQUIREMENTS.md").read_text(encoding="utf-8")      # approved by the owner as it stands
+    rust = (ROOT / "tools" / "rust_spec_sabotage.py").read_text(encoding="utf-8")
+    out["planted changes of the Rust re-check"] = re.findall(r'^    \("img_.*?\),$', rust, re.M | re.S)
     out["tool imaging"] = steps["tool"]["imaging"]
     names = ("legal_pairs", "imaging", "imaging_specs", "imaging_budget", "imaging_loops")
     out |= {f"baseline {n}": counts[f"_about_{n}"] for n in names}
