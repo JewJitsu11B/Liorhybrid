@@ -1,0 +1,15 @@
+# provenance for exposed_abstain.json (not part of the hashed certificate)
+spec_id = "Q.mod_conditional"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the observed values and the rule as stated; judgments are at least zero and have no upper end"
+claim = "Judgments of an exposed group, asked about a number of exposures at which it was not observed. At point 2 every judgment that fits lies in 3 to 5: neither a value of more than 4 nor one of less than 4 is forced."
+scope = "This is about the stated numbers and the stated rule only: it does not say that the technique works or that it does not work. The observations are constructed; that the rule holds for people is assumed and not shown. That neither answer is forced does not mean that there is no effect."
+expected = "ACCEPT"
+expected_verdict = "abstain"
+points = ["0: no exposure", "1: one exposure", "2: two exposures", "3: three exposures", "4: four exposures"]
+rule = "the judgment changes by at most 1 point per further exposure"
+rule_limit = "1 per step"
+first = ["0: 3", "4: 5"]
+asked_at = "2"
+tau = "4"

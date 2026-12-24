@@ -1,0 +1,265 @@
+# Planted faults for the evolution certificates (python/gen_evolution_corpus.py writes this file).
+# refused_by: the layers that must refuse the fault; reason_<layer>: a substring of that layer's message (schema: the
+# SchemaError text, also refused by the Rust form check; recheck: a FAIL line of python/check_evolution.py, the same reason
+# as in rust/custodes-check/src/recheck/evolution.rs; z3: REFUTED from tools/independent/z3_certs.py, which decides the claim
+# and not the witness; the kernel verdict is REJECT). tools/f0_faults.py runs every layer but Z3.
+# The conditions each fault breaks: python/faults/conditions.toml.
+
+[[fault]]
+id = "ess_x_scaled"
+file = "ess_x_scaled.json"
+spec_id = "Q.game_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "x_is_dist"
+reason_z3 = "REFUTED"
+why = "the entries of x add up to 2"
+
+[[fault]]
+id = "ess_x_negative"
+file = "ess_x_negative.json"
+spec_id = "Q.game_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "x_is_dist"
+reason_z3 = "REFUTED"
+why = "x has the entry -1; its entries add up to 1"
+
+[[fault]]
+id = "ess_better_reply_ignored"
+file = "ess_better_reply_ignored.json"
+spec_id = "Q.game_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "x_best_reply"
+reason_z3 = "REFUTED"
+why = "cooperation in the prisoner's dilemma: defection earns 5 against it, not 3"
+
+[[fault]]
+id = "ess_best_reply_omitted"
+file = "ess_best_reply_omitted.json"
+spec_id = "Q.game_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "best_replies_listed"
+reason_z3 = "REFUTED"
+why = "strategy 1 earns as much against strategy 0 and is not listed, so its direction is not tested"
+
+[[fault]]
+id = "ess_wrong_pivot"
+file = "ess_wrong_pivot.json"
+spec_id = "Q.game_ess"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "ldl_product"
+why = "the pivot 1 instead of 2: the claim is true, the factors are not those of the tangent matrix"
+
+[[fault]]
+id = "ess_factor_not_unit"
+file = "ess_factor_not_unit.json"
+spec_id = "Q.game_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "l_unit_lower"
+reason_z3 = "REFUTED"
+why = "two equal strategies: the tangent matrix (3,3;3,3) is not positive definite, and only a factor with 0 on the diagonal hides that"
+
+[[fault]]
+id = "ess_second_condition_fails"
+file = "ess_second_condition_fails.json"
+spec_id = "Q.game_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "pivots_positive"
+reason_z3 = "REFUTED"
+why = "strategy 1 earns as much against strategy 0 and more against itself: the pivot is -2"
+
+[[fault]]
+id = "ess_zero_pivot"
+file = "ess_zero_pivot.json"
+spec_id = "Q.game_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "pivots_positive"
+reason_z3 = "REFUTED"
+why = "two equal strategies: moving from one to the other costs nothing, the second pivot is 0"
+
+[[fault]]
+id = "not_ess_x_scaled"
+file = "not_ess_x_scaled.json"
+spec_id = "Q.game_not_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "x_is_dist"
+reason_z3 = "REFUTED"
+why = "the entries of x add up to 2"
+
+[[fault]]
+id = "not_ess_x_negative"
+file = "not_ess_x_negative.json"
+spec_id = "Q.game_not_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "x_is_dist"
+reason_z3 = "REFUTED"
+why = "x has the entry -1; its entries add up to 1"
+
+[[fault]]
+id = "not_ess_y_scaled"
+file = "not_ess_y_scaled.json"
+spec_id = "Q.game_not_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "y_is_dist"
+reason_z3 = "REFUTED"
+why = "defection called unstable with a y whose entries add up to 2"
+
+[[fault]]
+id = "not_ess_y_negative"
+file = "not_ess_y_negative.json"
+spec_id = "Q.game_not_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "y_is_dist"
+reason_z3 = "REFUTED"
+why = "defection called unstable with a y that has the entry -1"
+
+[[fault]]
+id = "not_ess_same_strategy"
+file = "not_ess_same_strategy.json"
+spec_id = "Q.game_not_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "y_differs"
+reason_z3 = "REFUTED"
+why = "the stable mixture called unstable with itself as the one that enters"
+
+[[fault]]
+id = "not_ess_y_loses"
+file = "not_ess_y_loses.json"
+spec_id = "Q.game_not_ess"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "y_refutes"
+reason_z3 = "REFUTED"
+why = "hawks earn as much against the stable mixture, but -1 against hawks where the mixture earns -1/2"
+
+[[fault]]
+id = "potential_one_payoff_changed"
+file = "potential_one_payoff_changed.json"
+spec_id = "Q.game_potential"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "potential_exact"
+reason_z3 = "REFUTED"
+why = "one payoff of player 0 is 4 instead of 3, so one of the four moves gains more than the potential says"
+
+[[fault]]
+id = "potential_not_a_maximizer"
+file = "potential_not_a_maximizer.json"
+spec_id = "Q.game_potential"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "p_maximizes"
+reason_z3 = "REFUTED"
+why = "both hunt stag: an equilibrium with the potential 0, below the 2 of both hunting hare"
+
+[[fault]]
+id = "no_potential_loop_closes"
+file = "no_potential_loop_closes.json"
+spec_id = "Q.game_no_potential"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "loop_sum_nonzero"
+reason_z3 = "REFUTED"
+why = "the stag hunt has a potential: every loop adds up to 0"
+
+[[fault]]
+id = "no_potential_one_player"
+file = "no_potential_one_player.json"
+spec_id = "Q.game_no_potential"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "loop_sum_nonzero"
+why = "a loop of one player adds up to 0 in every game: the claim is true, the loop is no witness"
+
+[[fault]]
+id = "ess_decimal"
+file = "ess_decimal.json"
+spec_id = "Q.game_ess"
+refused_by = ["schema", "recheck"]
+reason_schema = "not a canonical rational string"
+reason_recheck = "malformed"
+why = "a decimal instead of the fraction 1/2"
+
+[[fault]]
+id = "ess_row_missing"
+file = "ess_row_missing.json"
+spec_id = "Q.game_ess"
+refused_by = ["schema", "recheck"]
+reason_schema = "A must be 1 rows of 1 entries"
+reason_recheck = "malformed"
+why = "a table with one row and two columns"
+
+[[fault]]
+id = "ess_best_replies_unordered"
+file = "ess_best_replies_unordered.json"
+spec_id = "Q.game_ess"
+refused_by = ["schema", "recheck"]
+reason_schema = "B must be strictly increasing"
+reason_recheck = "malformed"
+why = "the best replies not in increasing order"
+
+[[fault]]
+id = "not_ess_not_reduced"
+file = "not_ess_not_reduced.json"
+spec_id = "Q.game_not_ess"
+refused_by = ["schema", "recheck"]
+reason_schema = "rational not in lowest terms"
+reason_recheck = "malformed"
+why = "1/2 written as 2/4"
+
+[[fault]]
+id = "not_ess_mixture_short"
+file = "not_ess_mixture_short.json"
+spec_id = "Q.game_not_ess"
+refused_by = ["schema", "recheck"]
+reason_schema = "y must be a list of 2 entries"
+reason_recheck = "malformed"
+why = "two strategies and a mixture of one"
+
+[[fault]]
+id = "potential_decimal"
+file = "potential_decimal.json"
+spec_id = "Q.game_potential"
+refused_by = ["schema", "recheck"]
+reason_schema = "not a canonical rational string"
+reason_recheck = "malformed"
+why = "a decimal instead of the whole number 2"
+
+[[fault]]
+id = "potential_table_short"
+file = "potential_table_short.json"
+spec_id = "Q.game_potential"
+refused_by = ["schema", "recheck"]
+reason_schema = "pot must be a list of 4 entries"
+reason_recheck = "malformed"
+why = "four profiles and three values"
+
+[[fault]]
+id = "potential_strategy_out_of_range"
+file = "potential_strategy_out_of_range.json"
+spec_id = "Q.game_potential"
+refused_by = ["schema", "recheck"]
+reason_schema = "p[1] must be an integer in [0, 2)"
+reason_recheck = "malformed"
+why = "strategy 2 of a player who has 0 and 1"
+
+[[fault]]
+id = "no_potential_not_reduced"
+file = "no_potential_not_reduced.json"
+spec_id = "Q.game_no_potential"
+refused_by = ["schema", "recheck"]
+reason_schema = "rational not in lowest terms"
+reason_recheck = "malformed"
+why = "1 written as 2/2"
+
+[[fault]]
+id = "no_potential_table_short"
+file = "no_potential_table_short.json"
+spec_id = "Q.game_no_potential"
+refused_by = ["schema", "recheck"]
+reason_schema = "expected 4 columns"
+reason_recheck = "malformed"
+why = "four profiles and three payoffs for each player"
+
+[[fault]]
+id = "no_potential_player_out_of_range"
+file = "no_potential_player_out_of_range.json"
+spec_id = "Q.game_no_potential"
+refused_by = ["schema", "recheck"]
+reason_schema = "j must be an integer in [0, 2)"
+reason_recheck = "malformed"
+why = "player 2 in a game of players 0 and 1"

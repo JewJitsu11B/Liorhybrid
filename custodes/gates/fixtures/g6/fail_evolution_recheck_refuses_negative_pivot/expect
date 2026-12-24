@@ -1,0 +1,2 @@
+fail
+FAIL: evolution certificate bad.json: pivots_positive: a pivot is -2

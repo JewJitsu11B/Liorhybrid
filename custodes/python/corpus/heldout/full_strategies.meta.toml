@@ -1,0 +1,12 @@
+# provenance for a theorem of lean/Custodes/Games/Repeated.lean; there is no certificate file
+decl = "Custodes.Games.Repeated.full_equilibrium"
+module = "lean/Custodes/Games/Repeated.lean"
+family = "games_repeated"
+plans = ["1 1 1", "1 1 1"]
+source = "constructed; the prisoner's dilemma with the textbook payoffs 5, 3, 1 and 0, played twice"
+citation_status = "constructed"
+assumptions = "both players know both first acts before the second round, and the payoffs of the two rounds are added"
+claim = "in the prisoner's dilemma played twice, with a second act that may look at both first acts, each player has 32 full strategies, and a pair of them is an equilibrium exactly when both follow plan 7, which 16 of the 1024 pairs do (plan 7: defect first, defect after cooperation, defect after defection)"
+scope = "This is about the stated numbers only: a textbook or constructed instance, no result of any paper and no statement about people. It covers a general kind of claim for documents that are not yet read. Two rounds and pure strategies only; nothing about more rounds, an end that is not known, or later payoffs that count less."
+expected = "ACCEPT"
+expected_verdict = "only_equilibrium"

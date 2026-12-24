@@ -1,0 +1,13 @@
+# provenance for common_separating_efficient.json (not part of the hashed certificate)
+spec_id = "Q.game_pareto_efficient"
+source = "constructed; the kind of game is that of D. Lewis, Convention, 1969"
+citation_status = "unvalidated"
+assumptions = "the payoffs and the prior as stated; sending a message costs nothing"
+claim = "no pair of pure strategies of the common game is at least as good for both players and better for one than the truthful code with the matching answers, which pays (1, 1)"
+scope = "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why. Pure strategies only; mixed ones are not compared."
+expected = "ACCEPT"
+expected_verdict = "efficient"
+game = "common"
+prior = ["2/3", "1/3"]
+sender = "separating"
+link = "Custodes.Games.Signaling.common_table"

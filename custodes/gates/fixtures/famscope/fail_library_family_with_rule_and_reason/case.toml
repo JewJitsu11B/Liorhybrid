@@ -1,0 +1,3 @@
+[famscope]
+declarations = "decl.toml"
+texts = ["paper.md"]

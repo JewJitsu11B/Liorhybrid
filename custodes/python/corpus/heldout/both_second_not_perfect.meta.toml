@@ -1,0 +1,14 @@
+# provenance for a theorem of lean/Custodes/Games/Perfect.lean; there is no certificate file
+decl = "Custodes.Games.Perfect.not_perfect_both_second"
+module = "lean/Custodes/Games/Perfect.lean"
+family = "games_perfect"
+game = "Custodes.Games.Perfect.both"
+profile = ["0 1", "0 1"]
+dominator = "1 0"
+source = "constructed; the notion of a perfect equilibrium is that of R. Selten, Reexamination of the perfectness concept for equilibrium points in extensive games, International Journal of Game Theory 4, 1975, 25-55"
+citation_status = "unvalidated"
+assumptions = "two players who choose at the same time; the payoffs as stated"
+claim = "in the game in which both players get 1 if both choose their first strategy and 0 otherwise, the profile (0, 1), (0, 1) is an equilibrium and is not perfect: against the strategies of player 1 the part of player 0 earns (0, 0), and the mixture (1, 0) earns (1, 0)"
+scope = "This is about the stated numbers only: a textbook or constructed instance, no result of any paper and no statement about people. It covers a general kind of claim for documents that are not yet read. A strategy that no mixture strictly dominates can still be part of such an equilibrium, by the theorem undominated_is_not_enough."
+expected = "ACCEPT"
+expected_verdict = "not_perfect"

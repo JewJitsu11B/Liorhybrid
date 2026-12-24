@@ -1,0 +1,11 @@
+# provenance for shortest_path_unreachable.json (not part of the hashed certificate)
+spec_id = "Q.lp_unbounded"
+link = "Custodes.LP.ShortestPath.cut_program"
+edges = ["0 1 1", "0 2 4", "1 2 2"]
+source = "constructed"
+citation_status = "constructed"
+assumptions = "an edge is written as start, end, length; no length is negative; a walk may use an edge more than once"
+claim = "the potential of node 3 in the program of the graph with 3 edges has no upper bound, and no walk leads from node 0 to node 3"
+scope = "This is about the stated numbers only: a textbook or constructed instance, no result of any paper and no statement about people. It covers a general kind of claim for documents that are not yet read. One target node only."
+expected = "ACCEPT"
+expected_verdict = "unreachable"

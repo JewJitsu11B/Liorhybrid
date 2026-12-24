@@ -1,0 +1,16 @@
+# provenance for a theorem of lean/Custodes/Semiotics/Readings.lean; there is no certificate file
+family = "semiotics_readings"
+module = "lean/Custodes/Semiotics/Readings.lean"
+decl = "Custodes.Semiotics.Readings.perm_coherent"
+kind = "relabeling"
+edges = [[0, 1], [1, 2], [0, 2]]
+values = ["r2", "sr2", "sr0"]
+witness = { relabeling = ["1", "r1", "sr0"], reading = [1, 0, 2] }
+order = "the relabeling of the edge (i, j) carries what stands at j into the terms of i; a product along a path is taken from left to right and carries what stands at the end of the path back to its start"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "three communities; one sign; the readings 0, 1, 2; the table of relabelings as stated; r k turns x into x - k, sr k turns x into k - x, modulo 3"
+claim = "the relabelings (r2, sr2, sr0) on the overlaps 01, 12, 02 come from one relabeling of each community, (1, r1, sr0), and (1, 0, 2) is a global reading"
+scope = "This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it so, or why. It is not claimed that this relabeling or this reading is the only one."
+expected = "ACCEPT"
+expected_verdict = "one_reading_exists"

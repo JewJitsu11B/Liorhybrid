@@ -1,0 +1,13 @@
+# provenance for conflict_pooling_efficient.json (not part of the hashed certificate)
+spec_id = "Q.game_pareto_efficient"
+source = "constructed; after V. Crawford and J. Sobel, Strategic information transmission, Econometrica 50(6), 1982, 1431-1451"
+citation_status = "unvalidated"
+assumptions = "the payoffs and the prior as stated; sending a message costs nothing"
+claim = "no pair of pure strategies of the conflict game is at least as good for both players and better for one than always message 0 with always act 0, which pays (1, 2/3)"
+scope = "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why. Pure strategies only; that the outcome is fair to the receiver is not claimed. It is a small finite game of this kind; the continuous model of the cited paper is not formalized."
+expected = "ACCEPT"
+expected_verdict = "efficient"
+game = "conflict"
+prior = ["2/3", "1/3"]
+sender = "pooling"
+link = "Custodes.Games.Signaling.conflict_table"

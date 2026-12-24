@@ -1,0 +1,11 @@
+[famcheck]
+real = "Custodes.Games.checkESS"
+checker = "Custodes.Games.checkESS"
+
+[[cert]]
+file = "certs/ess_second_condition_fails.json"
+expect = "refuse"
+
+[[cert]]
+file = "certs/hawk_dove_mixed.json"
+expect = "accept"

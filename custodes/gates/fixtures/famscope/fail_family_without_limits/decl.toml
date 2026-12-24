@@ -237,6 +237,30 @@ limits = [
   "IIA is encoded over every pair of profiles only (decision 1); the CNF's meaning is certified by arrowCNF_sound in Lean, never by a Python encoder (decision 2)",
 ]
 
+# ---- Evolutionary stability and exact potentials (v0.1.9 stage 2, step 4c). Wording: BRIEF_4c of the plan, from
+# Evolution.lean and Potential.lean. No prefix: Q.game_ess is none of Q.game_not_ess, Q.game_potential none of
+# Q.game_no_potential.
+
+[[family]]
+id = "evolutionary_stability"
+specs = ["Q.game_ess", "Q.game_not_ess"]
+z3 = "games"
+claims = "The stated mixture of the stated symmetric game is, or is not, evolutionarily stable: every other mixture earns less against it, or the same against it and less against itself."
+limits = [
+  "a missing certificate does not mean that the mixture is not stable",
+  "two players drawn from one large population; nothing about dynamics, about several populations or about how payoffs were found",
+]
+
+[[family]]
+id = "exact_potential"
+specs = ["Q.game_potential", "Q.game_no_potential"]
+z3 = "games"
+claims = "The stated game has the stated exact potential, whose stated maximizer is a pure equilibrium; or it has no exact potential."
+limits = [
+  "exact potentials only, not weighted or ordinal ones",
+  "the maximizer need not be the best equilibrium for the players",
+]
+
 # ---- Library families (v0.1.9 step 0d): theorems of the Lean library with a scope rule and no registry spec, since no
 # finite certificate states them. famscope_check.py (check_library_families) holds each declared theorem to the text of
 # the module (it checks no proof), the planted faults to the re-check script and the rule to
@@ -256,7 +280,86 @@ limits = [
   "the rule reads one paragraph at a time and a fixed list of phrases; it is a floor, not a proof about a document",
 ]
 
-# Documents the scope rules (arrow-base-scope, image-not-dynamics) read: what the project publishes. The plans are working notes (one of
+[[library_family]]
+id = "semiotics_readings"
+module = "lean/Custodes/Semiotics/Readings.lean"
+theorems = ["hol_reads", "no_global_of_loop", "global_of_trivial", "scale_iff", "perm_slogan", "perm_loop_with_reading"]
+recheck = "python/check_readings.py"
+scope_rule = "structure-not-meaning"
+claims = "A global reading assigns every community a reading so that the relabeling of every overlap carries the one into the other. The relabeling of a loop then fixes the reading at its start, so a loop whose relabeling moves every reading excludes a global reading, and a trivial table has one. Offsets on the overlaps 01, 02, 12 of a cyclic scale come from positions exactly when c01 - c02 + c12 = 0. For one stated table of relabelings of three readings any two overlaps have a common reading and all three have none; for another, which is not trivial, there is exactly one."
+limits = [
+  "This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it so, or why (structure-not-meaning)",
+  "three readings and at most four communities in the examples",
+]
+
+[[library_family]]
+id = "semiotics_histories"
+module = "lean/Custodes/Semiotics/Histories.lean"
+theorems = ["hol_loop", "agree_iff_loop_one", "alike_iff", "same_steps_other_order", "histories_one_reading"]
+recheck = "python/check_histories.py"
+scope_rule = "structure-not-meaning"
+claims = "For two paths with the same start and the same end, the relabeling of the loop that follows the first and returns along the second is the product of the first times the inverse of the product of the second; the two products are equal exactly when the loop is 1, and a reading is carried alike exactly when the loop fixes what the second path makes of it. For one stated table on four communities the two paths take the same two relabelings in opposite order and carry no reading alike; for another they carry exactly one alike."
+limits = [
+  "This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it so, or why (structure-not-meaning)",
+  "three readings and at most four communities in the examples",
+]
+
+[[library_family]]
+id = "semiotics_signaling"
+module = "lean/Custodes/Games/Signaling.lean"
+theorems = ["pooling_exists", "state_free_sender_unheard", "common_table", "conflict_table", "common_equilibria", "conflict_no_separating", "deception_gain", "babbling_says_nothing"]
+recheck = "python/check_signaling.py"
+scope_rule = "structure-not-meaning"
+claims = "Every game with messages has an equilibrium in which the message says nothing. If the sender's payoff depends on the act alone, no two acts pay the sender the same and both states are possible, then the receiver answers the two messages alike in every pure equilibrium whose sender separates the states. For two stated games with two states, two messages and two acts the payoff tables of the certificates are the expected payoffs of the game; with common interest the truthful code is an equilibrium, and with a sender who wants one act whatever is true no pure equilibrium separates the states."
+limits = [
+  "it does not say what a message means, that any speaker plays the stated game so, or why (structure-not-meaning)",
+  "pure strategies, except one stated mixture; mixed equilibria that tell the state in part are not classified",
+  "two messages that cost nothing; two states and two acts in the two stated games",
+  "payoffs and prior are constructed; the continuous model of V. Crawford and J. Sobel is not formalized",
+]
+
+[[library_family]]
+id = "shortest_path"
+module = "lean/Custodes/Optimization/ShortestPath.lean"
+theorems = ["le_walk", "shortest_of_optimal", "unreachable_of_unbounded", "shortest", "no_way"]
+recheck = "python/check_heldout.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "Along a walk in a graph no feasible potential of its linear program grows by more than the length of the walk. So a certificate that the program has the optimal value v shows that every walk from the start to the target has length at least v, and a certificate that the program is unbounded shows that no walk leads there. In one graph with four nodes and five edges the edges 0, 2, 4 are a shortest walk to node 3, of length 6; without the last two edges no walk leads to node 3."
+limits = [
+  "it is about the stated numbers only: a constructed graph, no result of any paper",
+  "one start and one target; that a walk of the optimal length exists is shown by a walk that is given, not by the program",
+  "potentials are at least 0; with a negative length a certificate can be missing",
+  "Z3 decides the optimal value of a program and does not read the potentials; check_lp.py, check_heldout.py and the kernel do",
+]
+
+[[library_family]]
+id = "games_perfect"
+module = "lean/Custodes/Games/Perfect.lean"
+theorems = ["perfect_of_tau", "not_perfect_of_dominated", "perfect_both_first", "not_perfect_both_second", "support_is_not_enough"]
+recheck = "python/check_heldout.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "For two players, an equilibrium whose parts are best replies to one profile without a zero is perfect in the sense of R. Selten. For any number of players, an equilibrium is not perfect if another mixture weakly dominates the part of one player. In the game in which both players get 1 if both choose their first strategy and 0 otherwise, both first strategies are a perfect equilibrium, and both second strategies are an equilibrium that is not perfect. In a second game no strategy that is used is weakly dominated, and the equilibrium is still not perfect, because the mixture of them is."
+limits = [
+  "it is about the stated numbers only: constructed games, no result of any paper and no statement about people",
+  "one completely mixed profile is enough for two players only; for three it is not",
+  "games in which both players choose at the same time; moves that follow each other are not covered",
+  "that every undominated equilibrium of two players is perfect is neither used nor claimed; the witness is given, not searched for",
+  "there is no kind of certificate for perfection, so the self-test and the attack catalog do not cover it",
+]
+
+[[library_family]]
+id = "games_repeated"
+module = "lean/Custodes/Games/Repeated.lean"
+theorems = ["repeated_table", "defection_only", "history_matters", "full_equilibrium"]
+recheck = "python/check_heldout.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "The table of 8 x 8 payoffs in the certificates is that of the prisoner's dilemma with the payoffs 5, 3, 1 and 0 played twice, when the second act may answer the first act of the other. The only pure equilibrium is defection in both rounds, whatever was seen, also among the 32 full strategies whose second act may look at both first acts. A table that drops the memory pays something else and still has that equilibrium, so a certificate of the equilibrium does not show that its table is the right one."
+limits = [
+  "it is about the stated numbers only: a textbook game, no result of any paper and no statement about people",
+  "two rounds and pure strategies; nothing about more rounds, an end that the players do not know, or later payoffs that count less",
+]
+
+# Documents the scope rules (arrow-base-scope, image-not-dynamics, structure-not-meaning) read: what the project publishes. The plans are working notes (one of
 # them states the rule itself) and the deprecated manuals are frozen; fixtures plant their own texts.
 [scope_texts]
 include = ["*.md", "docs/**/*.md", "docs/**/*.tex"]

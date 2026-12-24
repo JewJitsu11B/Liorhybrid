@@ -1,0 +1,294 @@
+"""The entries that wire a new part into the shared lists (v0.1.9 step 13a): the families that `api search --family` offers, the corpus
+folders that the Z3 sweep reads, the imports of lean/Custodes.lean, and the files that a step names in its scope. An entry that is
+missing there makes a run smaller and leaves it green, so each is asked for here by name.
+
+A later part adds its rows to FAMILIES, SWEPT, IMPORTED and SCOPES. Beside the rows, the families, folders and modules are read from
+the tree, so that a new one without its entry is noticed as well. Only the lists are read: no Lean runs, and no certificate is
+decided. The list of folders stands in tools/independent/z3_certs.py, which imports z3, so z3 has to be installed.
+
+Each check is a function over the list it reads, and is tried here on that list with one entry taken out, for every row."""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import re
+import sys
+from collections.abc import Collection, Iterable, Iterator
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+from custodes_cert import api, runner  # noqa: E402
+
+if sys.version_info >= (3, 11):
+    import tomllib
+
+    def toml_loads(text: str) -> dict[str, Any]:
+        return tomllib.loads(text)
+else:   # the type target is 3.10 (pyproject); the suite itself runs on 3.14t
+    def toml_loads(text: str) -> dict[str, Any]:
+        raise RuntimeError("needs Python 3.11+ (tomllib)")
+
+CORPUS = ROOT / "python" / "corpus"
+LEAN = ROOT / "lean"
+
+# the choices of `api search --family` that a part brings; F2-evo is a family of certificate kinds, the others are library families
+FAMILIES = ("semiotics_readings", "semiotics_histories", "semiotics_signaling", "F2-evo", "shortest_path",
+            "games_perfect", "games_repeated")
+# folders of python/corpus whose certificates the Z3 sweep decides
+SWEPT = ("signaling", "heldout", "evolution", "exposure")
+# certificate kinds whose planted faults (python/faults) the Z3 sweep decides as well
+FAULTS_SWEPT = ("Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential")
+# modules that lean/Custodes.lean imports itself
+IMPORTED = ("Custodes.Semiotics.Readings", "Custodes.Semiotics.Histories", "Custodes.Games.Signaling",
+            "Custodes.Games.Evolution", "Custodes.Games.Potential", "Custodes.Optimization.ShortestPath", "Custodes.Games.Perfect", "Custodes.Games.Repeated")
+# step of steps.toml -> paths of its scope
+SCOPES: dict[str, tuple[str, ...]] = {
+    "z3": (
+        "python/corpus/signaling/*.json", "python/corpus/heldout/*.json", "python/corpus/evolution/*.json", "python/corpus/exposure/*.json",
+        "python/custodes_cert/selftest_certs/game_ess.json", "python/custodes_cert/selftest_certs/game_not_ess.json",
+        "python/custodes_cert/selftest_certs/game_potential.json", "python/custodes_cert/selftest_certs/game_no_potential.json",
+    ),
+    "pytest_scripts": (
+        "python/corpus/readings/*.meta.toml", "python/corpus/histories/*.meta.toml",
+        "python/corpus/signaling/*.json", "python/corpus/signaling/*.meta.toml",
+        "python/gen_readings.py", "python/gen_histories.py", "python/gen_signaling_corpus.py",
+        "python/corpus/evolution/*", "python/faults/evolution/*", "python/gen_evolution_corpus.py",
+        "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml", "python/gen_heldout_corpus.py",
+        "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml", "python/gen_exposure_corpus.py",
+    ),
+    "pytest_lean": (
+        "lean/Custodes/Semiotics/Readings.lean", "lean/Custodes/Semiotics/Histories.lean", "lean/Custodes/Games/Signaling.lean",
+        "lean/Custodes/Algebra/NonAbelian.lean", "lean/Custodes/Algebra/NonAbelianExamples.lean",
+        "tests/fixtures/readings/*.txt", "tests/fixtures/histories/*.txt", "tests/fixtures/signaling/*.txt",
+        "python/check_readings.py", "python/check_histories.py", "python/check_signaling.py",
+        "python/gen_readings.py", "python/gen_histories.py", "python/gen_signaling_corpus.py",
+        "python/corpus/readings/*.meta.toml", "python/corpus/histories/*.meta.toml",
+        "python/corpus/signaling/*.json", "python/corpus/signaling/*.meta.toml",
+        "lean/Custodes/Games/Evolution.lean", "lean/Custodes/Games/Potential.lean", "tests/fixtures/evolution/*",
+        "python/check_evolution.py", "python/gen_evolution_corpus.py", "python/corpus/evolution/*", "python/faults/evolution/*",
+        "lean/Custodes/Optimization/ShortestPath.lean", "lean/Custodes/Games/Perfect.lean", "lean/Custodes/Games/Repeated.lean",
+        "tests/fixtures/heldout/*.txt", "python/check_heldout.py", "python/gen_heldout_corpus.py",
+        "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml",
+        "python/check_exposure.py", "python/gen_exposure_corpus.py", "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml",
+    ),
+    "beartype": ("python/gen_readings.py", "python/check_evolution.py", "python/gen_evolution_corpus.py",
+                 "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py"),
+    "mutmut": ("python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py"),
+}
+# family of certificate kinds -> the modules whose planted changes the audit counts for it (tools/audit/checker_modules.toml)
+CHECKERS = {"F2-evo": ["custodes_cert.evolution", "custodes_cert.specs_evolution"]}
+# library family -> hash of its whole entry in gates/g8_family_scope.toml: its module, theorems, claim, limits and reason. No other
+# check reads the words of a claim or a limit. If only a hash differs here, read the entry against its module before the new one is put in
+DECLARED = {
+    "image_dynamics": "a326e4d88584d812",
+    "semiotics_readings": "800f571b10d5d584",
+    "semiotics_histories": "a797a1e7a67ee67e",
+    "semiotics_signaling": "eaa0106763d4fdf5",
+    "shortest_path": "0b8f53caaf7f685c",
+    "games_perfect": "6e2566eaa2a372b5",
+    "games_repeated": "db70c24ac2b951be",
+}
+SCOPE_ROWS = [(step, path) for step, paths in SCOPES.items() for path in paths]
+
+
+def without(entries: Iterable[str], gone: str) -> list[str]:
+    left = list(entries)
+    left.remove(gone)
+    return left
+
+
+# ------------------------------------------------------------------------------------------- api search --family
+
+def family_of(sidecar: dict[str, str]) -> str:
+    """Named in the sidecar of a library family, given by the kind for a certificate."""
+    return sidecar.get("family") or api.family(sidecar.get("spec_id", ""))
+
+
+def families_not_offered(offered: Collection[str]) -> list[str]:
+    """Families of the table, and those of the corpus as `search` reads them, that are no choice."""
+    sides = [c["sidecar"] for c in api.corpus_entries()]
+    used = {family_of(s) for s in sides}
+    return sorted((used | set(FAMILIES)) - set(offered))
+
+
+def test_every_family_of_the_corpus_is_a_choice_of_search() -> None:
+    assert families_not_offered(api.FAMILIES) == []
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_a_family_that_is_no_choice_is_noticed(family: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    word = {"F2-evo": "game"}.get(family, family)       # a word that stands in the sidecars
+    argv = ["search", word, "--kind", "corpus", "--family", family]
+    found = api.dispatch(argv)["data"]["results"]
+    assert found and {family_of(h["sidecar"]) for h in found} == {family}
+    less = without(api.FAMILIES, family)
+    assert families_not_offered(less) == [family]
+    monkeypatch.setattr(api, "FAMILIES", tuple(less))
+    assert api.main(argv) == 2 and "invalid choice" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------------------------------- the folders of the Z3 sweep
+
+@pytest.fixture(name="z3_certs", scope="module")
+def _z3_certs() -> Iterator[ModuleType]:
+    """tools/independent/z3_certs.py, which imports z3 itself; none of its workers is started here."""
+    name = "z3_certs_wiring_entries"
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / "independent" / "z3_certs.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    try:
+        spec.loader.exec_module(mod)
+        yield mod
+    finally:
+        sys.modules.pop(name, None)
+
+
+def folders_not_swept(dirs: Iterable[Path]) -> list[str]:
+    """Folders of the table, and those of the corpus that hold a certificate, that the sweep does not read."""
+    return sorted(({p.parent.name for p in CORPUS.glob("*/*.json")} | set(SWEPT)) - {d.name for d in dirs if d.parent == CORPUS})
+
+
+def test_every_corpus_folder_with_certificates_is_swept(z3_certs: ModuleType) -> None:
+    assert folders_not_swept(z3_certs.CERT_DIRS) == []
+
+
+@pytest.mark.parametrize("folder", SWEPT)
+def test_a_folder_that_is_not_swept_is_noticed(folder: str, z3_certs: ModuleType) -> None:
+    assert list((CORPUS / folder).glob("*.json"))
+    assert folders_not_swept([d for d in z3_certs.CERT_DIRS if d != CORPUS / folder]) == [folder]
+
+
+def kinds_without_faults_in_the_sweep(kinds: Collection[str]) -> list[str]:
+    return [k for k in FAULTS_SWEPT if k not in kinds]
+
+
+def test_the_planted_faults_of_the_new_kinds_are_swept(z3_certs: ModuleType) -> None:
+    """A kind that is missing there loses its faults without a word: the sweep counts fewer and still ends with 0."""
+    kinds = z3_certs.EXTERNAL_FAULT_SPECS
+    assert kinds_without_faults_in_the_sweep(kinds) == []
+    for k in FAULTS_SWEPT:
+        assert kinds_without_faults_in_the_sweep(without(kinds, k)) == [k]
+
+
+# ------------------------------------------------------------------------------------------- the imports of the library
+
+def imports(text: str) -> list[str]:
+    return re.findall(r"^import (Custodes\.\S+)$", text, re.MULTILINE)
+
+
+def library() -> dict[str, str]:
+    """Every module file below lean/Custodes, read from the folder: its name and its text."""
+    return {".".join(p.relative_to(LEAN).with_suffix("").parts): p.read_text(encoding="utf-8")
+            for p in (LEAN / "Custodes").rglob("*.lean") if "_sabotage_tmp" not in p.name}
+
+
+def modules_not_imported(root: str, files: dict[str, str]) -> list[str]:
+    """Modules that `root` does not import itself. The parts of an imported module, which lie in the folder of its name and are
+    reached from it (Topology.CP2.Deg0 from Topology.CP2), need no line of their own; any other module does, also when a second
+    module imports it."""
+    direct = imports(root)
+    reached = set(direct)
+    for top in direct:
+        todo = [top]
+        while todo:
+            new = [m for m in imports(files.get(todo.pop(), "")) if m.startswith(f"{top}.") and m not in reached]
+            reached.update(new)
+            todo += new
+    return sorted((set(files) | set(IMPORTED)) - reached)
+
+
+def test_the_library_imports_every_module_of_its_folder() -> None:
+    root, files = (LEAN / "Custodes.lean").read_text(encoding="utf-8"), library()
+    lines = root.split()[1::2]
+    assert root == "".join(f"import {m}\n" for m in lines), "a line of lean/Custodes.lean is no import"
+    assert len(lines) == len(set(lines)) and set(imports(root)) <= set(files)
+    assert modules_not_imported(root, files) == []
+
+
+def test_a_module_without_its_import_is_noticed() -> None:
+    root, files = (LEAN / "Custodes.lean").read_text(encoding="utf-8"), library()
+    direct = imports(root)
+    assert set(IMPORTED) <= set(direct)
+    for m in direct:
+        assert m in modules_not_imported(root.replace(f"import {m}\n", ""), files), m
+    assert modules_not_imported(root, {**files, "Custodes.Games.Planted": ""}) == ["Custodes.Games.Planted"]
+    assert modules_not_imported(root, {**files, "Custodes.Topology.CP2.Planted": ""}) == ["Custodes.Topology.CP2.Planted"]
+
+
+# ------------------------------------------------------------------------------------------- the scopes of the steps
+
+def scope_paths() -> dict[str, list[str]]:
+    return {s.id: list((s.scope or {}).get("paths", [])) for s in runner.load_registry(ROOT).steps}
+
+
+def not_in_scope(paths: dict[str, list[str]]) -> list[tuple[str, str]]:
+    return [(step, path) for step, path in SCOPE_ROWS if path not in paths.get(step, [])]
+
+
+def test_the_steps_name_the_files_of_the_new_parts() -> None:
+    assert not_in_scope(scope_paths()) == []
+
+
+@pytest.mark.parametrize("step,path", SCOPE_ROWS)
+def test_a_path_taken_out_of_a_scope_is_noticed(step: str, path: str) -> None:
+    assert list(ROOT.glob(path)), f"{path} matches no file"
+    paths = scope_paths()
+    assert not_in_scope({**paths, step: without(paths[step], path)}) == [(step, path)]
+
+
+# ------------------------------------------------------------------------------------------- the planted changes of the checkers
+
+def changed_and_scoped(only: Iterable[str], paths: Iterable[str]) -> tuple[list[str], list[str]]:
+    """The modules that the step `mutmut` changes one line at a time, by its --only list, and those that its scope names."""
+    scoped = [p.removeprefix("python/").removesuffix(".py").replace("/", ".") for p in paths]
+    return sorted(g.removesuffix(".*") for g in only), sorted(scoped)
+
+
+def test_every_module_in_the_scope_of_the_mutation_step_is_changed() -> None:
+    command = next(s.command for s in runner.load_registry(ROOT).steps if s.id == "mutmut")
+    only, paths = command[command.index("--only") + 1:], scope_paths()["mutmut"]
+    changed, scoped = changed_and_scoped(only, paths)
+    assert changed == scoped
+    for g in only:
+        changed, scoped = changed_and_scoped(without(only, g), paths)
+        assert changed != scoped, g
+
+
+def checkers_not_declared(table: dict[str, list[str]]) -> list[str]:
+    return [f for f, modules in CHECKERS.items() if table.get(f) != modules]
+
+
+def test_the_checkers_of_the_new_kinds_are_declared() -> None:
+    table = toml_loads((ROOT / "tools" / "audit" / "checker_modules.toml").read_text(encoding="utf-8"))["family"]
+    assert checkers_not_declared(table) == []
+    for f, modules in CHECKERS.items():
+        assert checkers_not_declared({k: v for k, v in table.items() if k != f}) == [f]
+        assert all(checkers_not_declared({**table, f: without(modules, m)}) == [f] for m in modules)
+
+
+# ------------------------------------------------------------------------------------------- the declarations of the library families
+
+def declared_otherwise(entries: list[dict[str, Any]]) -> list[str]:
+    """Families whose entry is not the one of the table, is missing, or is not in the table; and those that stand there twice."""
+    found = [(f["id"], hashlib.sha256(json.dumps(f, sort_keys=True).encode()).hexdigest()[:16]) for f in entries]
+    names = [name for name, _ in found]
+    return sorted({name for name, _ in set(found) ^ set(DECLARED.items())} | {name for name in names if names.count(name) > 1})
+
+
+def test_the_text_of_every_library_family_is_the_one_that_was_read() -> None:
+    entries = toml_loads((ROOT / "gates" / "g8_family_scope.toml").read_text(encoding="utf-8"))["library_family"]
+    assert declared_otherwise(entries) == []
+    for k, f in enumerate(entries):
+        others = entries[:k] + entries[k + 1:]
+        assert declared_otherwise(others) == declared_otherwise([*entries, f]) == [f["id"]]
+        for key, value in f.items():
+            if key != "id":
+                changed = {**f, key: value.replace(" ", "  ", 1) + "." if isinstance(value, str) else value[1:]}
+                assert declared_otherwise([*others, changed]) == [f["id"]], (f["id"], key)

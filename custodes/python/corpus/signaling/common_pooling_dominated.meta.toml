@@ -1,0 +1,13 @@
+# provenance for common_pooling_dominated.json (not part of the hashed certificate)
+spec_id = "Q.game_pareto_dominated"
+source = "constructed; the kind of game is that of D. Lewis, Convention, 1969"
+citation_status = "unvalidated"
+assumptions = "the payoffs and the prior as stated; sending a message costs nothing"
+claim = "the equilibrium of the common game in which the message says nothing pays (2/3, 2/3), and the pair (1, 1), in which the message tells the state, is better for both"
+scope = "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why. Pure strategies only; that players leave the worse equilibrium is not claimed."
+expected = "ACCEPT"
+expected_verdict = "dominated"
+game = "common"
+prior = ["2/3", "1/3"]
+sender = "pooling"
+link = "Custodes.Games.Signaling.common_table"

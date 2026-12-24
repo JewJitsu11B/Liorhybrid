@@ -1,0 +1,16 @@
+# provenance for contrast_accept.json (not part of the hashed certificate)
+spec_id = "Q.mod_contrast"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the observed values and the rule as stated; judgments are at least zero and have no upper end"
+claim = "Judgments of an exposed group against those of a control group, asked about a number of exposures at which neither was observed. At point 2 every judgment that fits lies in 3 to 5 for the first group and in 0 to 2 for the second: a lead of the first over the second of more than 1/2 is forced."
+scope = "This is about the stated numbers and the stated rule only: it does not say that the technique works or that it does not work. The observations are constructed; that the rule holds for people is assumed and not shown. Each group is a problem of its own, and nothing is said about what makes them differ."
+expected = "ACCEPT"
+expected_verdict = "accept"
+points = ["0: no exposure", "1: one exposure", "2: two exposures", "3: three exposures", "4: four exposures"]
+rule = "the judgment changes by at most 1 point per further exposure"
+rule_limit = "1 per step"
+first = ["0: 3", "4: 5"]
+second = ["1: 1", "3: 1"]
+asked_at = "2"
+tau = "1/2"

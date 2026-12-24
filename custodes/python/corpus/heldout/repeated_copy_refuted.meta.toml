@@ -1,0 +1,11 @@
+# provenance for repeated_copy_refuted.json (not part of the hashed certificate)
+spec_id = "Q.game_interval_reject"
+link = "Custodes.Games.Repeated.repeated_table"
+plans = ["0 0 1", "0 0 1"]
+source = "constructed; the prisoner's dilemma with the textbook payoffs 5, 3, 1 and 0, played twice"
+citation_status = "constructed"
+assumptions = "both players know both first acts before the second round, and the payoffs of the two rounds are added"
+claim = "in the prisoner's dilemma played twice the pair of plans (1, 1) pays (6, 6) and is no equilibrium: by changing alone to plan 2 or plan 3 player 0 gets 8, the most that any plan gets there (plan 1: cooperate first, cooperate after cooperation, defect after defection)"
+scope = "This is about the stated numbers only: a textbook or constructed instance, no result of any paper and no statement about people. It covers a general kind of claim for documents that are not yet read. Two rounds and pure strategies only; nothing about more rounds, an end that is not known, or later payoffs that count less. The certificate is of the kind for payoffs between two tables; here both tables are the same."
+expected = "ACCEPT"
+expected_verdict = "no_equilibrium"

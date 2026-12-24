@@ -43,6 +43,9 @@ FAMILIES = [
     # F3b (s18c): the last hint of the last step dropped, a proof fault only the kernel and check_sat.py see
     ("sat", "check_sat.py", "", PY / "faults" / "sat" / "sat_hint_short.json",
      "FAIL bad.json: step 38: no conflict after its hints"),
+    # v0.1.9 step 4c: a mixture that ties against itself and loses in the second condition, a value fault
+    ("evolution", "check_evolution.py", "", PY / "faults" / "evolution" / "ess_second_condition_fails.json",
+     "FAIL: evolution certificate bad.json: pivots_positive: a pivot is -2"),
 ]
 # One genuine certificate per family for the pass cases (the corpus names).
 GENUINE = {"coop": ["glove_one_left_two_right", "majority_three_empty"],
@@ -50,12 +53,13 @@ GENUINE = {"coop": ["glove_one_left_two_right", "majority_three_empty"],
            "voting": ["condorcet_paradox_no_winner", "borda_manipulation"],
            "iis": ["three_rows_pairwise_feasible", "one_row_boundary"],
            "marginal": ["sixty_forty_tie", "specker_no_joint"],
-           "sat": ["poc_3var", "arrow_2x3"]}
+           "sat": ["poc_3var", "arrow_2x3"],
+           "evolution": ["hawk_dove_mixed", "two_roads"]}
 G5_REJECT = "bad.json: REJECT"
 # what each re-check reports on the two genuine certificates (its own checks plus, for check_lp.py and
 # check_core.py, the fixed examples it always runs), measured 2026-12-18
 G6_PASSED = {"coop": "14/14", "moderation": "9/9", "voting": "22/22", "iis": "34/34", "marginal": "2/2",
-             "sat": "2/2"}
+             "sat": "2/2", "evolution": "2/2"}
 
 
 # FAMCHECK (gates/famcheck_check.py): each family's shipped checker, and a planted copy with one condition removed,
@@ -96,6 +100,25 @@ def sabTieWins {n : Nat} (P : Profile n) (x : Fin n) : Bool :=
 end FamSab
 """, PY / "faults" / "voting" / "vote_condorcet_tie_claimed.json", PY / "corpus" / "voting" / "condorcet_winner_simple.json",
      "checker_tie_wins"),
+    ("evolution_ess", "Custodes.Games.checkESS", "FamSab.sabNoPivots", """namespace FamSab
+open Custodes.Games
+/-- PLANTED: checkESS without its pivot line (a mixture that another one enters gets through). -/
+def sabNoPivots {n m : ℕ} (A : Matrix (Fin n) (Fin n) ℚ) (x : Fin n → ℚ) (o : Fin n) (r : Fin m → Fin n)
+    (L : Matrix (Fin m) (Fin m) ℚ) (dv : Fin m → ℚ) : Bool :=
+  decide (IsDist x) && decide (∀ a, A.mulVec x a ≤ earn A x x) &&
+    decide (∀ a, A.mulVec x a = earn A x x ↔ a = o ∨ ∃ i, r i = a) &&
+    Custodes.Cert.checkLDL (tangent A o r) L dv
+end FamSab
+""", PY / "faults" / "evolution" / "ess_second_condition_fails.json", PY / "corpus" / "evolution" / "hawk_dove_mixed.json",
+     "checker_skips_pivots"),
+    ("evolution_potential", "Custodes.Games.checkPotential", "FamSab.sabNoMaximum", """namespace FamSab
+open Custodes.Games
+/-- PLANTED: checkPotential without its maximum line (the stated profile may be any profile). -/
+def sabNoMaximum {N : ℕ} {s : Fin N → ℕ} (u : Fin N → Profile N s → ℚ) (P : Profile N s → ℚ) (_p : Profile N s) : Bool :=
+  decide (IsExactPotential u P)
+end FamSab
+""", PY / "faults" / "evolution" / "potential_not_a_maximizer.json", PY / "corpus" / "evolution" / "stag_hunt_hare.json",
+     "checker_skips_maximum"),
 ]
 
 
@@ -258,6 +281,42 @@ SCOPE_FILES.append(("fail_image_cited_as_dynamics", "texts", "paper.md", IMAGE_T
                     "image-not-dynamics:\npaper.md: paragraph 1 (line 1) cites an image theorem of ImageDynamics for the same "
                     "process, dynamics, trajectory or history without a clock theorem"))
 IMAGE_PASS = (IMAGE_TEXT + ". They are not the same process: the speeds are 1 and 2 (ImageDynamics.speed_diag).\n")
+# v0.1.9 step 13a: a theorem about stated relabelings or a stated game cited for what a sign means, and the honest twins,
+# which say that it does not. (refused case, accepted case, refused text, accepted text)
+MEANING = [
+    ("fail_slogan_cited_for_meaning", "pass_slogan_meaning_denied",
+     "By `perm_slogan` the slogan means something different to each community.",
+     "By `perm_slogan` the three stated relabelings admit no common reading; the theorem does not say what the slogan means."),
+    ("fail_message_cited_for_meaning", "pass_message_meaning_denied",
+     "By `conflict_no_separating` the advertisement means nothing to its readers.",
+     "By `conflict_no_separating` the stated game has no pure equilibrium in which the message tells the state; the theorem "
+     "does not say what a message means."),
+]
+SCOPE_FILES += [(fail, "texts", "paper.md", text + "\n",
+                 "structure-not-meaning:\npaper.md: paragraph 1 (line 1) cites a theorem of Semiotics.Readings, "
+                 "Semiotics.Histories or Games.Signaling and speaks of meaning") for fail, _pass, text, _honest in MEANING]
+# v0.1.9 step 13a: a library family without a scope rule states the reason. Each case is the shipped file with one entry more, and
+# a short text in place of all documents, which it does not concern.
+PLANTED_FAMILY = """[[library_family]]
+id = "planted"
+module = "lean/Custodes/Dynamics/ImageDynamics.lean"
+theorems = ["image_count"]
+recheck = "python/check_image_dynamics.py"
+{rule}claims = "a planted entry"
+limits = ["a planted limit"]
+
+"""
+BEHIND_THE_FAMILIES = "# Documents the scope rules ("
+REASON = "no wording is known that cites these theorems for more than they say"
+# (case, its lines about the rule, expected result, expected line)
+REASON_CASES = [
+    ("fail_library_family_without_rule_or_reason", 'no_scope_rule = "  "\n', "fail",
+     "library_family: planted has a no_scope_rule that states no reason ('  ')"),
+    ("fail_library_family_with_rule_and_reason", f'scope_rule = "image-not-dynamics"\nno_scope_rule = "{REASON}"\n', "fail",
+     "library_family: planted has the scope rule 'image-not-dynamics' and a reason for having none"),
+    ("pass_library_family_with_reason", f'no_scope_rule = "{REASON}"\n', "pass",
+     f"library family planted: 1 theorems stated (text check, no proof checked), 4 planted faults, no scope rule: {REASON}, 1 limits"),
+]
 
 
 def files() -> dict[Path, bytes]:
@@ -270,11 +329,23 @@ def files() -> dict[Path, bytes]:
         "minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp\nmarginal_problems: 5 kinds declared\n"
         "boolean_sat: 2 kinds declared, 3 limits, Z3 sat\n"
         "rational_matrices: 4 kinds declared, 5 limits, Z3 f0\nlinear_programs: 3 kinds declared, 5 limits, Z3 lp\n"
-        "scope texts: all 46 registered kinds have one\n"
-        "rust re-check: all 46 registry specs have an entry in RECHECKED\n"
+        "evolutionary_stability: 2 kinds declared, 2 limits, Z3 games\n"
+        "exact_potential: 2 kinds declared, 2 limits, Z3 games\n"
+        "scope texts: all 50 registered kinds have one\n"
+        "rust re-check: all 50 registry specs have an entry in RECHECKED\n"
         "scope exclusions: 3, all known\n"
         "documents checked, none cites equal images as equal dynamics\n"
+        "documents checked, none cites a theorem about a structure for what a sign means\n"
         "library family image_dynamics: 7 theorems stated (text check, no proof checked), 4 planted faults, scope rule image-not-dynamics, 3 limits\n"
+        "library family semiotics_readings: 6 theorems stated (text check, no proof checked), 8 planted faults, scope rule structure-not-meaning, 2 limits\n"
+        "library family semiotics_histories: 5 theorems stated (text check, no proof checked), 4 planted faults, scope rule structure-not-meaning, 2 limits\n"
+        "library family semiotics_signaling: 8 theorems stated (text check, no proof checked), 7 planted faults, scope rule structure-not-meaning, 4 limits\n"
+        "library family shortest_path: 5 theorems stated (text check, no proof checked), 10 planted faults, "
+        "no scope rule: no wording is known that cites these theorems for more than they say, 4 limits\n"
+        "library family games_perfect: 5 theorems stated (text check, no proof checked), 10 planted faults, "
+        "no scope rule: no wording is known that cites these theorems for more than they say, 5 limits\n"
+        "library family games_repeated: 4 theorems stated (text check, no proof checked), 10 planted faults, "
+        "no scope rule: no wording is known that cites these theorems for more than they say, 2 limits\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
         "untrusted tools: cadical, drat-trim declared with their pins\n").encode()
     for fname_case, key, fname, planted, fline in SCOPE_FILES:
@@ -285,6 +356,18 @@ def files() -> dict[Path, bytes]:
     out[twin / "case.toml"] = b'[famscope]\ntexts = ["paper.md"]\n'
     out[twin / "paper.md"] = IMAGE_PASS.encode()
     out[twin / "expect"] = (b"pass\nimage-not-dynamics: 1 documents checked, none cites equal images as equal dynamics\n")
+    for _fail, twin_name, _text, honest in MEANING:
+        out[fs / twin_name / "case.toml"] = b'[famscope]\ntexts = ["paper.md"]\n'
+        out[fs / twin_name / "paper.md"] = f"{honest}\n".encode()
+        out[fs / twin_name / "expect"] = (b"pass\nstructure-not-meaning: 1 documents checked, none cites a theorem about a "
+                                          b"structure for what a sign means\n")
+    assert shipped.count(BEHIND_THE_FAMILIES) == 1, "the end of the library families is not found once"
+    for name, rule_lines, verdict, line in REASON_CASES:
+        entry = PLANTED_FAMILY.format(rule=rule_lines)
+        out[fs / name / "case.toml"] = b'[famscope]\ndeclarations = "decl.toml"\ntexts = ["paper.md"]\n'
+        out[fs / name / "paper.md"] = b"A planted text that cites no theorem.\n"
+        out[fs / name / "decl.toml"] = shipped.replace(BEHIND_THE_FAMILIES, entry + BEHIND_THE_FAMILIES).encode()
+        out[fs / name / "expect"] = f"{verdict}\n{line}\n".encode()
     for name, old, new, drop, line in SCOPE_CASES:
         text = shipped
         if name == "fail_family_without_limits":   # every limit of one family removed
@@ -322,7 +405,8 @@ def files() -> dict[Path, bytes]:
     for fam, script, pre, fault, fail_text in FAMILIES:
         bad = fault.read_bytes()
         # G6: the real re-check refuses the planted tie for its named reason
-        what = "hint_short" if fam == "sat" else "tie"   # F3b's planted fault is a short hint list, not a tie
+        # the planted fault of F3b is a short hint list, that of F2-evo a negative pivot; the others are ties
+        what = {"sat": "hint_short", "evolution": "negative_pivot"}.get(fam, "tie")
         c = g6 / f"fail_{fam}_recheck_refuses_{what}"
         out[c / "expect"] = f"fail\n{fail_text}\n".encode()
         out[c / "target.toml"] = G6_TARGET.encode()

@@ -1,0 +1,16 @@
+# provenance for claim_with_rule_accept.json (not part of the hashed certificate)
+spec_id = "Q.mod_contrast"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the observed values and the rule as stated; judgments are at least zero and have no upper end"
+claim = "Two groups as in a published claim, with a constructed limit for the change between the settings. The question is whether there is any lead at all in the other setting. At point 1 every judgment that fits lies in 3/4 to 5/4 for the first group and in 0 to 1/4 for the second: a lead of the first over the second of more than 0 is forced."
+scope = "This is about the stated numbers and the stated rule only: it does not say that the technique works or that it does not work. The limit is constructed and no publication states it; a limit of half the effect would leave the question open."
+expected = "ACCEPT"
+expected_verdict = "accept"
+points = ["0: the setting that was reported", "1: another setting"]
+rule = "the value of each group changes by at most 1/4 between the two settings, in units of the reported effect"
+rule_limit = "1/4"
+first = ["0: 1"]
+second = ["0: 0"]
+asked_at = "1"
+tau = "0"
