@@ -178,7 +178,16 @@ Ninth pass, 20 December 2026 (learning-loop section). A section was added after 
 Addendum, same day: fig_ratchet (the certificate as the tooth of a ratchet: fallible exploration dashed, accepted certificates as steps that stay) was added on page 9 with its paragraph; it is conceptual, labeled as not measured data in its caption, and carries no number. Figures named for the coverage check: fig_ratchet.
 
 Eleventh pass, 23 December 2026 (every figure, against the main branch at 1fa79e5c, after the merge of pull requests 158 to 161 and 104; the
-draft is 67 pages). All 28 figure files were read in full with their captions, and every page that carries one was rendered and looked at.
+draft is 67 pages). The figure files were read with their captions, 27 of 28 in full, and every page that carries one was rendered and
+looked at.
+Correction, 24 December 2026: until this correction the record said that all 28 files had been read in full in this pass. That was
+not so: lines 40 to 77 of fig_runcost had not been read. They were read on 24 December 2026. The bar values agree with the sources named at
+the head of the file wherever that head gives them, and the parts add up (3,546 + 7,531 = 11,077 of 11,571 s). The one value that the head does not
+name, 6,216 s for the battery on ae804d5, and the logs behind the other values were not traced again.
+Compared again on 24 December 2026 with the main branch at e6a623ba (pull request 162): no figure file changed there. RECHECKED now
+holds 52 specs, so "every spec" in fig_witness still holds; the counts of fig_orgchart and fig_roadmap belong to the commit or step they name.
+fig_roadmap does not mention pull request 162 either: incomplete, not false.
+
 fig_witness said "all 46 specs"; the main branch now has 50 (RECHECKED in recheck.rs), so the box says "every spec", as its
 caption does. fig_orgchart keeps 46 specs and 417 planted cases, and shows the beacon items as planned, because its caption names the commit
 they are counted at (49c427a); at 1fa79e5c they are 50 and 441, and the beacon driver is merged (104). fig_roadmap keeps 46 for step 0,
