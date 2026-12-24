@@ -472,12 +472,22 @@ def three_campaigns(tmp: Path) -> tuple[Path, list[str], Table, Table]:
     return log, ids, body, wit
 
 
+# Both writers start together, and each one waits a little while it builds the line, which is between its reading of the
+# log and its writing. Without that, a driver without a lock came through in 21 of 60 rounds.
 WRITER = """
-import json, sys
+import json, sys, time
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from custodes_cert import beacon as bc
+plain = bc.canonical
+def slow(v):
+    if "seq" in v:                 # the line itself, not the ids of the events before it
+        time.sleep(0.002)
+    return plain(v)
+bc.canonical = slow
 body = json.loads(sys.argv[4])
+print("ready", flush=True)
+sys.stdin.readline()
 for i in range(150):
     body["purpose_name"] = f"{sys.argv[3]}{i}"
     bc.append_log(Path(sys.argv[2]), {"event": "commit", "commitment_id": bc.commitment_id(body), "commitment": body})
@@ -488,7 +498,13 @@ def test_two_writers_lose_no_event_and_keep_the_chain(tmp_path: Path) -> None:
     body, _, _, _ = good(World(tmp_path))
     log = tmp_path / "log.jsonl"
     ps = [subprocess.Popen([sys.executable, "-B", "-c", WRITER, str(REPO / "python"), str(log), tag, json.dumps(body)],
-                           stderr=subprocess.PIPE, text=True) for tag in "ab"]
+                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+          for tag in "ab"]
+    assert [p.stdout.readline() for p in ps if p.stdout] == ["ready\n"] * 2
+    for p in ps:
+        assert p.stdin
+        p.stdin.write("go\n")
+        p.stdin.flush()
     errs = [p.communicate(timeout=300)[1] for p in ps]
     assert [p.returncode for p in ps] == [0, 0], errs
     names = [c["commitment"]["purpose_name"] for c in bc.campaigns(bc.read_log(log)).values()]
