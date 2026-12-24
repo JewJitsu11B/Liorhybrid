@@ -144,8 +144,8 @@ def test_the_texts_for_lean() -> None:
             "d0": "1/3", "scope": "listed_inputs", "verdict": "abstain", "dominant": 2}
     assert chain.render(data, None, "auto").split("\n\n")[0] == (
         "def c : Custodes.Imaging.StackCert := ⟨1/3, [⟨.otherStage, .measured, 1, 1, []⟩, ⟨.exactStage, .proved, 1/2, 3, []⟩, "
-        "⟨.roundStage, .proved, 1/2, 1, [1/4]⟩], 4, 2, 5, 2, .listedInputs, .abstain⟩")
-    assert "[1]⟩, ⟨" in chain.render(STACK, None, "auto") and ".allInputs, .pass⟩" in chain.render(STACK, None, "auto")
+        "⟨.roundStage, .proved, 1/2, 1, [(1/4 : ℚ)]⟩], 4, 2, 5, 2, .listedInputs, .abstain⟩")
+    assert "[(1 : ℚ)]⟩, ⟨" in chain.render(STACK, None, "auto") and ".allInputs, .pass⟩" in chain.render(STACK, None, "auto")
     assert ".fail⟩" in chain.render({**STACK, "verdict": "fail"}, None, "auto")
     assert grid.render(GRID, None, "auto").split("\n\n")[0] == (
         "def c : Custodes.Imaging.GridCert := ⟨10, 7, [(0, 4), (4, 8), (8, 10)], [(0, 4), (4, 7)], [⟨5, 4, 2, 7/4⟩, "
