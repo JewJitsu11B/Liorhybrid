@@ -18,3 +18,8 @@ root = "Custodes.Policy.Main"
 [[lean_exe]]
 name = "custodes-budget"
 root = "CustodesBudget"
+
+# The working draft on dynamics (branch dynamics-lean only; not part of the 0.1.9 release)
+[[lean_lib]]
+name = "CausalDynamics"
+globs = ["CausalDynamics.*"]
