@@ -170,7 +170,7 @@ theorem boost_mul_clock {U₁ U₂ : M} (h₁ : FourVelocity U₁) (h₂ : FourV
 theorem boost_clock {U₁ U₂ : M} (h₁ : FourVelocity U₁) (h₂ : FourVelocity U₂) : act (boost U₂ U₁) U₁ = U₂ := by
   rw [act, mul_assoc, boost_mul_clock h₁ h₂, ← mul_assoc, boost_sq h₁ h₂, mul_assoc, nonsing_inv_mul _ (unit_of_det h₁.2.2), mul_one]
 
-theorem clock_posSemidef {U : M} (hU : FourVelocity U) : U.PosSemidef := by
+theorem fourVelocity_posSemidef {U : M} (hU : FourVelocity U) : U.PosSemidef := by
   obtain ⟨L, -, -, -, e⟩ := exists_frame hU
   have := posSemidef_self_mul_conjTranspose L
   rwa [← e, act, mul_one]
@@ -185,7 +185,7 @@ theorem boost_rest {U : M} (hU : FourVelocity U) :
   have h2 : boost U 1 * boost U 1 = U := by rw [boost_sq one_fourVelocity hU, inv_one, mul_one]
   have h1 : (boost U 1).PosSemidef := by
     rw [boost, inv_one, mul_one]
-    exact (PosSemidef.one.add (clock_posSemidef hU)).smul (by exact_mod_cast (inv_nonneg.2 (Real.sqrt_nonneg _)))
+    exact (PosSemidef.one.add (fourVelocity_posSemidef hU)).smul (by exact_mod_cast (inv_nonneg.2 (Real.sqrt_nonneg _)))
   exact ⟨h1, h2, fun S hS h => sqrt_unique hS h1 (h.trans h2.symm)⟩
 
 /-- Proposition `prop:boost` (i), the rest frame of any `U₁`: read in a frame `L` with `L Lᴴ = U₁` the boost is the positive root
@@ -472,32 +472,32 @@ theorem gClock_doubles {U ρ : M} (hU : FourVelocity U) (hρ : ρ.PosSemidef) (h
 /-! ## The loop around three clocks -/
 
 /-- The product of vectors `t² - x²`, polarized: `tr (X adj Y) / 2`. -/
-noncomputable def mink (X Y : M) : ℝ := (X * Y.adjugate).trace.re / 2
+noncomputable def minkProd (X Y : M) : ℝ := (X * Y.adjugate).trace.re / 2
 
-theorem mink_comm (X Y : M) : mink X Y = mink Y X := by
-  simp only [mink]; congr 2
+theorem mink_comm (X Y : M) : minkProd X Y = minkProd Y X := by
+  simp only [minkProd]; congr 2
   simp [adjugate_fin_two, trace_fin_two, Matrix.mul_apply, Fin.sum_univ_two]; ring
 
-theorem mink_add_left (X Y Z : M) : mink (X + Y) Z = mink X Z + mink Y Z := by
-  simp only [mink, add_mul, trace_add, add_re]; ring
+theorem mink_add_left (X Y Z : M) : minkProd (X + Y) Z = minkProd X Z + minkProd Y Z := by
+  simp only [minkProd, add_mul, trace_add, add_re]; ring
 
-theorem mink_smul_left (c : ℝ) (X Z : M) : mink (c • X) Z = c * mink X Z := by
-  simp only [mink, smul_mul_assoc, trace_smul, Complex.smul_re, smul_eq_mul]; ring
+theorem mink_smul_left (c : ℝ) (X Z : M) : minkProd (c • X) Z = c * minkProd X Z := by
+  simp only [minkProd, smul_mul_assoc, trace_smul, Complex.smul_re, smul_eq_mul]; ring
 
-theorem mink_add_right (X Y Z : M) : mink Z (X + Y) = mink Z X + mink Z Y := by
+theorem mink_add_right (X Y Z : M) : minkProd Z (X + Y) = minkProd Z X + minkProd Z Y := by
   rw [mink_comm, mink_add_left, mink_comm X, mink_comm Y]
 
-theorem mink_smul_right (c : ℝ) (X Z : M) : mink Z (c • X) = c * mink Z X := by
+theorem mink_smul_right (c : ℝ) (X Z : M) : minkProd Z (c • X) = c * minkProd Z X := by
   rw [mink_comm, mink_smul_left, mink_comm]
 
-theorem mink_self (X : M) : mink X X = X.det.re := by
-  rw [mink, mul_adjugate, trace_smul, trace_one, Fintype.card_fin, smul_eq_mul]; simp
+theorem minkProd_self (X : M) : minkProd X X = X.det.re := by
+  rw [minkProd, mul_adjugate, trace_smul, trace_one, Fintype.card_fin, smul_eq_mul]; simp
 
 theorem inv_eq_adjugate {U : M} (hU : U.det = 1) : U⁻¹ = U.adjugate := by
   rw [Matrix.inv_def, hU, Ring.inverse_one, one_smul]
 
-theorem mink_clock {U₁ : M} (h : FourVelocity U₁) (U₂ : M) : mink U₂ U₁ = coshRap U₂ U₁ := by
-  rw [mink, coshRap, inv_eq_adjugate h.2.2]
+theorem mink_clock {U₁ : M} (h : FourVelocity U₁) (U₂ : M) : minkProd U₂ U₁ = coshRap U₂ U₁ := by
+  rw [minkProd, coshRap, inv_eq_adjugate h.2.2]
 
 theorem coshRap_comm {U₁ U₂ : M} (h₁ : FourVelocity U₁) (h₂ : FourVelocity U₂) : coshRap U₂ U₁ = coshRap U₁ U₂ := by
   rw [← mink_clock h₁, ← mink_clock h₂, mink_comm]
@@ -543,21 +543,21 @@ noncomputable def triPoint (U₁ U₂ U₃ : M) (s t : ℝ) : M := normalize (U�
 unit hyperboloid has from `t² - x²`. The sign of the metric does not enter `E G - F²`. -/
 noncomputable def triArea (U₁ U₂ U₃ : M) : ℝ :=
   ∫ s in Set.Ioi (0 : ℝ), ∫ t in Set.Ioi (0 : ℝ),
-    √(mink (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) *
-        mink (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) -
-      mink (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) ^ 2)
+    √(minkProd (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) *
+        minkProd (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) -
+      minkProd (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) ^ 2)
 
-private theorem normalize_deriv {X₀ V : M} {s : ℝ} (hQ : 0 < mink (X₀ + s • V) (X₀ + s • V)) :
+private theorem normalize_deriv {X₀ V : M} {s : ℝ} (hQ : 0 < minkProd (X₀ + s • V) (X₀ + s • V)) :
     deriv (fun s => normalize (X₀ + s • V)) s =
-      (-(mink (X₀ + s • V) V) / (mink (X₀ + s • V) (X₀ + s • V) * √(mink (X₀ + s • V) (X₀ + s • V)))) • (X₀ + s • V) +
-        (√(mink (X₀ + s • V) (X₀ + s • V)))⁻¹ • V := by
-  have e : (fun s => normalize (X₀ + s • V)) = fun s : ℝ => (√(mink (X₀ + s • V) (X₀ + s • V)))⁻¹ • (X₀ + s • V) := by
-    funext s; rw [normalize, ← mink_self, Complex.coe_smul]
+      (-(minkProd (X₀ + s • V) V) / (minkProd (X₀ + s • V) (X₀ + s • V) * √(minkProd (X₀ + s • V) (X₀ + s • V)))) • (X₀ + s • V) +
+        (√(minkProd (X₀ + s • V) (X₀ + s • V)))⁻¹ • V := by
+  have e : (fun s => normalize (X₀ + s • V)) = fun s : ℝ => (√(minkProd (X₀ + s • V) (X₀ + s • V)))⁻¹ • (X₀ + s • V) := by
+    funext s; rw [normalize, ← minkProd_self, Complex.coe_smul]
   have hX : HasDerivAt (fun s : ℝ => X₀ + s • V) V s := by
     have := hasDerivAt_add (hasDerivAt_fixed X₀ s) (hasDerivAt_smul (hasDerivAt_id s) V)
     simpa using this
-  have hq : HasDerivAt (fun s : ℝ => mink (X₀ + s • V) (X₀ + s • V)) (2 * mink (X₀ + s • V) V) s := by
-    have e : (fun s : ℝ => mink (X₀ + s • V) (X₀ + s • V)) = fun s => mink X₀ X₀ + s * (2 * mink X₀ V) + s ^ 2 * mink V V := by
+  have hq : HasDerivAt (fun s : ℝ => minkProd (X₀ + s • V) (X₀ + s • V)) (2 * minkProd (X₀ + s • V) V) s := by
+    have e : (fun s : ℝ => minkProd (X₀ + s • V) (X₀ + s • V)) = fun s => minkProd X₀ X₀ + s * (2 * minkProd X₀ V) + s ^ 2 * minkProd V V := by
       funext s
       simp only [mink_add_left, mink_add_right, mink_smul_left, mink_smul_right, mink_comm V X₀]; ring
     rw [e]
@@ -567,13 +567,13 @@ private theorem normalize_deriv {X₀ V : M} {s : ℝ} (hQ : 0 < mink (X₀ + s 
   rw [e]
   have hs := Real.sq_sqrt hQ.le
   have hs0 := Real.sqrt_pos.2 hQ
-  have h2 : HasDerivAt (fun s : ℝ => (√(mink (X₀ + s • V) (X₀ + s • V)))⁻¹ • (X₀ + s • V))
-      ((√(mink (X₀ + s • V) (X₀ + s • V)))⁻¹ • V + (-(2 * mink (X₀ + s • V) V / (2 * √(mink (X₀ + s • V) (X₀ + s • V)))) /
-        √(mink (X₀ + s • V) (X₀ + s • V)) ^ 2) • (X₀ + s • V)) s := by
+  have h2 : HasDerivAt (fun s : ℝ => (√(minkProd (X₀ + s • V) (X₀ + s • V)))⁻¹ • (X₀ + s • V))
+      ((√(minkProd (X₀ + s • V) (X₀ + s • V)))⁻¹ • V + (-(2 * minkProd (X₀ + s • V) V / (2 * √(minkProd (X₀ + s • V) (X₀ + s • V)))) /
+        √(minkProd (X₀ + s • V) (X₀ + s • V)) ^ 2) • (X₀ + s • V)) s := by
     open scoped Matrix.Norms.Operator in exact hc.smul hX
-  have h3 : deriv (fun s : ℝ => (√(mink (X₀ + s • V) (X₀ + s • V)))⁻¹ • (X₀ + s • V)) s =
-      ((√(mink (X₀ + s • V) (X₀ + s • V)))⁻¹ • V + (-(2 * mink (X₀ + s • V) V / (2 * √(mink (X₀ + s • V) (X₀ + s • V)))) /
-        √(mink (X₀ + s • V) (X₀ + s • V)) ^ 2) • (X₀ + s • V)) := by
+  have h3 : deriv (fun s : ℝ => (√(minkProd (X₀ + s • V) (X₀ + s • V)))⁻¹ • (X₀ + s • V)) s =
+      ((√(minkProd (X₀ + s • V) (X₀ + s • V)))⁻¹ • V + (-(2 * minkProd (X₀ + s • V) V / (2 * √(minkProd (X₀ + s • V) (X₀ + s • V)))) /
+        √(minkProd (X₀ + s • V) (X₀ + s • V)) ^ 2) • (X₀ + s • V)) := by
     open scoped Matrix.Norms.Operator in exact h2.deriv
   rw [h3]
   rw [add_comm]
@@ -583,45 +583,45 @@ private theorem normalize_deriv {X₀ V : M} {s : ℝ} (hQ : 0 < mink (X₀ + s 
 private theorem elem_eq {x y z s t : ℝ} {U₁ U₂ U₃ : M} (h₁ : FourVelocity U₁) (h₂ : FourVelocity U₂) (h₃ : FourVelocity U₃)
     (hx : coshRap U₂ U₁ = x) (hy : coshRap U₃ U₁ = y) (hz : coshRap U₃ U₂ = z) (hs : 0 < s) (ht : 0 < t)
     (hD : 0 ≤ 1 + 2 * x * y * z - x ^ 2 - y ^ 2 - z ^ 2) :
-    √(mink (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) *
-        mink (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) -
-      mink (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) ^ 2) =
+    √(minkProd (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) *
+        minkProd (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) -
+      minkProd (deriv (fun s => triPoint U₁ U₂ U₃ s t) s) (deriv (fun t => triPoint U₁ U₂ U₃ s t) t) ^ 2) =
     √(1 + 2 * x * y * z - x ^ 2 - y ^ 2 - z ^ 2) *
       ((t ^ 2 + 2 * (y + s * z) * t + (1 + 2 * x * s + s ^ 2)) * √(t ^ 2 + 2 * (y + s * z) * t + (1 + 2 * x * s + s ^ 2)))⁻¹ := by
-  have m11 : mink U₁ U₁ = 1 := by rw [mink_self, h₁.2.2, one_re]
-  have m22 : mink U₂ U₂ = 1 := by rw [mink_self, h₂.2.2, one_re]
-  have m33 : mink U₃ U₃ = 1 := by rw [mink_self, h₃.2.2, one_re]
-  have m21 : mink U₂ U₁ = x := by rw [mink_clock h₁, hx]
-  have m31 : mink U₃ U₁ = y := by rw [mink_clock h₁, hy]
-  have m32 : mink U₃ U₂ = z := by rw [mink_clock h₂, hz]
-  have m12 : mink U₁ U₂ = x := by rw [mink_comm, m21]
-  have m13 : mink U₁ U₃ = y := by rw [mink_comm, m31]
-  have m23 : mink U₂ U₃ = z := by rw [mink_comm, m32]
+  have m11 : minkProd U₁ U₁ = 1 := by rw [minkProd_self, h₁.2.2, one_re]
+  have m22 : minkProd U₂ U₂ = 1 := by rw [minkProd_self, h₂.2.2, one_re]
+  have m33 : minkProd U₃ U₃ = 1 := by rw [minkProd_self, h₃.2.2, one_re]
+  have m21 : minkProd U₂ U₁ = x := by rw [mink_clock h₁, hx]
+  have m31 : minkProd U₃ U₁ = y := by rw [mink_clock h₁, hy]
+  have m32 : minkProd U₃ U₂ = z := by rw [mink_clock h₂, hz]
+  have m12 : minkProd U₁ U₂ = x := by rw [mink_comm, m21]
+  have m13 : minkProd U₁ U₃ = y := by rw [mink_comm, m31]
+  have m23 : minkProd U₂ U₃ = z := by rw [mink_comm, m32]
   have x1 : 1 ≤ x := hx ▸ (clock_trace h₁ h₂).1
   have y1 : 1 ≤ y := hy ▸ (clock_trace h₁ h₃).1
   have z1 : 1 ≤ z := hz ▸ (clock_trace h₂ h₃).1
   set X := U₁ + s • U₂ + t • U₃ with hX
-  have hQ : mink X X = t ^ 2 + 2 * (y + s * z) * t + (1 + 2 * x * s + s ^ 2) := by
+  have hQ : minkProd X X = t ^ 2 + 2 * (y + s * z) * t + (1 + 2 * x * s + s ^ 2) := by
     simp only [hX, mink_add_left, mink_add_right, mink_smul_left, mink_smul_right, m11, m22, m33, m12, m13, m21, m23, m31, m32]; ring
-  have hQ0 : 0 < mink X X := by rw [hQ]; positivity
-  have hu : mink X U₂ = x + s + t * z := by
+  have hQ0 : 0 < minkProd X X := by rw [hQ]; positivity
+  have hu : minkProd X U₂ = x + s + t * z := by
     simp only [hX, mink_add_left, mink_smul_left, m22, m12, m32]; ring
-  have hv : mink X U₃ = y + s * z + t := by
+  have hv : minkProd X U₃ = y + s * z + t := by
     simp only [hX, mink_add_left, mink_smul_left, m33, m13, m23]; ring
-  have d1 : deriv (fun s => triPoint U₁ U₂ U₃ s t) s = (-(mink X U₂) / (mink X X * √(mink X X))) • X + (√(mink X X))⁻¹ • U₂ := by
+  have d1 : deriv (fun s => triPoint U₁ U₂ U₃ s t) s = (-(minkProd X U₂) / (minkProd X X * √(minkProd X X))) • X + (√(minkProd X X))⁻¹ • U₂ := by
     have e : ∀ s : ℝ, U₁ + s • U₂ + t • U₃ = U₁ + t • U₃ + s • U₂ := fun s => by abel
     have e' : X = U₁ + t • U₃ + s • U₂ := e s
     simp only [triPoint, e]
     rw [e'] at hQ0 ⊢
     exact normalize_deriv hQ0
-  have d2 : deriv (fun t => triPoint U₁ U₂ U₃ s t) t = (-(mink X U₃) / (mink X X * √(mink X X))) • X + (√(mink X X))⁻¹ • U₃ :=
+  have d2 : deriv (fun t => triPoint U₁ U₂ U₃ s t) t = (-(minkProd X U₃) / (minkProd X X * √(minkProd X X))) • X + (√(minkProd X X))⁻¹ • U₃ :=
     normalize_deriv hQ0
   rw [d1, d2]
   simp only [mink_add_left, mink_add_right, mink_smul_left, mink_smul_right, mink_comm U₂ X, mink_comm U₃ X, m22, m33, m23]
-  have key : (x + s + t * z) ^ 2 + (y + s * z + t) ^ 2 - 2 * (x + s + t * z) * (y + s * z + t) * z + mink X X * (z ^ 2 - 1) =
+  have key : (x + s + t * z) ^ 2 + (y + s * z + t) ^ 2 - 2 * (x + s + t * z) * (y + s * z + t) * z + minkProd X X * (z ^ 2 - 1) =
       -(1 + 2 * x * y * z - x ^ 2 - y ^ 2 - z ^ 2) := by rw [hQ]; ring
   rw [hu, hv, ← hQ]
-  generalize mink X X = Q at *
+  generalize minkProd X X = Q at *
   have hr := Real.sq_sqrt hQ0.le
   have hr0 := Real.sqrt_pos.2 hQ0
   set r := √Q with hrd
@@ -715,8 +715,8 @@ theorem herm_adjugate (t : ℝ) (v : Fin 3 → ℝ) : (herm t v).adjugate = herm
   ext i j
   fin_cases i <;> fin_cases j <;> simp <;> ring
 
-theorem mink_herm (t s : ℝ) (v w : Fin 3 → ℝ) : mink (herm t v) (herm s w) = t * s - v ⬝ᵥ w := by
-  rw [mink, herm_adjugate, herm_eq, herm_eq]
+theorem minkProd_herm (t s : ℝ) (v w : Fin 3 → ℝ) : minkProd (herm t v) (herm s w) = t * s - v ⬝ᵥ w := by
+  rw [minkProd, herm_adjugate, herm_eq, herm_eq]
   simp [trace_fin_two, dotProduct, Fin.sum_univ_three]; ring
 
 theorem exists_herm {X : M} (hX : X.IsHermitian) : ∃ (t : ℝ) (v : Fin 3 → ℝ), X = herm t v := by
@@ -736,15 +736,15 @@ private theorem rest_data {U₁ U₂ U₃ L : M} (h₂ : FourVelocity U₂) (h�
   have c2 := act_clock hi h₂
   have c3 := act_clock hi h₃
   have ea : a ⬝ᵥ a = x ^ 2 - 1 := by
-    have := mink_self (act L⁻¹ U₂)
-    rw [c2.2.2, ha, mink_herm, one_re] at this; linarith
+    have := minkProd_self (act L⁻¹ U₂)
+    rw [c2.2.2, ha, minkProd_herm, one_re] at this; linarith
   have eb : b ⬝ᵥ b = y ^ 2 - 1 := by
-    have := mink_self (act L⁻¹ U₃)
-    rw [c3.2.2, hb, mink_herm, one_re] at this; linarith
+    have := minkProd_self (act L⁻¹ U₃)
+    rw [c3.2.2, hb, minkProd_herm, one_re] at this; linarith
   refine ⟨?_, ?_, ?_, ea, eb, ?_⟩
-  · rw [← coshRap_act hi, h1, ← mink_clock one_fourVelocity, ha, h1', mink_herm]; simp
-  · rw [← coshRap_act hi, h1, ← mink_clock one_fourVelocity, hb, h1', mink_herm]; simp
-  · rw [← coshRap_act hi, ← mink_clock c2, ha, hb, mink_herm, dotProduct_comm]; ring
+  · rw [← coshRap_act hi, h1, ← mink_clock one_fourVelocity, ha, h1', minkProd_herm]; simp
+  · rw [← coshRap_act hi, h1, ← mink_clock one_fourVelocity, hb, h1', minkProd_herm]; simp
+  · rw [← coshRap_act hi, ← mink_clock c2, ha, hb, minkProd_herm, dotProduct_comm]; ring
   · have : (a ⨯₃ b) ⬝ᵥ (a ⨯₃ b) = (a ⬝ᵥ a) * (b ⬝ᵥ b) - (a ⬝ᵥ b) ^ 2 := by
       simp [cross_apply, dotProduct, Fin.sum_univ_three]; ring
     rw [this, ea, eb]; ring
@@ -923,17 +923,17 @@ theorem loop_plane {U₁ U₂ U₃ : M} (h₁ : FourVelocity U₁) (h₂ : FourV
   rw [Fintype.not_linearIndependent_iff] at hd
   obtain ⟨c, hc, i, hi⟩ := hd
   simp only [Fin.sum_univ_three, cons_val] at hc
-  have m11 : mink U₁ U₁ = 1 := by rw [mink_self, h₁.2.2, one_re]
-  have m22 : mink U₂ U₂ = 1 := by rw [mink_self, h₂.2.2, one_re]
-  have m33 : mink U₃ U₃ = 1 := by rw [mink_self, h₃.2.2, one_re]
-  have m21 : mink U₂ U₁ = x := by rw [mink_clock h₁, e1]
-  have m31 : mink U₃ U₁ = y := by rw [mink_clock h₁, e2]
-  have m32 : mink U₃ U₂ = x * y - a ⬝ᵥ b := by rw [mink_clock h₂, e3]
+  have m11 : minkProd U₁ U₁ = 1 := by rw [minkProd_self, h₁.2.2, one_re]
+  have m22 : minkProd U₂ U₂ = 1 := by rw [minkProd_self, h₂.2.2, one_re]
+  have m33 : minkProd U₃ U₃ = 1 := by rw [minkProd_self, h₃.2.2, one_re]
+  have m21 : minkProd U₂ U₁ = x := by rw [mink_clock h₁, e1]
+  have m31 : minkProd U₃ U₁ = y := by rw [mink_clock h₁, e2]
+  have m32 : minkProd U₃ U₂ = x * y - a ⬝ᵥ b := by rw [mink_clock h₂, e3]
   set z := x * y - a ⬝ᵥ b with hz
-  have m0 : ∀ Z, mink (0 : M) Z = 0 := fun Z => by simp [mink]
-  have E1 := congrArg (fun X => mink X U₁) hc
-  have E2 := congrArg (fun X => mink X U₂) hc
-  have E3 := congrArg (fun X => mink X U₃) hc
+  have m0 : ∀ Z, minkProd (0 : M) Z = 0 := fun Z => by simp [minkProd]
+  have E1 := congrArg (fun X => minkProd X U₁) hc
+  have E2 := congrArg (fun X => minkProd X U₂) hc
+  have E3 := congrArg (fun X => minkProd X U₃) hc
   simp only [mink_add_left, mink_smul_left, m0, m11, m22, m33, m21, m31, m32, mink_comm U₁ U₂, mink_comm U₁ U₃, mink_comm U₂ U₃] at E1 E2 E3
   have hN : (a ⨯₃ b) ⬝ᵥ (a ⨯₃ b) = 0 := by
     rw [e4]

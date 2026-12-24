@@ -825,11 +825,11 @@ theorem kernel_infinite {k : ℝ → ENNReal} (hk : Measurable k) (h0 : ¬ ∀�
 
 end FlatPast
 
-section Gears
+section GearSystem
 
 /-- The equation `eq:gears` for `N` directions read in one frame: `s_i dn_i/dλ = (∑_{j ≠ i} g_ij n_j) × n_i`. The couplings `g t i j`
 may depend on the parameter `t`. -/
-def Gears {N : ℕ} (s : Fin N → ℝ) (g : ℝ → Fin N → Fin N → ℝ) (n : Fin N → ℝ → Fin 3 → ℝ) : Prop :=
+def GearSystem {N : ℕ} (s : Fin N → ℝ) (g : ℝ → Fin N → Fin N → ℝ) (n : Fin N → ℝ → Fin 3 → ℝ) : Prop :=
   ∀ i t, DifferentiableAt ℝ (n i) t ∧
     s i • deriv (n i) t = (∑ j ∈ Finset.univ.erase i, g t i j • n j t) ⨯₃ n i t
 
@@ -923,7 +923,7 @@ theorem len_smul (c : ℝ) (v : Fin 3 → ℝ) : len (c • v) = |c| * len v := 
 same `ω = g₁₂ K / (s₁ s₂)`, whose length is the rate `|g₁₂| |K| / (s₁ s₂)` (the sign of `g₁₂` is the sense of the turn). If the
 directions are parallel or antiparallel at one value of the parameter, both are at rest. -/
 theorem gears_two {s : Fin 2 → ℝ} (hs : ∀ i, 0 < s i) {g : ℝ → Fin 2 → Fin 2 → ℝ} (hg : ∀ t i j, g t i j = g t j i)
-    {n : Fin 2 → ℝ → Fin 3 → ℝ} (hu : ∀ i t, IsUnitVec (n i t)) (h : Gears s g n) :
+    {n : Fin 2 → ℝ → Fin 3 → ℝ} (hu : ∀ i t, IsUnitVec (n i t)) (h : GearSystem s g n) :
     (∀ t t', n 0 t ⬝ᵥ n 1 t = n 0 t' ⬝ᵥ n 1 t') ∧
     (∀ t t', s 0 • n 0 t + s 1 • n 1 t = s 0 • n 0 t' + s 1 • n 1 t') ∧
     (∀ i, TurnsAbout (fun t => (g t 0 1 / (s 0 * s 1)) • (s 0 • n 0 t + s 1 • n 1 t)) (n i)) ∧
@@ -998,7 +998,7 @@ theorem gears_two_energy {s₁ s₂ : ℝ} (h₁ : 0 < s₁) (h₂ : 0 < s₂) {
 /-- **Proposition `prop:gears` (ii), the rates.** For three directions, `dx₁₂/dλ = V (g₁₃/s₁ - g₂₃/s₂)`, `dx₂₃/dλ = V (g₁₂/s₂ - g₁₃/s₃)` and
 `dx₃₁/dλ = V (g₂₃/s₃ - g₁₂/s₁)`, with the volume `V`. (The indices 1, 2, 3 are 0, 1, 2 here.) No unit length is used. -/
 theorem gears_three {s : Fin 3 → ℝ} (hs : ∀ i, 0 < s i) {g : ℝ → Fin 3 → Fin 3 → ℝ} (hg : ∀ t i j, g t i j = g t j i)
-    {n : Fin 3 → ℝ → Fin 3 → ℝ} (h : Gears s g n) (t : ℝ) :
+    {n : Fin 3 → ℝ → Fin 3 → ℝ} (h : GearSystem s g n) (t : ℝ) :
     HasDerivAt (fun t => n 0 t ⬝ᵥ n 1 t) (vol (n 0 t) (n 1 t) (n 2 t) * (g t 0 2 / s 0 - g t 1 2 / s 1)) t ∧
     HasDerivAt (fun t => n 1 t ⬝ᵥ n 2 t) (vol (n 0 t) (n 1 t) (n 2 t) * (g t 0 1 / s 1 - g t 0 2 / s 2)) t ∧
     HasDerivAt (fun t => n 2 t ⬝ᵥ n 0 t) (vol (n 0 t) (n 1 t) (n 2 t) * (g t 1 2 / s 2 - g t 0 1 / s 0)) t := by
@@ -1035,7 +1035,7 @@ noncomputable def gearRatio (γ : Fin 3 → Fin 3 → ℝ) (s : Fin 3 → ℝ) :
 `dx₁₂/dx₂₃` has the same value `gearRatio γ s` wherever `dx₂₃ ≠ 0`. It depends only on the ratios of the couplings: a common factor of the `γ_ij`
 drops out. -/
 theorem gears_ratio {s : Fin 3 → ℝ} (hs : ∀ i, 0 < s i) {c : ℝ → ℝ} {γ : Fin 3 → Fin 3 → ℝ} (hγ : ∀ i j, γ i j = γ j i)
-    {n : Fin 3 → ℝ → Fin 3 → ℝ} (h : Gears s (fun t i j => c t * γ i j) n) :
+    {n : Fin 3 → ℝ → Fin 3 → ℝ} (h : GearSystem s (fun t i j => c t * γ i j) n) :
     (∀ t, deriv (fun t => n 1 t ⬝ᵥ n 2 t) t ≠ 0 →
       deriv (fun t => n 0 t ⬝ᵥ n 1 t) t / deriv (fun t => n 1 t ⬝ᵥ n 2 t) t = gearRatio γ s) ∧
     (∀ a : ℝ, a ≠ 0 → gearRatio (fun i j => a * γ i j) s = gearRatio γ s) := by
@@ -1054,26 +1054,26 @@ theorem gears_ratio {s : Fin 3 → ℝ} (hs : ∀ i, 0 < s i) {c : ℝ → ℝ} 
     simp only [gearRatio]
     rw [e1, e2, mul_div_mul_left _ _ ha]
 
-end Gears
+end GearSystem
 
 section Phase
 
 variable {T : Type*} [TopologicalSpace T] [PreconnectedSpace T]
 
 /-- A channel in the source form with the phase `φ = S/ħ`: `Z = A e^{-H/τ_E} + ε B e^{hφ}`, `B = 1 - A`. -/
-noncomputable def chan (τE ε A H φ : ℝ) : ℂ := (A * Real.exp (-H / τE) : ℝ) + (ε * (1 - A) : ℝ) * Complex.exp (I * φ)
+noncomputable def sourceChannel (τE ε A H φ : ℝ) : ℂ := (A * Real.exp (-H / τE) : ℝ) + (ε * (1 - A) : ℝ) * Complex.exp (I * φ)
 
-/-- `chan` is the source form `Channel` of `Core.lean` with the action `S = ħ φ`. -/
-theorem chan_channel {τE hb ε A H φ : ℝ} (hhb : hb ≠ 0) (h0 : 0 ≤ A) (h1 : A ≤ 1) : Channel τE hb ε H (chan τE ε A H φ) :=
-  ⟨A, 1 - A, hb * φ, h0, by linarith, by ring, by rw [mul_div_cancel_left₀ _ hhb, chan]⟩
+/-- `sourceChannel` is the source form `Channel` of `Core.lean` with the action `S = ħ φ`. -/
+theorem chan_channel {τE hb ε A H φ : ℝ} (hhb : hb ≠ 0) (h0 : 0 ≤ A) (h1 : A ≤ 1) : Channel τE hb ε H (sourceChannel τE ε A H φ) :=
+  ⟨A, 1 - A, hb * φ, h0, by linarith, by ring, by rw [mul_div_cancel_left₀ _ hhb, sourceChannel]⟩
 
-theorem chan_re (τE ε A H φ : ℝ) : (chan τE ε A H φ).re = A * Real.exp (-H / τE) + (1 - A) * (ε * Real.cos φ) := by
+theorem chan_re (τE ε A H φ : ℝ) : (sourceChannel τE ε A H φ).re = A * Real.exp (-H / τE) + (1 - A) * (ε * Real.cos φ) := by
   have : I * (φ : ℂ) = φ * I := mul_comm _ _
-  rw [chan, add_re, ofReal_re, re_ofReal_mul, this, exp_ofReal_mul_I_re]; ring
+  rw [sourceChannel, add_re, ofReal_re, re_ofReal_mul, this, exp_ofReal_mul_I_re]; ring
 
-theorem chan_im (τE ε A H φ : ℝ) : (chan τE ε A H φ).im = (1 - A) * (ε * Real.sin φ) := by
+theorem chan_im (τE ε A H φ : ℝ) : (sourceChannel τE ε A H φ).im = (1 - A) * (ε * Real.sin φ) := by
   have : I * (φ : ℂ) = φ * I := mul_comm _ _
-  rw [chan, add_im, ofReal_im, im_ofReal_mul, this, exp_ofReal_mul_I_im]; ring
+  rw [sourceChannel, add_im, ofReal_im, im_ofReal_mul, this, exp_ofReal_mul_I_im]; ring
 
 /-- A continuous phase whose cosine is never negative stays in one interval of length `π`. -/
 theorem phase_interval {ψ : T → ℝ} (hψ : Continuous ψ) (h : ∀ t, 0 ≤ Real.cos (ψ t)) :
@@ -1146,13 +1146,13 @@ channels in the source form and continuous `A_I`, `H_I`, `φ_I`. For `k = 1, 2, 
 for example an interval; `B_I = 1 - A_I`. The continuity of `J` follows from the other premises, and that of `A_I` and `H_I` is not used. -/
 theorem closed_phase {τE ε : ℝ} (hε : ε = 1 ∨ ε = -1) {J : T → M} {A H φ : Fin 4 → T → ℝ}
     (hA : ∀ a t, 0 ≤ A a t ∧ A a t ≤ 1) (hφ : ∀ a, Continuous (φ a))
-    (hJ : ∀ t, J t = src fun a => chan τE ε (A a t) (H a t) (φ a t))
+    (hJ : ∀ t, J t = src fun a => sourceChannel τE ε (A a t) (H a t) (φ a t))
     (hc : ∀ t, (∃ n, IsUnitVec n ∧ J t = (2 : ℂ) • P n) ∨ J t = (2 : ℂ) • (1 : M)) :
     (∀ k, k ≠ 0 → (∀ t, 1 - A k t ≠ 0 ∧ ((ε : ℂ) * Complex.exp (I * φ k t)).re ≤ 0) ∧
       ∃ c, ∀ t, φ k t ∈ Set.Icc c (c + Real.pi)) ∧
     (∀ s : Set T, IsPreconnected s → (∀ t ∈ s, 1 - A 0 t ≠ 0) → ∀ t ∈ s, ∀ t' ∈ s, φ 0 t = φ 0 t') ∧
-    (∀ t, 1 - A 0 t = 0 → ∀ φ', chan τE ε (A 0 t) (H 0 t) φ' = chan τE ε (A 0 t) (H 0 t) (φ 0 t)) := by
-  have hZ : ∀ t, (∀ k, k ≠ 0 → (chan τE ε (A k t) (H k t) (φ k t)).re = 0) ∧ (chan τE ε (A 0 t) (H 0 t) (φ 0 t)).im = 0 := by
+    (∀ t, 1 - A 0 t = 0 → ∀ φ', sourceChannel τE ε (A 0 t) (H 0 t) φ' = sourceChannel τE ε (A 0 t) (H 0 t) (φ 0 t)) := by
+  have hZ : ∀ t, (∀ k, k ≠ 0 → (sourceChannel τE ε (A k t) (H k t) (φ k t)).re = 0) ∧ (sourceChannel τE ε (A 0 t) (H 0 t) (φ 0 t)).im = 0 := by
     intro t
     rcases hc t with ⟨n, _, h⟩ | h
     · rw [hJ, two_P_eq_src] at h
@@ -1198,7 +1198,7 @@ theorem closed_phase {τE ε : ℝ} (hε : ε = 1 ∨ ε = -1) {J : T → M} {A 
     have h := (hZ t).2
     rw [chan_im] at h
     exact (mul_eq_zero.1 ((mul_eq_zero.1 h).resolve_left (hB t t.2))).resolve_left hε0
-  · simp [chan, hB]
+  · simp [sourceChannel, hB]
 
 end Phase
 

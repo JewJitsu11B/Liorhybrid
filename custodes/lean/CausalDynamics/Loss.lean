@@ -33,7 +33,7 @@ theorem P_eq (n : Fin 3 → ℝ) :
   ext i j
   fin_cases i <;> fin_cases j <;> simp <;> ring
 
-theorem P_isHermitian (n : Fin 3 → ℝ) : (P n)ᴴ = P n := by
+theorem P_conjTranspose (n : Fin 3 → ℝ) : (P n)ᴴ = P n := by
   rw [P_eq]
   ext i j
   fin_cases i <;> fin_cases j <;> simp [Complex.ext_iff]
@@ -65,7 +65,7 @@ theorem P_sandwich {a : Fin 3 → ℝ} (ha : IsUnitVec a) (b : Fin 3 → ℝ) :
   · linear_combination -((b 0 + I * b 1)/8) * h - (((a 0:ℂ) * a 1 * b 1)/4  - (a 1 : ℂ)^2 * b 0 / 8 + I * (a 1 : ℂ)^2 * b 1 /8) * h2
   · linear_combination ((1 + b 2)/8) * h + (-(a 1 : ℂ)^2 * (1 + b 2)/8 - (a 1 * b 1) * (1 - a 2) / 4)* h2
 
-theorem P_mul_self {n : Fin 3 → ℝ} (hn : IsUnitVec n) : P n * P n = P n := by
+theorem P_idem {n : Fin 3 → ℝ} (hn : IsUnitVec n) : P n * P n = P n := by
   have h := unit_cast hn
   rw [P_eq]
   ext i j
@@ -77,15 +77,15 @@ theorem P_mul_self {n : Fin 3 → ℝ} (hn : IsUnitVec n) : P n * P n = P n := b
 
 theorem P_mul_neg {n : Fin 3 → ℝ} (hn : IsUnitVec n) : P n * P (-n) = 0 := by
   have h : P (-n) = 1 - P n := by rw [← P_add_neg n]; abel
-  rw [h, mul_sub, mul_one, P_mul_self hn, sub_self]
+  rw [h, mul_sub, mul_one, P_idem hn, sub_self]
 
 theorem P_neg_mul {n : Fin 3 → ℝ} (hn : IsUnitVec n) : P (-n) * P n = 0 := by
   have h : P (-n) = 1 - P n := by rw [← P_add_neg n]; abel
-  rw [h, sub_mul, one_mul, P_mul_self hn, sub_self]
+  rw [h, sub_mul, one_mul, P_idem hn, sub_self]
 
 theorem P_posSemidef {n : Fin 3 → ℝ} (hn : IsUnitVec n) : (P n).PosSemidef := by
   have := posSemidef_self_mul_conjTranspose (P n)
-  rwa [P_isHermitian, P_mul_self hn] at this
+  rwa [P_conjTranspose, P_idem hn] at this
 
 /-- The matrix with the eigenvalue `p` along `n` and `q` against it. -/
 noncomputable def spec (p q : ℝ) (n : Fin 3 → ℝ) : M := (p : ℂ) • P n + (q : ℂ) • P (-n)
@@ -104,9 +104,9 @@ theorem spec_det (p q : ℝ) {n : Fin 3 → ℝ} (hn : IsUnitVec n) : (spec p q 
   linear_combination (-(p - q : ℂ) ^ 2 / 4) * h + ((p - q : ℂ) ^ 2 / 4 * (n 1 : ℂ) ^ 2) * I_sq
 
 theorem rho_spec (p q : ℝ) {n : Fin 3 → ℝ} (hn : IsUnitVec n) : rho (spec p q n) = spec (p ^ 2) (q ^ 2) n := by
-  have h : (spec p q n)ᴴ = spec p q n := by simp [spec, P_isHermitian]
+  have h : (spec p q n)ᴴ = spec p q n := by simp [spec, P_conjTranspose]
   rw [rho, h]
-  simp only [spec, add_mul, mul_add, smul_mul_smul_comm, P_mul_self hn, P_mul_self (isUnitVec_neg hn), P_mul_neg hn, P_neg_mul hn]
+  simp only [spec, add_mul, mul_add, smul_mul_smul_comm, P_idem hn, P_idem (isUnitVec_neg hn), P_mul_neg hn, P_neg_mul hn]
   simp [pow_two]
 
 /-- Every Hermitian matrix with the eigenvalues `p`, `q` has this form. -/
@@ -293,7 +293,7 @@ theorem isClosedSource_iff (J : M) : IsClosedSource J ↔ J = 2 ∨ ∃ n, IsUni
     · refine ⟨fun h => ?_, ?_⟩
       · have := congrArg trace h
         rw [trace_smul, P_trace] at this; simp at this
-      · rw [rho, conjTranspose_smul, P_isHermitian, smul_mul_smul_comm, P_mul_self hn, smul_smul]; simp
+      · rw [rho, conjTranspose_smul, P_conjTranspose, smul_mul_smul_comm, P_idem hn, smul_smul]; simp
 
 /-- Proposition `prop:loss` (ii): `f(J) = J` if and only if `J = 0` or `J` is a closed source. `isClosedSource_iff` lists the
 closed sources. -/
@@ -321,9 +321,9 @@ noncomputable def normSq (X : M) : ℝ := (X * Xᴴ).trace.re
 private theorem chain_closure {n : ℕ → Fin 3 → ℝ} (hn : ∀ k, IsUnitVec (n k)) (m : ℕ) :
     chain n m * (chain n m)ᴴ = ((∏ k ∈ Finset.range m, (1 + n k ⬝ᵥ n (k + 1)) / 2 : ℝ) : ℂ) • P (n m) := by
   induction m with
-  | zero => simp [chain, P_isHermitian, P_mul_self (hn 0)]
+  | zero => simp [chain, P_conjTranspose, P_idem (hn 0)]
   | succ m ih =>
-    rw [chain, conjTranspose_mul, P_isHermitian,
+    rw [chain, conjTranspose_mul, P_conjTranspose,
       show P (n (m + 1)) * chain n m * ((chain n m)ᴴ * P (n (m + 1))) =
         P (n (m + 1)) * (chain n m * (chain n m)ᴴ) * P (n (m + 1)) by simp only [mul_assoc],
       ih, mul_smul_comm, smul_mul_assoc, P_sandwich (hn _), smul_smul, ← ofReal_mul, Finset.prod_range_succ, dotProduct_comm]
@@ -572,7 +572,7 @@ theorem spec_mulVec_iff {p q : ℝ} {n : Fin 3 → ℝ} (hn : IsUnitVec n) (h : 
       rw [div_eq_inv_mul, ← smul_smul, ← this, smul_smul, inv_mul_cancel₀ h', one_smul]
     generalize (a - q) / ((p - q : ℝ) : ℂ) = c at h1
     have h2 : c • c • v = c • v := by
-      rw [← h1, ← mulVec_smul, ← h1, mulVec_mulVec, P_mul_self hn]
+      rw [← h1, ← mulVec_smul, ← h1, mulVec_mulVec, P_idem hn]
     have h3 : (c * (c - 1)) • v = 0 := by rw [mul_sub, mul_one, sub_smul, ← smul_smul, h2, sub_self]
     rcases smul_eq_zero.1 h3 with h4 | h4
     · rcases mul_eq_zero.1 h4 with h5 | h5
