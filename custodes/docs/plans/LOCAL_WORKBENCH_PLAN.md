@@ -13,7 +13,7 @@ Surveyed on `custodiet-scientiam` at be22dac (identical to `Liorhybrid/custodes/
 |---|---|---|
 | Desktop window | Built: Steps tab (a checkbox per registry step, grouped, Select all, time estimate, Run, live status, Cancel), Report tab (bottom line, per-step tree, G8 violations, override dialog, receipt verification, run history), "Save as CI config", strict-typing toggle. Runs the runner in one worker thread behind a queue. Its `Backend` protocol already separates it from the runner. | `python/custodes_cert/gui.py` (950 lines), `tests/test_gui.py` |
 | Launcher | `custodiet gui` dispatches to `python -m custodes_cert.gui` | `rust/custodes-cli/src/main.rs:137` |
-| Runner | Built: steps.toml registry (27 steps), tool probing with SKIP reasons and setup lines, waves, toolcerts, G8, receipts, signed reports, CI mode, exit codes 0 to 4 | `python/custodes_cert/runner.py` |
+| Runner | Built: steps.toml registry (27 steps), tool probing with SKIP reasons and setup lines, waves, toolcerts, G8, receipts, signed reports, CI mode, exit codes 0 to 5 | `python/custodes_cert/runner.py` |
 | JSON API | Built (Alexandria phase 1): `search get specs schema validate recheck check`, one JSON object per call, trust ceilings, `REUSED` never `PASS` | `python/custodes_cert/api.py`, `custodiet api <verb> --json` |
 | MCP server | Planned, not built | Alexandria plan section 2, phase 2 |
 | Paper battery | A bash script in Liorhybrid, outside the registry: no toolcerts, no receipts, no GUI | `Liorhybrid/docs/paper_standard/run_battery.sh` |

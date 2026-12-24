@@ -269,6 +269,7 @@ def test_the_figures_of_this_tree_pass() -> None:
     r = subprocess.run([sys.executable, str(REPO / "tools" / "figures_check.py")], cwd=REPO, capture_output=True,
                        text=True, timeout=300, stdin=subprocess.DEVNULL, check=False)
     assert r.returncode == 0, r.stdout + r.stderr
+    assert "does not name the source" not in r.stdout, r.stdout
 
 
 def test_a_hand_edit_of_a_generated_figure_of_this_tree_is_refused(tool: ModuleType, tmp_path: Path) -> None:

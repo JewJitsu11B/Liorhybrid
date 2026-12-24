@@ -351,6 +351,118 @@ def test_recap_swap_flagged_on_the_rev19_draft() -> None:
     prop_recap_swap_flagged(recaps, pick, pages, 8, 24)
 
 
+# Where the items that page recaps name begin and end in the manual: the name, as a pattern of the recap's words, with
+# the first and the last words of the item's own text. The words are read from the built draft, so a new page break needs
+# no change here; a rewritten passage does. On 23 December 2026 four rewritten recaps named something that stood on
+# another page, and two more did after new rows had moved the text on: the check of key terms above accepts a recap whose
+# other half fits.
+RECAP_ITEMS = {
+    r"updates record": ("Updates since the 60-page draft (19", "publish check for warm releases"),
+    r"feature audit": ("The feature audit refuses to write", "The feature audit refuses to write"),
+    r"erratum E11": ("Rev. 18 erratum E11 amended", "Rev. 18 erratum E11 amended"),
+    r"readiness fixes": ("Two blockers from the v0.1.8.2 readiness audit", "Two blockers from the v0.1.8.2 readiness audit"),
+    r"publication of v0\.1\.8\.2": ("v0.1.8.2 published to PyPI from a stale commit",
+                                    "v0.1.8.2 published to PyPI from a stale commit"),
+    r"doctrine of minimal-to-zero trust": ("An expedition into unmapped mathematics cannot afford",
+                                           "is a map of where not to build"),
+    r"learning loop: a guess that is good enough": ("The rope bridge has a second use", "a guess that is good enough to try"),
+    r"snapped to an exact grid": ("The tools then snap it to", "nothing they produce is believed until step 4"),
+    r"three rungs": ("Three rungs, each built with the one below", "The three rungs (concept)"),
+    r"what accumulates": ("What accumulates, and where", "the tools it now improves"),
+    r"release roadmap": ("Released (in the order of work)", "the merged pull requests and docs/plans."),
+    r"families v0\.1\.8\.1 shipped": ("F3b Social-choice impossibility by SAT (v0.1.8.1",
+                                      "the 60/40 example and the three fair coins"),
+    r"v0\.1\.8\.2(?= and |\.$)": ("v0.1.8.2: a plain install that works without a clone (",
+                                  "custodiet setup lean online (its duration"),
+    r"corrected editions": ("The corrected editions of the four benchmark papers (page", "merged through pull request 87"),
+    r"iteration-time plan": ("The iteration-time plan: no mathematics is checked twice", "cost never silently redefines compliance"),
+    r"shared packages": ("P3, one build of the shared mathematics", "keyed by its lake-manifest.json"),
+    r"battery work": ("P5, battery structure and a time gate", "time_lost_s in every incident are"),
+    r"random audits": ("P7, random audits of certified declarations", "the defective fraction is"),
+    r"release rule with its amendment": ("Release reuse. The owner's ruling of 18 December", "none has done so yet"),
+    r"owner's decisions": ("The owner's decisions (18 December 2026). Approved", "cost never silently redefines compliance"),
+    r"phase-line addressing": ("Phase-line addressing for the Cert Library of Alexandria (plan", "Hazards when the name is the address"),
+}
+
+
+def squeezed(text: str) -> str:
+    """The text without what a new line break changes (blanks, hyphens) and without the watermark's letters, which
+    pdftotext puts on lines of their own between two lines of the page."""
+    kept = re.sub(r"(?m)^\s*[A-Za-z]{1,3}\s*$", "", text.replace("\u2019", "'"))
+    return re.sub(r"[\s-]+", "", kept)
+
+
+def page_with(words: str, flat: dict[int, str]) -> int:
+    found = [n for n, text in flat.items() if squeezed(words) in text]
+    assert len(found) == 1, f"{words!r} stands on pages {found}; RECAP_ITEMS needs words that stand on one page"
+    return found[0]
+
+
+def recap_items(rec: dict[int, str], pages: dict[int, str], items: dict[str, tuple[str, str]]) -> list[tuple[int, str, bool]]:
+    """Each item a recap names, with whether that is right: the page lies between the item's first and last page; "the
+    start of" the item is said on its first page, "the last of" it and "concluded" on its last, "continued" after its
+    first."""
+    flat = {n: squeezed(text) for n, text in pages.items()}
+    out: list[tuple[int, str, bool]] = []
+    for name, (begins, ends) in items.items():
+        first, last = page_with(begins, flat), page_with(ends, flat)
+        form = re.compile(rf"(?i)\b(?:(?P<at>start|last) (?:of )?(?:the )?)?{name}(?P<then> concluded| continued)?")
+        for n, recap in rec.items():
+            for m in form.finditer(" ".join(recaps.plain(recap).split())):
+                at, then = (m["at"] or "").lower(), (m["then"] or "").strip().lower()
+                right = (first <= n <= last and (at != "start" or n == first) and (at != "last" or n == last)
+                         and (then != "concluded" or n == last) and (then != "continued" or n > first))
+                out.append((n, m[0], right))
+    return out
+
+
+BOOK = {4: "here the record begins", 5: "its middle", 6: "here the record ends", 25: "another matter",
+        26: "here the plain in-\n AF\nstall begins", 27: "here the plain install ends; the corrected drafts",
+        29: "one shared build", 30: "the audits"}
+BOOK_ITEMS = {
+    r"updates record": ("here the record begins", "here the record ends"),
+    r"v0\.1\.8\.2(?= and |\.$)": ("here the plain install begins", "here the plain install ends"),
+    r"corrected editions": ("the corrected drafts", "the corrected drafts"),
+    r"shared packages": ("one shared build", "one shared build"),
+}
+
+
+@pytest.mark.parametrize("page, recap, right", [
+    # the four recaps of 23 December, as they stood
+    (5, "The updates record concluded: the feature audit and the publication of v0.1.8.2 in error with its yank.", [False]),
+    (25, "Arrow's base case, the families v0.1.8.1 shipped, and the start of v0.1.8.2.", [False]),
+    (26, "Then v0.1.8.2 and its items, and the corrected editions of the benchmark papers.", [True, False]),
+    (30, "The iteration-time plan continued: shared packages, the battery optimizations, random audits.", [False]),
+    # each word that says where in the item the page lies, on the right page and on a wrong one inside the item
+    (5, "The updates record continued: the feature audit.", [True]),
+    (6, "The updates record concluded: the release.", [True]),
+    (5, "Updates record concluded.", [False]),
+    (4, "The updates record continued.", [False]),
+    (4, "The start of the updates record: what changed.", [True]),
+    (5, "The start of the updates record: what changed.", [False]),
+    (6, "The last of the updates record.", [True]),
+    (5, "The last of the updates record.", [False]),
+    (27, "The corrected editions and the end of the items.", [True]),
+    (29, "One build: shared packages.", [True]),
+    (27, "The certificate library and the full v0.1.8.2 battery.", []),
+])
+def test_recap_items_are_compared_with_their_pages(page: int, recap: str, right: list[bool]) -> None:
+    assert [ok for _, _, ok in recap_items({page: recap}, BOOK, BOOK_ITEMS)] == right
+
+
+@pytest.mark.parametrize("words", ["here the record goes on", "here the"])
+def test_recap_item_whose_words_are_not_on_one_page_is_an_error(words: str) -> None:
+    with pytest.raises(AssertionError, match="stand on one page"):
+        recap_items({5: "The updates record."}, BOOK, {"updates record": (words, "here the record ends")})
+
+
+@pytest.mark.skipif(shutil.which("pdftotext") is None or not REV19_PDF.is_file(), reason="needs pdftotext")
+def test_recaps_of_the_rev19_draft_name_what_stands_on_their_page() -> None:
+    found = recap_items(recaps.recaps_of(REV19_SRC / "page_recaps.tex"), recaps.pdf_pages(REV19_PDF), RECAP_ITEMS)
+    assert [f"page {n}: {words}" for n, words, ok in found if not ok] == []
+    assert len(found) >= 12, f"only {len(found)} items are named by a recap; RECAP_ITEMS no longer fits the recaps"
+
+
 def test_newest_rev19_draft_is_the_last_by_date_then_serial(tmp_path: Path) -> None:
     for n in ("2026-12-18-2", "2026-12-19", "2026-12-19-9", "2026-12-19-10", "2026-12-17-30"):
         (tmp_path / f"FM_3-21_LEAN_rev19_{n}.pdf").write_bytes(b"%PDF")

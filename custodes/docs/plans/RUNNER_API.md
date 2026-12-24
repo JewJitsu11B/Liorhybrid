@@ -78,12 +78,14 @@ Rules:
 - `on_event` may be called from worker threads; the GUI must only enqueue in it.
 - Exit codes: 0 all passed, 1 a step failed (or, in a release run, the release was refused), 2 setup or config
   error, 3 passed but something was skipped, 4 nothing failed but a step passed only with waivers (decision 5 of
-  16 December 2026: never 0). Precedence 1, then 4, then 3. In a release run the decision is made by the
+  16 December 2026: never 0), 5 every step passed or was satisfied by a verdict reused from a signed receipt (never
+  0). Precedence 1, then 4, then 3, then 5. In a release run the decision is made by the
   compiled Lean program `custodes-policy` (lean/Custodes/Policy/Gate.lean): the runner refuses unless it prints
   RELEASE and its exit code agrees with the runner's; report.json gains a `policy` object.
 - `--release` (command line only): the run refuses to start (exit 2) unless every gate g0 to g8 is selected,
   and implies `--no-waivers` and strict typing; report.json records `"release": true`. A selected gate that is
-  SKIP still exits 3, so a release exits 0 only if all nine gates and every other selected step pass.
+  SKIP still exits 3, so a release exits 0 only if all nine gates and every other selected step pass. A warm release
+  (the default; `--release --cold` is the cold one) that reused a verdict exits 5, and its decision is still RELEASE.
 - A run without G0 says in the report that the gates themselves were not tested.
 - Reports: `report.md` and `report.json` (schema `custodes.runreport/1`) in `report_dir`, waivers listed at the
   top next to the bottom line, strict or default typing mode stated.
