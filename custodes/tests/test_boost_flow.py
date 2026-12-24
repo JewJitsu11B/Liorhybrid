@@ -149,11 +149,11 @@ four_velocity:6b47e38eb4f5 transport:9038cda82d14 F:14fd56ca81b6 RATES:5b3232f41
 AXES:96aaea07c829 STARTS:f6615c5017eb direction:38e251c3a480 boost:d95d4c1b1b94 generator:3299443f6134 flow:ee421f820c0b
 half_flow:5e0fbb893d95 launch:29a358671cf5 path:e466a9e4b567 holds:5a1c92c76409 same:c44e82c836d4 hamilton:9b566e1e6e17
 SMALL:1e10f368e875 SOME:6584bd869982 matrices:e2f29d27d392 position:d755f6abcf3d position_iff:9f68c58532be exponentials:5e26e33e7269
-flow_laws:87898f8c899f path_laws:c6b3868a684b height_and_time:16c8af460882 newton:830601b61c36 constant_generator:ce158b079374
+flow_laws:87898f8c899f path_laws:fdfeadef4270 height_and_time:16c8af460882 newton:830601b61c36 constant_generator:ce158b079374
 varying:44672e61a798 varying_generator:d68aa722c870 three_conditions:50514695b51f closure:924c3d2b77ef closures:170a922ca8cd
 closure_iff:d7e3997982a8 closure_hides_iff:4c18815f767f half_of:835404046e74 closure_law:337d8cb23c90 legs:f418b5cdccf5
-two_legs:da6aded56e08 one_sided_iff:1c6f922e9fc9 one_sided_is_two_sided_iff:fde67df7a9ab one_sided_at_one_time:4b58affd6232
-one_sided_launch:4ff48d465c95 sideways_size:31a23b149975 sideways:acbf63ddf09b two:62c56b8d19fe two_boosts_iff:778f6baced73
+two_legs:e518e8b66801 one_sided_iff:142a2b8e2762 one_sided_is_two_sided_iff:fde67df7a9ab one_sided_at_one_time:f7963fe7cd0a
+one_sided_launch:4ff48d465c95 sideways_size:31a23b149975 sideways:592063d47470 two:62c56b8d19fe two_boosts_iff:778f6baced73
 two_boosts_polar:3a8a42c3fd8d one_sided_fits_every_start:34532a8dc278 norm_one_is_enough:528e9dd0668d sideways_size_is_a:bb554eb6a128
 boosts_form_a_group:e1d7e05c81e8 any_generator_keeps_the_norm:76903d16282f every_closure_is_a_four_velocity:63b84fd66b8f
 legs_may_differ:37940c6a5f41 parabola_is_exact:c776734cf7c1 STATEMENTS:7bfeca5b6aa4 CLAIMS:4a692f6bb2aa recheck:8e0254701566
@@ -221,7 +221,7 @@ def test_the_imports_are_narrow() -> None:
     assert not {"Mathlib", "Mathlib.Tactic"} & set(imports)
 
 
-# sentences of the module that keep a premise or a limit in view; the pins leave comments out
+# sentences of the head of the module that keep a premise or a limit in view; the pins leave comments out
 SENTENCES = [
     "A projectile in free fall has proper acceleration 0.",
     "The Newtonian parabola is the limit of small velocity (`height_newton`); it is not itself an exponential flow of this kind.",
@@ -229,7 +229,18 @@ SENTENCES = [
     "The rotation belongs to the space of velocities.",
     "Nothing here derives or tests a statement of the causal accumulation law.",
     "That such an `L` exists for a given `K` is a premise and is not proved here, and neither is an ordered exponential.",
-    "For Hermitian `K` and `U₀` it is right exactly when they commute",
+    "For Hermitian `K` and `U₀` it is right at all times exactly when they commute",
+    "for `a` other than 0 the position is its integral. For `a = 0` the formula of the position divides by 0 and is not the position.",
+    "* Any four-velocity `U₀` as the start:",
+    "For a constant `K` with `Re tr K = 0`, `constant_generator` solves this",
+    "for `a`, `p` and `τ` above 0, `exp (τ K) U₀` with the sideways launch `U₀` has determinant 1 and is no four-velocity",
+    "the proper acceleration of the sideways launch has the size `|a| √(1 + p ^ 2)`",
+    "* A boost along `x` times a boost along `z` is a boost times a rotation",
+    "Other pairs of axes are not treated.",
+    "It does not fix an invertible carrier",
+    "Two factors that are moved by different matrices of determinant 1 can fail to give a Hermitian product: `two_legs` is one example, "
+    "and no statement about every such pair.",
+    "that for an invertible `J` nothing else is lost are not new",
     "are not new: `born_left_congruence`, `born_right_unitary` and `closure_fibre` of `canonicalization/lean/CalChecks` say so already.",
     "with `L' = K L / 2`, `L 0 = 1` and `Re tr K = 0`",
 ]
@@ -238,6 +249,74 @@ SENTENCES = [
 @pytest.mark.parametrize("sentence", SENTENCES, ids=[s[:50] for s in SENTENCES])
 def test_the_module_keeps_its_limits_and_premises(sentence: str) -> None:
     assert " ".join(lean_text().split("-/")[0].split()).count(sentence) == 1
+
+
+# What the comment at a declaration says of its premises, or of what it is an example of. Without these words the sentence is false or
+# says more than the theorem.
+PREMISES = {
+    "exp_hyperbolic": ["A generator with square 1"],
+    "exp_circular": ["A generator with square -1"],
+    "gen": ["downward for `a` above 0"],
+    "traj": ["For `a` other than 0 the position", "For `a = 0` Lean's division by 0 gives 0", "is not the position"],
+    "hasDerivAt_traj": ["For `a` other than 0"],
+    "traj_eq_integral": ["For `a` other than 0", "the start plus the integral"],
+    "height_newton": ["For `a` above 0"],
+    "act_positive": ["for every `L` whose determinant is other than 0"],
+    "act_isHermitian": ["Hermitian stays Hermitian."],
+    "act_fourVelocity": ["for every `L` with `|det L| = 1`"],
+    "pos_fourVelocity": ["with positive time and invariant 1"],
+    "closure_eq_iff": ["for invertible `L` and `J₀`"],
+    "two_legs": ["One example", "It is not so for every such pair."],
+    "hasDerivAt_closure": ["an anti-Hermitian `N`"],
+    "det_act_const_iff": ["For `L' = K L / 2`, `L 0 = 1` and a start of determinant 1"],
+    "transport": ["`L' = K L / 2`, `L 0 = 1` and `Re tr K = 0` and every four-velocity `U₀`"],
+    "det_transport": ["For `L' = K L / 2` with `tr K = 0`"],
+    "det_half": ["when `tr K = 0`"],
+    "constant_generator": ["with `Re tr K = 0`, and any four-velocity as the start"],
+    "one_sided_right_iff": ["For Hermitian `K` and `U₀`"],
+    "one_sided_eq_two_sided_iff": ["For Hermitian `K` and `U₀`"],
+    "one_sided_isHermitian_iff": ["with a rate `a` other than 0 and a Hermitian start", "one time other than 0"],
+    "counterexample": ["for `a`, `p` and `τ` above 0"],
+    "sideways_acceleration": ["The square of its proper acceleration", "`|a| √(1 + p ^ 2)`", "For `a` and `p` other than 0"],
+    "sideways_larger": ["For `a` above 0 and `p` other than 0"],
+    "two_boosts_isHermitian_iff": ["the boost along `x` and the boost along `z`"],
+    "wigner_small_step": ["if `dζ = sinh ξ dφ` is taken, which is not proved here"],
+    "wigner": ["a boost along `x` and one along `z`"],
+}
+
+
+def comments(source: str) -> dict[str, str]:
+    """The comment that stands directly at each declaration, on one line."""
+    found = re.findall(r"/--((?:(?!-/).)*)-/\s*(?:theorem|lemma|def|abbrev) ([\w.']+)", source, re.S)
+    return {name: " ".join(text.split()) for text, name in found}
+
+
+@pytest.mark.parametrize("name", PREMISES)
+def test_a_comment_names_the_premises_of_its_statement(name: str) -> None:
+    said = comments(lean_text())[name]
+    assert [x for x in PREMISES[name] if x not in said] == [], said
+
+
+def test_every_statement_with_a_premise_on_a_number_or_a_determinant_is_in_the_list() -> None:
+    """A theorem with a named hypothesis that ends in `≠ 0`, `= 0`, `= 1`, `= -1` or `.IsHermitian` or begins with `0 <` needs its words."""
+    asks = set()
+    for name, head in re.findall(r"^theorem ([\w.']+)(.*?):=", PIN.without_comments(lean_text()), re.S | re.M):
+        said = re.findall(r"\(h\w* : ((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)", head)
+        if any(re.search(r"^0 < |≠ 0$|= -?[01]$|\.IsHermitian$", x) for x in said):
+            asks.add(name)
+    assert {"hasDerivAt_traj", "act_positive", "counterexample", "det_half", "one_sided_right_iff", "exp_circular"} <= asks
+    assert sorted(asks - set(PREMISES)) == []
+
+
+def test_a_comment_without_its_premise_is_seen() -> None:
+    """The sentences of the first version: each one lacks words of the list."""
+    for name, first in {"traj": "The position for a start at rest at the height `H`.", "hasDerivAt_traj": "Its derivative is the four-velocity.",
+                        "act_positive": "Positive stays positive.",
+                        "two_legs": "Two legs that are moved by different matrices of determinant 1: the determinant is 1, and the product is not Hermitian.",
+                        }.items():
+        old = re.compile(rf"/--(?:(?!-/).)*-/(?=\s*(?:theorem|def) {name}\b)", re.S)
+        source, n = old.subn(lambda _: f"/-- {first} -/", lean_text())
+        assert n == 1 and comments(source)[name] == first and any(x not in first for x in PREMISES[name])
 
 
 # (label, old, new, the declaration whose line in the pin must differ)

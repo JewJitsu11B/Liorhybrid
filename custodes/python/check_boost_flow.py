@@ -321,7 +321,7 @@ def flow_laws() -> str | None:
 
 
 def path_laws() -> str | None:
-    """X' = U, X(0) = height h k, and X = X(0) + (h k / a)(1 - U)."""
+    """For a other than 0: X' = U, X(0) = height h k, and X = X(0) + (h k / a)(1 - U)."""
     def cases() -> Iterable[tuple[bool, object]]:
         for a, height in product(RATES, [F(0), F(7, 2)]):
             x, start = path(height, a), scale(num(height), mul(H, QK))
@@ -445,7 +445,8 @@ def legs() -> tuple[Biq, Biq, Biq]:
 
 
 def two_legs() -> str | None:
-    """Two factors moved by different matrices of norm 1: the norm is 1, and the product is not its own dagger."""
+    """One example of two factors moved by different matrices of norm 1: the norm is 1, and the product is not its own dagger. It is
+    not so for every such pair."""
     first, second, j = legs()
     b = mul(first, j, dagger(mul(second, j)))
     return holds("two_legs", [(matrix(first) == (num(2), {}, {}, num(F(1, 2))), "first leg"),
@@ -455,7 +456,7 @@ def two_legs() -> str | None:
 
 
 def one_sided_iff() -> str | None:
-    """For all tau: e^(K tau) U0 is its own dagger exactly when K and U0 commute."""
+    """For K and U0 that are their own daggers: e^(K tau) U0 is its own dagger for all tau exactly when K and U0 commute."""
     return same("one_sided_iff", ((four_vector(mul(boost(s, 2), u)), mul(s, u) == mul(u, s), (n, v))
                                   for n, v in product(AXES, STARTS) for s, u in [(direction(n), point(v))]))
 
@@ -466,7 +467,7 @@ def one_sided_is_two_sided_iff() -> str | None:
 
 
 def one_sided_at_one_time() -> str | None:
-    """At one time other than 0 it is enough to ask for a start along the axis."""
+    """For a other than 0, at one time other than 0 it is enough to ask for a start along the axis."""
     return same("one_sided_at_one_time", ((four_vector(value(mul(flow(), point(v)), e)), v[1] == 0 and v[2] == 0, (v, e))
                                           for v, e in product(STARTS, VALUES) if e != 1))
 
@@ -488,7 +489,7 @@ def sideways_size(p: Fraction, g: Fraction, a: Fraction) -> Poly:
 
 
 def sideways() -> str | None:
-    """The four-velocity of the sideways launch in closed form, and the square of its acceleration."""
+    """The four-velocity of the sideways launch in closed form, and the square of its acceleration, a^2 (1 + p^2)."""
     def cases() -> Iterable[tuple[bool, object]]:
         for (p, g), a in product(SPEEDS, RATES):
             u = transport(half_flow(), launch(p, g))

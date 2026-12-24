@@ -17,21 +17,26 @@ Units with `c = 1`; `τ` is the proper time. Hamilton's `i, j, k` are the matric
 (`units_eq`), and at rational points the position is that of `Custodes.Lorentz` (`pos_rational`).
 
 * Start at rest: `flow_eq`, `hasDerivAt_flow`, `traj_eq_integral`, `traj_eq_exp`. The four-velocity is `exp (τ K)` with
-  `K = -a h k`, and the position is its integral.
-* Any start: the generator acts from both sides, `2 U' = K U + U Kᴴ`. `constant_generator` solves this by `L U₀ Lᴴ` with
-  `L = exp (τ K / 2)`, and `two_sided_unique` says that there is no other solution. For a generator that varies, `transport` holds
-  for every `L` with `L' = K L / 2`, `L 0 = 1` and `Re tr K = 0`. That such an `L` exists for a given `K` is a premise and is not
-  proved here, and neither is an ordered exponential.
-* One factor on the left is not enough: `counterexample`. `exp (τ K) U₀` has determinant 1 for a sideways launch and is no
-  four-velocity. For Hermitian `K` and `U₀` it is right exactly when they commute (`one_sided_right_iff`).
-* The rate and the acceleration are two numbers: the generator has the rate `a` (`det_gen`), the sideways launch the proper
-  acceleration `a √(1 + p ^ 2)` (`sideways_acceleration`).
-* Two boosts along different axes are a boost and a rotation (`two_boosts_isHermitian_iff`, `wigner`).
-* Carrier and closure: for `J' = K J / 2` the closure `J Jᴴ` obeys the two-sided law, also when `J` turns on the right
-  (`hasDerivAt_closure`). It is a four-velocity exactly when `|det J| = 1` (`closure_fourVelocity_iff`), it does not fix the
-  carrier (`closure_eq_iff`), and two factors that are moved by different matrices do not give one (`two_legs`).
-  That `c(L J) = L c(J) Lᴴ` for one fixed `L`, that a unitary factor on the right is not seen, and that nothing else is lost are
-  not new: `born_left_congruence`, `born_right_unitary` and `closure_fibre` of `canonicalization/lean/CalChecks` say so already.
+  `K = -a h k`, and for `a` other than 0 the position is its integral. For `a = 0` the formula of the position divides by 0 and
+  is not the position.
+* Any four-velocity `U₀` as the start: the generator acts from both sides, `2 U' = K U + U Kᴴ`. For a constant `K` with
+  `Re tr K = 0`, `constant_generator` solves this by `L U₀ Lᴴ` with `L = exp (τ K / 2)`, and `two_sided_unique` says that there is
+  no other solution. For a generator that varies, `transport` holds for every `L` with `L' = K L / 2`, `L 0 = 1` and
+  `Re tr K = 0`. That such an `L` exists for a given `K` is a premise and is not proved here, and neither is an ordered exponential.
+* One factor on the left is not enough: for `a`, `p` and `τ` above 0, `exp (τ K) U₀` with the sideways launch `U₀` has
+  determinant 1 and is no four-velocity (`counterexample`). For Hermitian `K` and `U₀` it is right at all times exactly when they
+  commute (`one_sided_right_iff`).
+* The rate and the acceleration are two numbers: the generator has the rate `a` (`det_gen`), the proper acceleration of the
+  sideways launch has the size `|a| √(1 + p ^ 2)` (`sideways_acceleration`).
+* A boost along `x` times a boost along `z` is a boost times a rotation (`wigner`), and it is Hermitian only if one of the two is
+  trivial (`two_boosts_isHermitian_iff`). Other pairs of axes are not treated.
+* Carrier and closure: for `J' = K J / 2` the closure `J Jᴴ` obeys the two-sided law, also with a further term `J N` that
+  turns `J` on the right, `N` anti-Hermitian (`hasDerivAt_closure`). It is a four-velocity exactly when `|det J| = 1`
+  (`closure_fourVelocity_iff`). It does not fix an invertible carrier (`closure_eq_iff`). Two factors that are moved by different
+  matrices of determinant 1 can fail to give a Hermitian product: `two_legs` is one example, and no statement about every such pair.
+  That `c(L J) = L c(J) Lᴴ` for one fixed `L`, that a unitary factor on the right is not seen, and that for an invertible `J`
+  nothing else is lost are not new: `born_left_congruence`, `born_right_unitary` and `closure_fibre` of
+  `canonicalization/lean/CalChecks` say so already.
   New is the form that depends on `τ`. `CalChecks` is not imported; the short proofs stand here again.
 
 What this does not say:
@@ -217,7 +222,7 @@ lemma Iqi_mul_Iqk : (I • qi) * (I • qk) = qj := by
 lemma Iqk_mul_Iqi : (I • qk) * (I • qi) = -qj := by
   ext i j; fin_cases i <;> fin_cases j <;> simp [qi, qj, qk, Matrix.mul_apply, Fin.sum_univ_two]
 
-/-- The generator `K = -a h k` of the rate `a`, downward along `z`. -/
+/-- The generator `K = -a h k` of the rate `a`, along `z` and downward for `a` above 0. -/
 def gen (a : ℝ) : M := (-a) • (I • qk)
 
 lemma Iqk_sq : (I • qk) * (I • qk) = 1 := by
@@ -266,7 +271,8 @@ theorem hasDerivAt_flow (a τ : ℝ) : HasDerivAt (flow a) (gen a * flow a τ) �
 theorem det_flow_deriv (a τ : ℝ) : (gen a * flow a τ).det = ((-a ^ 2 : ℝ) : ℂ) := by
   rw [det_mul, det_flow, mul_one, det_gen]
 
-/-- The position for a start at rest at the height `H`. -/
+/-- For `a` other than 0 the position for a start at rest at the height `H`. For `a = 0` Lean's division by 0 gives 0: the matrix
+then stays at the start, with the time 0, and is not the position. -/
 def traj (H a τ : ℝ) : M :=
   H • (I • qk) + (Real.sinh (a * τ) / a) • (1 : M) - ((Real.cosh (a * τ) - 1) / a) • (I • qk)
 
@@ -288,7 +294,7 @@ theorem traj_eq_exp (H a τ : ℝ) :
   simp only [zero_smul, add_zero, mul_sub, mul_add, mul_one, mul_smul_comm, hS]
   module
 
-/-- Its derivative is the four-velocity. -/
+/-- For `a` other than 0 its derivative is the four-velocity. -/
 theorem hasDerivAt_traj (H : ℝ) {a : ℝ} (ha : a ≠ 0) (τ : ℝ) :
     HasDerivAt (traj H a) (flow a τ) τ := by
   have hs : HasDerivAt (fun s : ℝ => a * s) a τ := by simpa using (hasDerivAt_id τ).const_mul a
@@ -300,7 +306,7 @@ theorem hasDerivAt_traj (H : ℝ) {a : ℝ} (ha : a ≠ 0) (τ : ℝ) :
   ext i j
   fin_cases i <;> fin_cases j <;> simp [qk, sub_eq_add_neg]
 
-/-- It is the integral of the four-velocity, entry by entry. -/
+/-- For `a` other than 0 it is the start plus the integral of the four-velocity, entry by entry. -/
 theorem traj_eq_integral (H : ℝ) {a : ℝ} (ha : a ≠ 0) (τ : ℝ) (i j : Fin 2) :
     traj H a τ i j = traj H a 0 i j + ∫ s in (0 : ℝ)..τ, flow a s i j := by
   have hd : ∀ s, HasDerivAt (fun s => traj H a s i j) (flow a s i j) s := fun s =>
@@ -311,8 +317,8 @@ theorem traj_eq_integral (H : ℝ) {a : ℝ} (ha : a ≠ 0) (τ : ℝ) (i j : Fi
   rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun s _ => hd s) (hc.intervalIntegrable _ _)]
   ring
 
-/-- With `t` the time and `z` the height, both at the proper time `τ`: the height lies between that of the parabola and
-that of the parabola with `a ^ 3 t ^ 4 / 8` added. -/
+/-- For `a` above 0, with `t` the time and `z` the height, both at the proper time `τ`: the height lies between that of the
+parabola and that of the parabola with `a ^ 3 t ^ 4 / 8` added. -/
 theorem height_newton (H : ℝ) {a : ℝ} (ha : 0 < a) {τ t z : ℝ}
     (h : traj H a τ = pos t 0 0 z) :
     H - a * t ^ 2 / 2 ≤ z ∧ z ≤ H - a * t ^ 2 / 2 + a ^ 3 * t ^ 4 / 8 := by
@@ -350,7 +356,7 @@ def FourVelocity (U : M) : Prop := U.IsHermitian ∧ Positive U ∧ U.det = 1
 theorem act_isHermitian (L : M) {U : M} (hU : U.IsHermitian) : (act L U).IsHermitian :=
   isHermitian_mul_mul_conjTranspose L hU
 
-/-- Positive stays positive. -/
+/-- Positive stays positive for every `L` whose determinant is other than 0. -/
 theorem act_positive {L : M} (hL : L.det ≠ 0) {U : M} (hU : Positive U) : Positive (act L U) := by
   intro v hv
   have h0 : Lᴴ *ᵥ v ≠ 0 := fun h => hv <| Matrix.eq_zero_of_mulVec_eq_zero
@@ -486,7 +492,8 @@ theorem closure_eq_iff {L J₀ : M} (hL : L.det ≠ 0) (hJ : J₀.det ≠ 0) (J 
     calc A * V * (A * V)ᴴ = A * (V * Vᴴ) * Aᴴ := by simp only [conjTranspose_mul, mul_assoc]
       _ = closure A := by rw [hV, mul_one, closure]
 
-/-- Two legs that are moved by different matrices of determinant 1: the determinant is 1, and the product is not Hermitian. -/
+/-- One example of two legs that are moved by different matrices of determinant 1, in which the determinant of the product is 1
+and the product is not Hermitian. It is not so for every such pair. -/
 theorem two_legs : ∃ L₁ L₂ J₀ : M, L₁.det = 1 ∧ L₂.det = 1 ∧ J₀.det = 1 ∧
     (L₁ * J₀ * (L₂ * J₀)ᴴ).det = 1 ∧ ¬(L₁ * J₀ * (L₂ * J₀)ᴴ).IsHermitian := by
   have h1 : (!![2, 0; 0, 1 / 2] : M).det = 1 := by rw [det_fin_two_of]; norm_num
@@ -553,7 +560,8 @@ theorem hasDerivAt_det {U : ℝ → M} {K : M} {τ : ℝ}
   simp [Matrix.mul_apply, Fin.sum_univ_two]
   ring
 
-/-- The determinant stays 1 exactly when `Re tr K` is 0 at every time. -/
+/-- For `L' = K L / 2`, `L 0 = 1` and a start of determinant 1 the determinant of `L U₀ Lᴴ` stays 1 exactly when `Re tr K` is 0 at
+every time. -/
 theorem det_act_const_iff {L K : ℝ → M} (hL : ∀ τ, HasDerivAt L ((1 / 2 : ℝ) • (K τ * L τ)) τ) (h0 : L 0 = 1)
     {U₀ : M} (hU : U₀.det = 1) :
     (∀ τ, (act (L τ) U₀).det = 1) ↔ ∀ τ, (K τ).trace.re = 0 := by
@@ -568,8 +576,8 @@ theorem det_act_const_iff {L K : ℝ → M} (hL : ∀ τ, HasDerivAt L ((1 / 2 :
     rw [is_const_of_deriv_eq_zero (fun s => (hz s).differentiableAt) (fun s => (hz s).deriv) τ 0]
     simp [act, h0, hU]
 
-/-- **A varying generator.** For every `L` with `L' = K L / 2`, `L 0 = 1` and `Re tr K = 0`, the matrix `L U₀ Lᴴ` starts at `U₀`,
-is a four-velocity at every time and obeys the two-sided law. -/
+/-- **A varying generator.** For every `L` with `L' = K L / 2`, `L 0 = 1` and `Re tr K = 0` and every four-velocity `U₀`, the matrix
+`L U₀ Lᴴ` starts at `U₀`, is a four-velocity at every time and obeys the two-sided law. -/
 theorem transport {L K : ℝ → M} (hL : ∀ τ, HasDerivAt L ((1 / 2 : ℝ) • (K τ * L τ)) τ) (h0 : L 0 = 1)
     (hK : ∀ τ, (K τ).trace.re = 0) {U₀ : M} (hU : FourVelocity U₀) :
     act (L 0) U₀ = U₀ ∧ ∀ τ, FourVelocity (act (L τ) U₀) ∧
@@ -580,7 +588,7 @@ theorem transport {L K : ℝ → M} (hL : ∀ τ, HasDerivAt L ((1 / 2 : ℝ) �
   rw [det_act, hU.2.2, mul_one, Complex.ofReal_eq_one] at this
   exact (pow_eq_one_iff_of_nonneg (norm_nonneg _) two_ne_zero).1 this
 
-/-- With `tr K = 0` the determinant of `L` itself does not change. -/
+/-- For `L' = K L / 2` with `tr K = 0` the determinant of `L` itself does not change. -/
 theorem det_transport {L K : ℝ → M} (hL : ∀ τ, HasDerivAt L ((1 / 2 : ℝ) • (K τ * L τ)) τ)
     (hK : ∀ τ, (K τ).trace = 0) (τ : ℝ) : (L τ).det = (L 0).det := by
   have he : ∀ s i j, HasDerivAt (fun s => L s i j) (((1 / 2 : ℝ) • (K s * L s)) i j) s := fun s i j =>
@@ -666,7 +674,7 @@ theorem one_sided_right_iff {K U₀ : M} (hK : K.IsHermitian) (hU : U₀.IsHermi
       rw [IsHermitian, conjTranspose_smul, hK.eq, star_trivial]
     rw [IsHermitian, conjTranspose_mul, he.eq, hU.eq, hc.eq]
 
-/-- The same condition decides whether the one-sided form is the solution of the two-sided law. -/
+/-- For Hermitian `K` and `U₀` the same condition decides whether the one-sided form is the solution of the two-sided law. -/
 theorem one_sided_eq_two_sided_iff {K U₀ : M} (hK : K.IsHermitian) (hU : U₀.IsHermitian) :
     (∀ τ : ℝ, exp (τ • K) * U₀ = act (half K τ) U₀) ↔ K * U₀ = U₀ * K := by
   constructor
@@ -681,7 +689,8 @@ theorem one_sided_eq_two_sided_iff {K U₀ : M} (hK : K.IsHermitian) (hU : U₀.
       rw [half, ← Matrix.exp_add_of_commute _ _ (Commute.refl _), ← add_smul, add_halves]
     rw [act, he, hs, mul_assoc, mul_assoc, hc.eq]
 
-/-- For the generator along `z`, one time other than 0 is enough: the start has to lie along `z`. -/
+/-- For the generator along `z` with a rate `a` other than 0 and a Hermitian start, one time other than 0 is enough: the matrix is
+Hermitian there exactly when the start has no part along `x` or `y`. -/
 theorem one_sided_isHermitian_iff {a τ : ℝ} (ha : a ≠ 0) (hτ : τ ≠ 0) (t x y z : ℝ) :
     (flow a τ * pos t x y z).IsHermitian ↔ x = 0 ∧ y = 0 := by
   have hne : Real.exp (-(a * τ)) - Real.exp (a * τ) ≠ 0 := by
@@ -720,7 +729,8 @@ theorem one_sided_launch (a p τ : ℝ) :
   simp only [zero_smul, add_zero, add_mul, mul_add, smul_mul_smul_comm, mul_one, one_mul, h]
   module
 
-/-- **One factor on the left is wrong for a sideways launch**, and the determinant does not show it. -/
+/-- **One factor on the left is wrong for a sideways launch**, for `a`, `p` and `τ` above 0, and the determinant does not show
+it. -/
 theorem counterexample {a p τ : ℝ} (ha : 0 < a) (hp : 0 < p) (hτ : 0 < τ) :
     (flow a τ * launch p).det = 1 ∧ ¬(flow a τ * launch p).IsHermitian := by
   refine ⟨by rw [det_mul, det_flow, (launch_fourVelocity p).2.2, one_mul], fun h => ?_⟩
@@ -748,7 +758,8 @@ theorem sideways (a p τ : ℝ) :
     simp [Matrix.mul_apply, Fin.sum_univ_two, Complex.ext_iff] <;>
       first | ring1 | linear_combination p * e3
 
-/-- Its proper acceleration has the constant size `a √(1 + p ^ 2)`, which is not the rate `a` of the generator. -/
+/-- The square of its proper acceleration is constant, `(a √(1 + p ^ 2)) ^ 2`, so the size is `|a| √(1 + p ^ 2)`. For `a` and `p`
+other than 0 that is not the size `|a|` of the rate. -/
 theorem sideways_acceleration (a p τ : ℝ) :
     ∃ A : M, HasDerivAt (fun s => act (half (gen a) s) (launch p)) A τ ∧
       -A.det = (((a * √(1 + p ^ 2)) ^ 2 : ℝ) : ℂ) := by
@@ -765,7 +776,7 @@ theorem sideways_acceleration (a p τ : ℝ) :
   simp [gen, qk]
   linear_combination ((a : ℂ) ^ 2 * g ^ 2) * e'
 
-/-- The acceleration of the sideways launch is larger than the rate. -/
+/-- For `a` above 0 and `p` other than 0 the acceleration of the sideways launch is larger than the rate. -/
 theorem sideways_larger {a p : ℝ} (ha : 0 < a) (hp : p ≠ 0) : a < a * √(1 + p ^ 2) := by
   have : 1 < √(1 + p ^ 2) := Real.lt_sqrt_of_sq_lt (by have := pow_pos (abs_pos.2 hp) 2; rw [sq_abs] at this; linarith)
   exact lt_mul_of_one_lt_right ha this
@@ -809,14 +820,14 @@ lemma pos_add_qj_isHermitian_iff (t x y z s : ℝ) : (pos t x y z + s • qj).Is
   · rintro rfl
     simpa using pos_isHermitian t x y z
 
-/-- The product of the two boosts is Hermitian exactly when one of them is trivial. -/
+/-- The product of the boost along `x` and the boost along `z` is Hermitian exactly when one of them is trivial. -/
 theorem two_boosts_isHermitian_iff (ξ ζ : ℝ) :
     (boostX ξ * boostZ ζ).IsHermitian ↔ ξ = 0 ∨ ζ = 0 := by
   rw [two_boosts, pos_add_qj_isHermitian_iff, mul_eq_zero, Real.sinh_eq_zero, Real.sinh_eq_zero]
   simp
 
-/-- For a small second boost the angle grows at the rate `tanh (ξ / 2)`, and per angle `φ` by which the velocity turns, with
-`dζ = sinh ξ dφ`, at the rate `cosh ξ - 1`. -/
+/-- For a small second boost the angle grows at the rate `tanh (ξ / 2)`. Times `sinh ξ` this is `cosh ξ - 1`: the rate per angle `φ`
+by which the velocity turns, if `dζ = sinh ξ dφ` is taken, which is not proved here. -/
 theorem wigner_small_step (ξ : ℝ) :
     HasDerivAt (fun ζ : ℝ => 2 * Real.arctan (Real.tanh (ξ / 2) * Real.tanh (ζ / 2))) (Real.tanh (ξ / 2)) 0 ∧
       Real.tanh (ξ / 2) * Real.sinh ξ = Real.cosh ξ - 1 := by
@@ -845,8 +856,9 @@ def rotY (θ : ℝ) : M := exp ((θ / 2) • qj)
 theorem rotY_eq (θ : ℝ) : rotY θ = Real.cos (θ / 2) • (1 : M) + Real.sin (θ / 2) • qj :=
   exp_circular hamilton.2.1 _
 
-/-- The product of the two boosts is a boost `B` times the rotation by `θ` with `tan (θ / 2) = tanh (ξ / 2) tanh (ζ / 2)`. Since
-`B⁻¹` leads back to rest, `θ` is what a closed loop of three boosts leaves over. -/
+/-- The product of a boost along `x` and one along `z` is a boost `B` times the rotation about `y` by `θ` with
+`tan (θ / 2) = tanh (ξ / 2) tanh (ζ / 2)`. Since `B⁻¹` leads back to rest, `θ` is what the closed loop of these three boosts leaves
+over. -/
 theorem wigner {ξ ζ θ : ℝ} (h : θ = 2 * Real.arctan (Real.tanh (ξ / 2) * Real.tanh (ζ / 2))) :
     ∃ B : M, FourVelocity B ∧ boostX ξ * boostZ ζ = B * rotY θ := by
   have hθ : θ / 2 = Real.arctan (Real.tanh (ξ / 2) * Real.tanh (ζ / 2)) := by rw [h]; ring
