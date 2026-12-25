@@ -19,7 +19,7 @@ import sysconfig
 from collections.abc import Callable, Sequence
 from dataclasses import fields
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NoReturn, cast
 
 import pytest
 
@@ -600,18 +600,26 @@ def test_a_text_that_is_no_text_never_reaches_an_answer(tmp_path: Path) -> None:
 
 # ------------------------------------------------------------------------------------------ the real program
 
+def unbuildable(why: str) -> NoReturn:
+    """A skip on a machine without Rust, and a failure where the crates were fetched for these tests: the CI job sets
+    the variable, because a skip there would leave the shipped program uncompared behind a green run."""
+    if os.environ.get("CUSTODES_CARGO_REQUIRED"):
+        pytest.fail(f"{why}, and CUSTODES_CARGO_REQUIRED is set")
+    pytest.skip(why)
+
+
 def cargo(args: Sequence[str], target: Path | None = None) -> subprocess.CompletedProcess[str]:
-    """Cargo in rust/, without the network. Skips the test where cargo or a package is not on the machine."""
+    """Cargo in rust/, without the network. Where cargo or a package is not on the machine: see `unbuildable`."""
     env = dict(os.environ)
     env["PATH"] = env.get("PATH", "") + os.pathsep + str(Path.home() / ".cargo" / "bin")
     env["CARGO_TARGET_DIR"] = str(target or REPO / "rust" / "target")
     exe = shutil.which("cargo", path=env["PATH"])
     if exe is None:
-        pytest.skip("no cargo")
+        unbuildable("no cargo")
     r = subprocess.run([exe, *args, "--locked", "--offline"], cwd=REPO / "rust", capture_output=True, text=True,
                        timeout=900, env=env, check=False)
     if r.returncode != 0 and ("--offline" in r.stderr or "offline mode" in r.stderr):
-        pytest.skip("cargo has not all packages on this machine")
+        unbuildable("cargo has not all packages on this machine")
     return r
 
 

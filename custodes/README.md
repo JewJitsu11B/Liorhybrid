@@ -118,7 +118,8 @@ Lean. `custodiet selftest --kernel` exits 2, naming exactly what is missing, whe
 
 Optional: `pip install "custodiet-scientiam[fast]"` also installs python-flint, for faster exact linear algebra.
 Wheels are prebuilt for Linux (x86_64, aarch64) and Windows (x64), so no Rust compiler is needed.
-macOS is not prebuilt yet: there pip builds from source, which needs a Rust toolchain. For an unreleased commit, build from source
+macOS is not prebuilt yet: there pip builds from source, which needs a Rust toolchain, and the program's step decisions
+are not compared on this platform before a release (they are for each prebuilt wheel). For an unreleased commit, build from source
 (needs a Rust toolchain): `pip install "git+https://github.com/JewJitsu11B/custodiet-scientiam"`. Rust users can
 instead run `cargo install --git https://github.com/JewJitsu11B/custodiet-scientiam custodes-cli`.
 

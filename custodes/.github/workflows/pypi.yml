@@ -91,11 +91,14 @@ jobs:
     if: needs.preflight.outputs.build == 'true'
     strategy:
       fail-fast: false
+      # Every wheel is built on a runner of its own platform, so each one is installed and compared before it is handed on
+      # (v0.1.9.1; aarch64 was cross-built on x86_64 before, and never run). A platform without such a runner is not added
+      # here without a step that says "not compared on this platform"; macOS has no wheel (README.md says so).
       matrix:
         include:
-          - { os: ubuntu-24.04,  target: x86_64,                 manylinux: "2_28", test: true }
-          - { os: ubuntu-24.04,  target: aarch64,                manylinux: "2_28", test: false }
-          - { os: windows-2025, target: x86_64-pc-windows-msvc, manylinux: "",     test: true }
+          - { os: ubuntu-24.04,     target: x86_64,                 manylinux: "2_28" }
+          - { os: ubuntu-24.04-arm, target: aarch64,                manylinux: "2_28" }
+          - { os: windows-2025,     target: x86_64-pc-windows-msvc, manylinux: "" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -113,7 +116,6 @@ jobs:
           maturin-version: v1.16.0   # same as tools/requirements-lock.txt; the action's default is "latest"
           args: --release --out dist
       - name: smoke test (installed wheel, run outside the checkout)
-        if: matrix.test
         shell: bash
         run: |
           python -m venv "$RUNNER_TEMP/v"
@@ -126,6 +128,17 @@ jobs:
           "$B/custodiet" cert validate "$ex"
           "$B/custodiet" cert recheck "$ex"
           "$B/python" -c "import custodes_cert, custodes_cert.run; print('custodes_cert', custodes_cert.SCHEMA)"
+      # The programs compared are those that pip took from the one wheel in dist/, which is the wheel uploaded below. Lean is
+      # not here: that the committed table is Lean's is checked by the step decidematch of the release run (steps.toml).
+      - name: step decisions (the installed programs against the committed table)
+        shell: bash
+        run: |
+          wheels=(dist/*.whl)
+          [ "${#wheels[@]}" -eq 1 ] || { echo "not one wheel in dist/: ${wheels[*]}"; exit 1; }
+          if [ -x "$RUNNER_TEMP/v/Scripts/python.exe" ]; then B="$RUNNER_TEMP/v/Scripts"; X=.exe; else B="$RUNNER_TEMP/v/bin"; X=; fi
+          for name in custodiet custodes; do
+            "$B/python" tools/decide_match.py --without-lean --exe "$B/$name$X"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: wheel-${{ matrix.target }}

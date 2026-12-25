@@ -30,3 +30,16 @@ jobs:
       run: bash fixtures/run_clippy_fault.sh
     - name: Tests (PASS/FAIL counts; no Lean needed)
       run: cargo test --locked -- --nocapture
+    # The comparison of the step decisions (tools/decide_match.py) must be able to fail, and the build that makes it fail
+    # must never be released: its own target folder, so that no other step meets the program with planted answers.
+    - name: Build with planted answers
+      run: cargo build --locked -p custodes-cli --features planted-answers --target-dir target/planted
+    - name: The planted answers are found in every block
+      run: python3 ../tools/decide_match.py --expect-planted --exe target/planted/debug/custodiet
+    - name: A release build refuses the planted answers, for that reason
+      run: |
+        if said=$(cargo check --color never --locked --release -p custodes-cli --features planted-answers --target-dir target/planted 2>&1); then
+          echo "a release build accepts the feature planted-answers"; exit 1
+        fi
+        echo "$said"
+        grep -q '^error: planted-answers changes decisions on purpose' <<< "$said" || { echo "the release build failed for another reason"; exit 1; }

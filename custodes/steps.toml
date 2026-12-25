@@ -212,6 +212,22 @@ interpreter = "venv"
 # which G1 scans: so it waits for exactly those two (v0.1.8.2: was exclusive, a serial tail after every other step)
 after = ["selftest", "g1"]
 
+# v0.1.9.1 (S5): the shipped program decides, Lean is the proved reference, and a difference refuses the release. The tests
+# of pytest_lean make the same comparison but skip it where a crate is missing; this step cannot be skipped by that, and
+# its last line is the label of the decisions in the report. The other platforms are compared with the committed table by
+# their own builds (.github/workflows/pypi.yml, custodes-release.yml).
+[[step]]
+id = "decidematch"
+group = "Re-checks"
+title = "Step decisions: the shipped program against Lean"
+description = "Compares the custodiet program built from this checkout with the proved Lean decisions, for every input: a fresh print of Lean, the committed table and the print of Rust must be equal, and so must the answers to all inputs asked as the runner asks them. Then it plants faults in tables and replies, and each must be seen. A failure means that the program that ships decides something else than the proved text, or that a planted fault was missed."
+command = ["{python}", "tools/decide_match.py"]
+needs = ["python", "lean"]
+est_s = 5   # measured 25 Dec 2026: 3.8 s alone, both programs built
+timeout_s = 300   # A3: no ledger series yet, est_s x2, rounded up to a minute, floor 300 s
+interpreter = "venv"
+builds = ["lean", "cli"]
+
 # ---- Wave 1 tools (docs/plans/ALL_GREEN_PLAN.md) ----
 
 [tool.pytest]

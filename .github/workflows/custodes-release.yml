@@ -24,9 +24,15 @@ jobs:
         shell: bash
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      with:
+        python-version: "3.13"
     - run: rustup target add ${{ matrix.target }}
     - run: cargo test --locked
     - run: cargo build --locked --release --target ${{ matrix.target }} -p custodes-cli
+    # The program that is packed below, on the platform it is for; the other steps do not build it again.
+    - name: Step decisions (this program against the committed table)
+      run: python ../tools/decide_match.py --without-lean --exe target/${{ matrix.target }}/release/${{ matrix.exe }}
     - name: Package
       run: |
         name=custodes-${GITHUB_REF_NAME#custodes-}-${{ matrix.target }}

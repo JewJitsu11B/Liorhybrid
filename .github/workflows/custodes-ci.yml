@@ -32,6 +32,7 @@ jobs:
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       CUSTODES_INCIDENTS: "off"
+      CUSTODES_CARGO_REQUIRED: "1"   # tests/test_stepdecide.py: a test of the real program that cannot build it fails
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
@@ -44,6 +45,10 @@ jobs:
           python -m pip check
           python -m mypy --version
           python -m pyright --version
+      # the tests build the custodiet program with cargo --offline; the toolchain comes from custodes/rust-toolchain.toml
+      - name: Crates (the versions and hashes of rust/Cargo.lock)
+        working-directory: custodes/rust
+        run: cargo fetch --locked
       - name: mypy, Pyright, pytest
         run: bash tools/ci_pytest.sh --out "$RUNNER_TEMP/ci"
       - name: Results
