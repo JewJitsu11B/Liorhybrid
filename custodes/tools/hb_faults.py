@@ -334,9 +334,14 @@ def sabotage() -> None:
 
     def old_emitter_caught(tmp: Path) -> bool:
         import gates.g2_axioms as g2
+        from gates.lean_text import Answer, Hit
+
+        def code(path: Path, text: str, hits: list[Hit], host: Path) -> Answer:
+            """Stands for Lean, which checks each certificate as it reads it, and refuses the four that are false on purpose."""
+            return Answer([{"is": "code", "value": text.encode()[h.stop:].decode().split()[0]} for h in hits])
         mod = load_module(tmp, "custodes_cert." + sbt.stem("emit"), "custodes_cert")
         certs = g2.emitted_certs(ROOT, g2.load_cert_globs())
-        fails, _ = g2.emitted_heartbeat_findings(certs, ROOT, g2.load_heartbeat_policy(), mod.emit, crun.auto_band)
+        fails, _ = g2.emitted_heartbeat_findings(certs, ROOT, g2.load_heartbeat_policy(), mod.emit, crun.auto_band, code)
         undeclared = {f.split(": ")[1] for f in fails if f.startswith("heartbeats-undeclared:")}
         return len(undeclared) == len(certs)
     sabotage_copy(PKG / "emit.py", "emit.py restores the blanket maxHeartbeats 0 (G2 refuses every certificate)",
