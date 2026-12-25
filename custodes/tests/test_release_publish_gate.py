@@ -64,6 +64,11 @@ def keygen(d: Path, name: str) -> tuple[Path, str]:
     return k, k.with_suffix(".pub").read_text(encoding="utf-8").strip()
 
 
+def plain(pub: str) -> str:
+    """The type and the base64 of a public key, without its comment: keys/allowed_signers takes no more."""
+    return " ".join(pub.split()[:2])
+
+
 class World:
     """A checkout at a commit (policy inputs, keys/allowed_signers), throwaway release and battery keys, the built
     dists and a signed release receipt and report for that commit."""
@@ -82,8 +87,14 @@ class World:
             (self.root / rel).write_text(text, encoding="utf-8")
         (self.root / "keys").mkdir()
         (self.root / "keys" / "allowed_signers").write_text(
-            f'{rg.RELEASE_PRINCIPAL} namespaces="custodes.receipt/1,custodes.runreport/1" {rpub}\n'
-            f'battery@test namespaces="custodes.receipt/1,custodes.runreport/1" {bpub}\n', encoding="utf-8")
+            f'{rg.RELEASE_PRINCIPAL} namespaces="custodes.receipt/1,custodes.runreport/1" {plain(rpub)}\n'
+            f'battery@test namespaces="custodes.receipt/1,custodes.runreport/1" {plain(bpub)}\n', encoding="utf-8")
+        # the release key's pin, outside the checkout; conftest's monkeypatch restores the variable
+        pin = kd / "release.fpr"
+        kd.chmod(0o700)
+        pin.write_text(release_pin.fingerprint(*rpub.split()[:2]) + "\n", encoding="utf-8")
+        pin.chmod(0o644)
+        os.environ[release_pin.PIN_ENV] = str(pin)
         git(self.root, "init", "-q")
         git(self.root, "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A")
         git(self.root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "c")
@@ -770,11 +781,11 @@ def test_signature_and_signer_field_must_both_be_the_release_key(w: World, run: 
 @needs_ssh
 @pytest.mark.parametrize("name", [
     "release@author.example", "release@autho", "release", "author", "old.release@author", "RELEASE@author",
-    "release.author", "release@authos", "selease@author", "release-author", "release @author"])
+    "release.author", "release@authos", "selease@author", "release-author"])
 def test_a_key_whose_name_only_resembles_the_release_key_is_refused(w: World, tmp_path: Path, name: str) -> None:
     key, pub = keygen(tmp_path, "lookalike")
     signers = w.root / "keys" / "allowed_signers"
-    line = f'"{name}" namespaces="custodes.receipt/1,custodes.runreport/1" {pub}\n'
+    line = f'{name} namespaces="custodes.receipt/1,custodes.runreport/1" {plain(pub)}\n'
     signers.write_text(signers.read_text(encoding="utf-8") + line, encoding="utf-8")
     git(w.root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-a", "-m", "one more key")
     w.commit = git(w.root, "rev-parse", "HEAD")
@@ -895,12 +906,7 @@ def test_what_the_runner_writes_for_a_released_run_passes(
     policy.parent.mkdir(parents=True)
     policy.write_text(f"#!/bin/sh\necho 'CODE {code}'\necho RELEASE\n", encoding="utf-8")
     policy.chmod(0o755)
-    pin = tmp_path / "release.fpr"
-    kind, blob = w.release_key.with_suffix(".pub").read_text(encoding="utf-8").split()[:2]
-    pin.write_text(release_pin.fingerprint(kind, blob) + "\n", encoding="utf-8")
-    pin.chmod(0o644)
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(w.release_key))
-    monkeypatch.setenv(release_pin.PIN_ENV, str(pin))
     monkeypatch.setattr(runner, "G8_STEP", "none")       # g8 as a plain step: a toy run has no tool certificate for it
     out = tmp_path / "run"
     assert runner.main(["--ci", "--release", *args, "--root", str(w.root), "--report-dir", str(out),

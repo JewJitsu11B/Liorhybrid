@@ -7,7 +7,10 @@ only that it is signed:
 1. the signatures: receipt.json under custodes.receipt/1 by the release principal, report.json under
    custodes.runreport/1, both against the checkout's keys/allowed_signers (and keys/revoked), as sign.verify does;
    the receipt's `report_sha256` equals the report's bytes; both files are JSON objects that every reader
-   understands in the same way (`read_object`);
+   understands in the same way (`read_object`). keys/allowed_signers lies in the checkout, so it is believed only as
+   the runner believes it: every line in the plain form, and the release key equal to the fingerprint pinned outside
+   the checkout (release_pin.problem), which is also the key inside the receipt's signature. A machine without the
+   pin, the publish workflow's included, refuses;
 2. the commit: the receipt's `commit_tree` (the git tree of the checkout folder at the run's commit) equals the
    tree of the tag's commit, and the run's tracked files were clean at that commit. The tree, not the commit id,
    because the release battery runs in a Liorhybrid worktree and the tag is on the mirror's `git subtree split`
@@ -30,8 +33,8 @@ only that it is signed:
    files it is given, also those of another version. A commit whose pyproject.toml gives no version is refused.
 
 The release receipt gains `commit`, `commit_clean`, `policy_inputs` and `release_artifacts` (receipt_fields, called
-by the runner for a release run; `--dists DIR` names the built wheels and sdist). Standard library plus sign.py, so
-the publish workflow runs it with PYTHONPATH=python and no private key.
+by the runner for a release run; `--dists DIR` names the built wheels and sdist). Standard library plus sign.py and
+release_pin.py, so the publish workflow runs it with PYTHONPATH=python and no private key.
 
 CLI: python -m custodes_cert.releasegate verify --receipt R --report J --root ROOT --commit SHA --dists DIR
 Exit 0 = publish may proceed; 2 = refused (reasons on stderr).
@@ -57,7 +60,7 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable, cast
 
-from . import sign
+from . import release_pin, sign
 
 RELEASE_PRINCIPAL = "release@author"    # = runner.RELEASE_PRINCIPAL (tests/test_release_publish_gate.py checks)
 R_PUBLISH = "publish refused"
@@ -137,13 +140,21 @@ def receipt_fields(root: Path, target: str | None, dists: Path | None) -> dict[s
 
 
 def signature_problems(receipt: Path, report: Path, root: Path) -> list[str]:
-    """The signature checks (1): both files signed in their namespace; the receipt by the release principal."""
+    """The signature checks (1): both files signed in their namespace; the receipt by the release principal, with the
+    key that is pinned outside the checkout."""
     out: list[str] = []
+    pin = release_pin.problem(root)
+    if pin is not None:
+        out.append(f"receipt: {pin[0]}: {pin[1]}")
     v = sign.verify(receipt, root, "receipt")
     if not v.ok:
         out.append(f"receipt: {v.reason}")
     elif v.principal != RELEASE_PRINCIPAL:
         out.append(f"receipt: signed by {v.principal}, not {RELEASE_PRINCIPAL}")
+    elif pin is None:
+        other = release_pin.signer_key_problem(receipt)
+        if other is not None:
+            out.append(f"receipt: {other[0]}: {other[1]}")
     r = sign.verify(report, root, "runreport")
     if not r.ok:
         out.append(f"report: {r.reason}")

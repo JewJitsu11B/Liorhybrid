@@ -17,7 +17,8 @@ ssh-keygen -t ed25519 -C release@author -f <path chosen by the author>
 mkdir -p ~/.config/custodes && chmod go-w ~/.config/custodes
 ssh-keygen -lf <release key>.pub | cut -d' ' -f2 > ~/.config/custodes/release.fpr
 chmod 644 ~/.config/custodes/release.fpr
-# Rotation: change the release@author line of keys/allowed_signers and this pin together.
+# Rotation: change the release@author line of keys/allowed_signers, this pin and the repository variable
+# RELEASE_KEY_PIN of the public mirror (read by .github/workflows/pypi.yml) together.
 
 # Challenge owner key (signs challenge locks):
 ssh-keygen -t ed25519 -C owner@author -f <path chosen by the owner>

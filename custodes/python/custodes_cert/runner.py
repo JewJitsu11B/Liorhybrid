@@ -1766,36 +1766,25 @@ class ReleaseSignerRefused(RunnerError):
     """A release receipt whose signature is not by the release principal (A4): never written, never accepted."""
 
 
-_NAMESPACES_OPT = re.compile(r'(?:^|,)namespaces="([^"]*)"')
-
-
-def _signer_entries(root: Path) -> list[tuple[str, frozenset[str]]]:
-    """(principal, namespaces) of every line of keys/allowed_signers (comments and blank lines skipped)."""
-    out: list[tuple[str, frozenset[str]]] = []
-    for line in sign.allowed_signers(root).read_text(encoding="utf-8").splitlines():
-        f = line.split()
-        if len(f) < 3 or line.lstrip().startswith("#"):
-            continue
-        m = _NAMESPACES_OPT.search(f[1])
-        out.append((f[0], frozenset(m.group(1).split(",")) if m else frozenset()))
-    return out
-
-
 def release_receipt_problem(path: Path, root: Path) -> str | None:
     """Why the receipt at `path` is not a release receipt signed by the release key, or None if it is. Checked in
-    order: keys/allowed_signers names the release principal exactly once, allowed the receipt namespace; the
-    signature verifies (custodes.receipt/1); the principal it verifies as is the release principal; the receipt's
-    own `signer` field names that same principal. Every refusal starts with R_RELEASE_SIGNER, except that the
-    release line's key must first equal the fingerprint pinned outside the checkout (release_pin.problem): such a
-    refusal starts with the pin's own named reason (release_pin.REASONS)."""
+    order: every line of keys/allowed_signers is in the plain form (release_pin.signer_lines) and the file names the
+    release principal exactly once, allowed the receipt namespace; that line's key has the fingerprint pinned outside
+    the checkout (release_pin.problem); the signature verifies (custodes.receipt/1); the principal it verifies as is
+    the release principal; the key inside the signature is the pinned one (release_pin.signer_key_problem); the
+    receipt's own `signer` field names that same principal. A refusal starts with R_RELEASE_SIGNER, or with the
+    named reason of release_pin (release_pin.REASONS)."""
     ns = sign.NAMESPACES["receipt"]
     if not sign.enabled(root):
         return f"{R_RELEASE_SIGNER}: no {sign.ALLOWED_REL.as_posix()} to verify against"
-    entries = [e for e in _signer_entries(root) if e[0] == RELEASE_PRINCIPAL]
+    try:
+        entries = [e for e in release_pin.signer_lines(root) if e.principal == RELEASE_PRINCIPAL]
+    except ValueError as e:
+        return f"{release_pin.R_SIGNERS}: {e}"
     if len(entries) != 1:
         return (f"{R_RELEASE_SIGNER}: {sign.ALLOWED_REL.as_posix()} names {RELEASE_PRINCIPAL} on {len(entries)} "
                 "lines; exactly one is required")
-    if ns not in entries[0][1]:
+    if ns not in entries[0].namespaces:
         return f"{R_RELEASE_SIGNER}: {RELEASE_PRINCIPAL} is not allowed the namespace {ns}"
     pin = release_pin.problem(root)
     if pin is not None:
@@ -1805,6 +1794,9 @@ def release_receipt_problem(path: Path, root: Path) -> str | None:
         return f"{R_RELEASE_SIGNER}: {v.reason}"
     if v.principal != RELEASE_PRINCIPAL:
         return f"{R_RELEASE_SIGNER}: signed by {v.principal}, not {RELEASE_PRINCIPAL}"
+    other = release_pin.signer_key_problem(path)
+    if other is not None:
+        return f"{other[0]}: {other[1]}"
     try:
         rec: object = receipt.load(path)
     except (OSError, ValueError) as e:

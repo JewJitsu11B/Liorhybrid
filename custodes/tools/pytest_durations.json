@@ -151,6 +151,7 @@
   "tests/test_shapes_units.py": 0.7,
   "tests/test_sign.py": 0.4,
   "tests/test_signaling.py": 10.0,
+  "tests/test_signer_lines.py": 2.5,
   "tests/test_smoke.py": 112.5,
   "tests/test_ssh_keygen_trust.py": 0.2,
   "tests/test_step0_fixes.py": 14.3,

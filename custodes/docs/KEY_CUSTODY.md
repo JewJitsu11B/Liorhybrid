@@ -29,8 +29,8 @@ pin, an attacker key put on the `release@author` line would sign a release recei
 principal. The pin closes this.
 
 - **Where it lives:** `~/.config/custodes/release.fpr`, on every machine that makes or accepts release runs, outside
-  every checkout. `$CUSTODES_RELEASE_FPR` overrides the path; it exists for the test suite only, which never reads
-  the real pin.
+  every checkout. `$CUSTODES_RELEASE_FPR` overrides the path; it exists for the test suite, which never reads
+  the real pin, and for the publish workflow (below).
 - **What it holds:** one line, the SHA256 fingerprint of the release public key as `ssh-keygen -lf` prints it. Either
   the whole line (`256 SHA256:... release@author (ED25519)`) or its `SHA256:...` field alone is accepted.
 - **Who makes it:** the author, by hand. No tool and no run creates or changes it; `tools/keys_howto.sh` prints the
@@ -40,8 +40,8 @@ principal. The pin closes this.
       chmod 644 ~/.config/custodes/release.fpr
 
 - **What is checked** (`python/custodes_cert/release_pin.py`; the runner's early check before a release run, the
-  write-time check of a release receipt, `--accept-receipt`, and the preflight's `release pin` check of a release
-  run all call the same function). Each refusal names its reason:
+  write-time check of a release receipt, `--accept-receipt`, the preflight's `release pin` check of a release run and,
+  since v0.1.9.1, the publish check `releasegate.py` all call the same function). Each refusal names its reason:
 
   | Reason | When |
   |---|---|
@@ -50,8 +50,19 @@ principal. The pin closes this.
   | `release fingerprint pin writable by others` | the pin file or its folder is group- or world-writable |
   | `release fingerprint pin inside the checkout` | the pin path lies inside the checkout it guards |
   | `release key differs from the pinned fingerprint` | the key on the one `release@author` line has another fingerprint |
+  | `allowed_signers is not in the plain form` | a line of `keys/allowed_signers` has another form than the one below |
+  | `release receipt not signed by the pinned key` | the key inside the receipt's signature is not the pinned key |
 
-  The preflight reports the same reasons with its `preflight: ` prefix. Non-release runs never read the pin.
+  The preflight reports the first five reasons with its `preflight: ` prefix, and a line in another form as `preflight:
+  release key differs from the pinned fingerprint` with the line in its detail. Non-release runs never read the pin.
+- **The publish workflow** (`.github/workflows/pypi.yml`) checks a signed receipt with `releasegate.py` on GitHub's
+  machine. It takes the pin from the repository variable `RELEASE_KEY_PIN` of the public mirror (Settings, Secrets and
+  variables, Actions, Variables), whose value is the fingerprint alone, `SHA256:...`. Only the owner is to set
+  it; GitHub lets every collaborator of the mirror do so. Unset or different, a signed release is refused. When the
+  release key is changed, the variable is changed with the pin. The variable guards against another key in
+  `keys/allowed_signers`. It does not guard against a changed workflow file or a changed check (`python/custodes_cert`)
+  in the tag's commit; for both the owner's approval of the `pypi` environment stands.
+  A publication under the owner's sign-off reads neither the signatures nor the pin.
 
 The namespace `custodes.wrapperresult/1` is for the regression results that a rule in
 `python/custodes_cert/keycompat.py` cites (`WRAPPER_RULES`). Such a result is signed by the battery run that ran the
@@ -70,8 +81,12 @@ Rules that the code enforces:
 
 ## Files in the repository
 
-- `keys/allowed_signers`: one line per principal, OpenSSH allowed-signers format:
+- `keys/allowed_signers`: one line per principal, in one plain form of the OpenSSH allowed-signers format:
   `principal namespaces="ns1,ns2" ssh-ed25519 AAAA...`
+  with single blanks, no quotes around the principal, no list, no pattern, no further option, no comment behind the key,
+  printable ASCII only and LF line ends. An empty line and a line that begins with `#` are skipped. ssh-keygen reads
+  more forms than this; every release check refuses the whole file for them, because a second key could otherwise stand
+  for `release@author` in a form that the check does not see.
 - `keys/revoked`: one public key per line (`ssh-ed25519 AAAA...`), passed to `ssh-keygen -Y verify -r`. A signature by
   a revoked key does not verify, whatever it signs and whenever it was made.
 

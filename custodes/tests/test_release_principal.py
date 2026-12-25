@@ -5,8 +5,8 @@ the receipt's signature verifies as (namespace custodes.receipt/1) must be `rele
 named for releases in keys/allowed_signers. Planted cases use throwaway keys in a temp folder, never a real key:
 a release receipt signed by the battery key, one by an unknown key, the principal line edited (in the receipt,
 in allowed_signers, in the key's public half), and a correct one, which is accepted. A non-release run is
-unaffected. A sabotage of the check (the principal comparison removed) lets a planted case through, and that is
-caught here."""
+unaffected. A sabotage of the check (the principal comparison removed) is caught here: a planted case is then refused
+only by the later check of the key inside the signature."""
 from __future__ import annotations
 
 import json
@@ -21,7 +21,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, os.environ.get("CUSTODES_SABOTAGE_PY") or str(REPO / "python"))
-from custodes_cert import receipt, runner, sign  # noqa: E402
+from custodes_cert import receipt, release_pin, runner, sign  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
 from tests import release_checklist_helper as rch  # noqa: E402  (Phase 0 item 3: launch checklist)
 
@@ -324,7 +324,8 @@ def test_sabotage_removing_the_principal_comparison_is_caught(tmp_path: Path) ->
                        encoding="utf-8")
         got = run_cases(top, tmp_path / "sabotaged")
         assert not refused_as_expected(got)                  # the planted-case test would fail: caught
-        assert got["signed_by_battery"] is None              # the battery-signed release receipt let through
+        # the battery-signed release receipt is then stopped only by its key, which is not the pinned one
+        assert str(got["signed_by_battery"]).startswith(release_pin.R_OTHER_KEY + ": "), got["signed_by_battery"]
     finally:
         shutil.rmtree(top)
     assert not top.exists()
