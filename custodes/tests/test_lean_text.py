@@ -358,13 +358,13 @@ def test_lean_places_comments_literals_and_longer_names() -> None:
 @pytest.mark.lean_kernel
 @needs_lean
 def test_lean_gives_the_number_of_a_limit() -> None:
-    text = ("set_option maxHeartbeats 5 in\ntheorem a : 1 = 1 := rfl\nset_option synthInstance.maxHeartbeats 60000\n"
+    text = ("set_option maxHeartbeats 5000 in\ntheorem a : 1 = 1 := rfl\nset_option synthInstance.maxHeartbeats 60000\n"
             "theorem b : 1 = 1 := by set_option maxHeartbeats 700000 in rfl\ntheorem c : 1 = 1 := set_option maxHeartbeats 800000 in rfl\n"
             "set_option maxHeartbeats 0x100000\nunlock_limits\nset_option «maxHeartbeats» /- 9 -/ 100000\n"
             'syntax (name := other) "set_option " ident num num : command\nmacro_rules | `(other| set_option $_ $_ $_) => `(def z := 1)\n'
             "set_option maxHeartbeats 5 0\n")
     read = lean_text.read_all({Path("A.lean"): text}, g2.LIMITS, HOST)[Path("A.lean")]
-    assert not read.refused and g2.limits_set(read.found) == ["5", "60000", "700000", "800000", "?", "0", "100000", "?"], read
+    assert not read.refused and g2.limits_set(read.found) == ["5000", "60000", "700000", "800000", "?", "0", "100000", "?"], read
 
 
 @pytest.mark.lean_kernel

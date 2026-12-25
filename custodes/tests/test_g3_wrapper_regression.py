@@ -481,6 +481,16 @@ K2_NAMES = [
     ("clash_free_batches(host, fd, ordered)", "clash_free_batches(host, fd, file_mods)"),
     ("{m: texts[m] for m, _ in batch}", '{m: p.read_text(encoding="utf-8") for m, p in batch}'),
     ("            seen: dict[str, str] = {}\n            for p in files:\n", "            for i, p in enumerate(files):\n"),
+    # v0.1.9.1: a certificate with a key given twice is refused (tests/test_key_position.py)
+    ("            from custodes_cert import emit, heartbeats, schema\n", "            from custodes_cert import emit, heartbeats\n"),
+    ("""                try:
+                    cert: object = schema.loads(p.read_text(encoding="utf-8"))
+                except ValueError as unread:      # not JSON, or a key given twice, of which json.loads keeps the last
+                    rep.fail(f"cert {p.name}: {unread}")
+                    continue
+                src, _ = emit.emit(cert, max_heartbeats=declared)
+""", """                src, _ = emit.emit(json.loads(p.read_text()), max_heartbeats=declared)
+"""),
     # v0.1.9.1: a unit reused whole and the last look of a release ask for the certificate files too (Ledger.reuse_problem)
     ("dead = {k: why for k in sorted(nodes) if (why := lrun.lg.reuse_problem(k)) is not None}",
      "dead = [k for k in nodes if not lrun.lg.alive(k)]"),
