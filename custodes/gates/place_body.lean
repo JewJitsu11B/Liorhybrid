@@ -18,7 +18,9 @@ the name of a syntax kind, since a file can give its own syntax any name:
 * the token after the opening mark of a doc comment is a comment if Lean's own reader of comments ends where the token does.
 
 A place inside a name has the parts of that name in `name`, so that a longer word can be told from the word itself. A name
-that `set_option` sets to a number has that number in `value`.
+that `set_option` sets to a number has that number in `value`, but only if Lean's own `set_option` reads it: if the file, or
+anything it imports, has a macro or an elaborator of its own on `set_option` (or on the ` in ` after it), the number that is
+written need not be the one in force, and no place of the file has a `value`.
 
 If the file does not elaborate without an error, nothing is certain about it: its first errors are the error of this
 program. No part of a library, and no part of a G3 reuse key.
@@ -55,13 +57,20 @@ def limit? (kind : Name) (args : Array Syntax) : Option (Nat × Nat × String) :
   let (a, b) ← range? args[1]!
   return (a, b, ← args[3]!.isLit? numLitKind)
 
+/-- What may stand before ` in ` without a macro that lives only until the end of that command (`attribute [local macro ..] f in`),
+which no state after the command shows. -/
+def quietHeads : List Name := [``Parser.Command.set_option, ``Parser.Command.open, ``Parser.Command.variable,
+  ``Parser.Command.include, ``Parser.Command.omit, ``Parser.Command.universe]
+
 partial def walk (chunk : Bool) (w : Walk) (s : Syntax) : Walk :=
   match s with
   | .node _ kind args =>
-    let w := match limit? kind args with
+    let v := match limit? kind args with
       | some l => { w with limits := w.limits.push l }
       | none => w
-    args.foldl (walk (kind == interpolatedStrLitKind)) w
+    let v := args.foldl (walk (kind == interpolatedStrLitKind)) v
+    if kind == ``Parser.Command.in && !quietHeads.contains (args.getD 0 .missing).getKind then { v with limits := w.limits }
+    else v
   | .missing => w
   | leaf => match range? leaf with
     | some (a, b) => { w with tokens := w.tokens.push ⟨a, b, w.last, chunk⟩, last := (a, b) }
@@ -133,6 +142,25 @@ def answer (c : InputContext) (env : Environment) (w : Walk) (a b : Nat) : Json 
   let value := (w.limits.find? fun (x, y, _) => x ≤ a && b ≤ y).map fun (_, _, v) => ("value", toJson v)
   return row "code" (("name", toJson parts) :: value.toList)
 
+/-- How many macros and elaborators there are for the kinds that decide what `set_option name number` does: Lean's built-in ones
+and those of attributes, the `scoped` ones of every namespace included, whether it is open or not. -/
+def readers (env : Environment) : IO Nat := do
+  let kinds := ``Parser.Command.in :: setOption
+  let count {γ : Type} (attr : KeyedDeclsAttribute γ) : IO Nat := do
+    let table (t : KeyedDeclsAttribute.Table γ) := (kinds.map fun k => (t.findD k []).length).sum
+    let inScopes := (attr.ext.ext.getState env).scopedEntries.map.fold (init := 0) fun n _ es =>
+      es.foldl (init := n) fun n e => if kinds.contains e.key then n + 1 else n
+    return table (attr.ext.getState env).table + table (← attr.tableRef.get) + inScopes
+  return (← count macroAttribute) + (← count Command.commandElabAttribute) + (← count Term.termElabAttribute)
+    + (← count Tactic.tacticElabAttribute)
+
+/-- The environment after each command, since a `local` macro is gone at the end of its section. -/
+partial def after (s : Language.Lean.CommandParsedSnapshot) (seen : Array Environment := #[]) : Array Environment :=
+  let seen := seen.push s.elabSnap.resultSnap.get.cmdState.env
+  match s.nextCmdSnap? with
+  | some next => after next.get seen
+  | none => seen
+
 def refuse (msgs : MessageLog) : IO Unit := do
   let errors ← (msgs.toList.filter (·.severity == .error)).mapM fun m => m.toString
   if !errors.isEmpty then
@@ -145,14 +173,17 @@ def run (request : System.FilePath) : IO Unit := do
   let places ← IO.ofExcept (r.getObjValAs? (Array (Nat × Nat)) "at")
   let out ← IO.ofExcept (r.getObjValAs? String "answer")
   let input := mkInputContext text (← IO.ofExcept (r.getObjValAs? String "file"))
+  let plain ← mkEmptyEnvironment
+  let own ← readers plain              -- before an import can add one
   let (header, start, messages) ← parseHeader input
   let (env, messages) ← processHeader header {} messages input
   refuse messages
   Command.lintersRef.set #[]            -- a linter reads what is there and changes nothing; those of Mathlib fail in here
-  let done ← IO.processCommands input start (Command.mkState env messages {})
+  let done ← IO.processCommandsIncrementally input start (Command.mkState env messages {}) none
   refuse done.commandState.messages
   let w := done.commands.foldl (walk false) (walk false {} header)
-  let plain ← mkEmptyEnvironment
+  let changed ← if w.limits.isEmpty then pure false else (after done.initialSnap).anyM fun e => return (← readers e) != own
+  let w := if changed then { w with limits := #[] } else w
   let rows := places.map fun (a, b) => answer input plain w a b
   let core := ((← IO.appPath).parent.bind (·.parent)).getD "/"
   let mut modules : Array Json := #[]

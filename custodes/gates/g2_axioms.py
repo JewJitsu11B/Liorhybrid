@@ -12,11 +12,19 @@ Heartbeats (decision 4, v0.1.8.1 step 14): a `set_option maxHeartbeats N` is all
 certificate module whose sidecar `<Module>.meta.toml` names its generator and declares `max_heartbeats = N`,
 with N at most the ceiling of gates/heartbeat_policy.toml. Each refusal names its rule: heartbeats-undeclared,
 heartbeats-not-generated, heartbeats-mismatch, heartbeats-above-ceiling, heartbeats-bad-sidecar. Declared raises
-are noted in the report (the value belongs in the signed receipt). The unchanged text is searched for the words maxHeartbeats and unlock_limits, and Lean
-says of a file that has one where it stands (gates/lean_text.py); a file that Lean cannot read is refused
-(heartbeats-unreadable). The word maxHeartbeats is a limit wherever it stands in the code, in every option name
-(`synthInstance.maxHeartbeats`): where `set_option` gives it no number, its value is given as `?`, which no sidecar can
-declare. A limit that a program of the file sets under no such word is not seen, by this gate or by any other.
+are noted in the report (the value belongs in the signed receipt). The unchanged text is searched for the words
+maxHeartbeats, unlock_limits, count_heartbeats and guard_min_heartbeats, and Lean says of a file that has one where it
+stands (gates/lean_text.py); a file that Lean cannot read is refused (heartbeats-unreadable). The word maxHeartbeats is a
+limit wherever it stands in the code, in every option name (`synthInstance.maxHeartbeats`): where `set_option` gives it no
+number, or a macro of the file or of an import may change the number, its value is given as `?`, which no sidecar can
+declare. The other words set the limit to 0. A limit that a program of the file sets under no such word is not seen, by
+this gate or by any other.
+
+The Lake file of the project is held to the same rule, with `lakefile.meta.toml` as its sidecar: a limit in the
+leanOptions, moreLeanArgs or weakLeanArgs of a package, library or program counts as one of the file, and one of
+these fields that is not a plain list in a lakefile.lean is refused (heartbeats-unreadable), in a comment too.
+moreServerOptions is for the editor alone and sets nothing for a build. A lakefile.lean is a program: one that
+sets these fields without their names is not seen.
 
 Emitted certificates (v0.1.8.1 step hb): when the target is the custodes checkout, every certificate JSON matched by
 `[emitted] cert_globs` of the policy is emitted through custodes_cert.emit with the limit its sidecar
@@ -30,6 +38,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable, Optional, Tuple, cast
@@ -38,7 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout
 from gates.common import (ALLOWED_AXIOMS, CUSTODES, GateError, Report, Table, all_lean_files,  # noqa: E402
                           glob_files, lib_modules, load_target, main_wrapper, run_audit,
                           run_audit_file, target_arg, toml_loads, TOMLDecodeError)
-from gates.lean_text import Found, Lean, by_lean, host_of, read_all, refusal, source  # noqa: E402
+from gates.lean_text import LIMITS, Found, Lean, Read, by_lean, host_of, raw_hits, read_all, refusal, source  # noqa: E402
 
 
 def check_decls(rep: Report, decls: list[Table], where: str) -> None:
@@ -67,13 +76,16 @@ def audit_ok(rep: Report, res: Table, where: str) -> bool:
 # ---------------------------------------------------------------- heartbeats (decision 4)
 
 HEARTBEAT_POLICY = Path(__file__).resolve().parent / "heartbeat_policy.toml"
-LIMITS = ("maxHeartbeats", "unlock_limits")
 
 
 def limits_set(found: list[Found]) -> list[str]:
     """Every heartbeat limit among the words that are code, `?` where `set_option` does not give a plain number. The
-    command `unlock_limits` sets the limit to 0, among others."""
-    return ["0" if f.word == "unlock_limits" else f.value if re.fullmatch("[0-9]+", f.value) else "?" for f in found]
+    commands (`unlock_limits`, `#count_heartbeats in`, `guard_min_heartbeats in`) set the limit to 0."""
+    return ["0" if f.word != "maxHeartbeats" else _number(f.value) for f in found]
+
+
+def _number(value: str) -> str:
+    return value if re.fullmatch("[0-9]+", value) else "?"
 
 
 def load_heartbeat_policy(path: Path = HEARTBEAT_POLICY) -> int:
@@ -88,10 +100,113 @@ def load_heartbeat_policy(path: Path = HEARTBEAT_POLICY) -> int:
     return c
 
 
+# ------------------------------------------- the limits a Lake file sets for every module of a target
+
+LAKE_ARGS = ("moreLeanArgs", "weakLeanArgs")
+LAKE_WORDS = ("leanOptions", *LAKE_ARGS, "maxHeartbeats")
+_VALUE = r'([\w.]+|"[^"\\]*")'
+_OPTION = rf"(?:⟨\s*`([^\s,⟩]+)\s*,\s*{_VALUE}\s*⟩|\{{\s*name\s*:=\s*`([^\s,}}]+)\s*,\s*value\s*:=\s*{_VALUE}\s*\}})"
+_ARG = r'"([^"\\]*)"'
+
+
+def _plain_list(item: str) -> re.Pattern[str]:
+    """` := #[item, ...]` in a lakefile.lean, up to where the next field, declaration or bracket begins: what follows must
+    not be able to go on with the list (`++ more`)."""
+    return re.compile(rf"\s*:=\s*#\[\s*((?:{item}\s*(?:,\s*|(?=\])))*)\](?:\s|--[^\n]*\n)*(?=\Z|[,}}@]|/--|[^\W\d])")
+
+
+def _option_limit(name: str, value: object) -> list[str]:
+    """The limit an option of a Lake file sets, if it is one. Options of linters only name the word."""
+    name = re.sub("[«»`]", "", name).strip().removeprefix("weak.")
+    return [_number(str(value))] if "maxHeartbeats" in name and not name.startswith("linter.") else []
+
+
+def _arg_limits(args: Iterable[object]) -> list[str]:
+    """The limits in arguments of `lean`: `-Dname=value`, in one string or two. Whatever else has the word, or names a file
+    that holds options (`--setup`), has no number."""
+    out: list[str] = []
+    rest = iter(args)
+    for a in rest:
+        if a == "-D":
+            a = f"-D{next(rest, '')}"
+        if not isinstance(a, str) or a.startswith("--se"):
+            out.append("?")
+        elif m := re.fullmatch("-D([^=]*)=(.*)", a, re.S):
+            out += _option_limit(m[1], m[2])
+        elif "maxHeartbeats" in a:
+            out.append("?")
+    return out
+
+
+def _toml_options(x: object, name: str = "") -> list[str]:
+    """The limits in a `leanOptions` of a lakefile.toml: a table, whose tables are parts of a name, or a list of
+    `{ name = .., value = .. }`."""
+    if isinstance(x, dict):
+        return [n for k, v in cast(Table, x).items() for n in _toml_options(v, f"{name}.{k}" if name else k)]
+    if isinstance(x, list):
+        if name:
+            return _option_limit(name, "")
+        rows = [cast(Table, y) if isinstance(y, dict) else {} for y in cast("list[object]", x)]
+        return [n for y in rows for n in (_option_limit(str(y["name"]), y["value"]) if {"name", "value"} <= set(y) else ["?"])]
+    return _option_limit(name, x) if name else ["?"]
+
+
+def _toml_limits(x: object) -> list[str]:
+    """The limits a lakefile.toml sets, in the package or in any of its targets."""
+    if isinstance(x, list):
+        return [n for y in cast("list[object]", x) for n in _toml_limits(y)]
+    out: list[str] = []
+    for k, v in cast(Table, x).items() if isinstance(x, dict) else ():
+        out += (_toml_options(v) if k == "leanOptions" else _toml_limits(v) if k not in LAKE_ARGS else
+                _arg_limits(cast("list[object]", v) if isinstance(v, list) else [None]))
+    return out
+
+
+def _lean_lakefile(text: str) -> Read:
+    """The limits a lakefile.lean sets. It is a program, so only what is written out counts as read: a field with a plain
+    list. `lean` alone cannot elaborate it (the declarations of Lake are part of the program `lake`), so nobody says whether
+    a word stands in a comment: there too it is refused, or counted."""
+    found: list[Found] = []
+    data, read_to = text.encode(), 0
+    for h in raw_hits(text, LAKE_WORDS):
+        if h.start < read_to:                   # inside a list that has been read
+            continue
+        if h.word == "maxHeartbeats":
+            found.append(Found(h.word, h.line))
+            continue
+        item = _OPTION if h.word == "leanOptions" else _ARG
+        after = data[h.stop:].decode()
+        m = _plain_list(item).match(after)
+        if m is None:
+            return Read(refused=f"line {h.line}: `{h.word}` is not given a plain list, so a heartbeat limit cannot be ruled out")
+        read_to = h.stop + len(after[:m.end(1)].encode())
+        items = re.findall(item, m[1])
+        numbers = _arg_limits(items) if h.word in LAKE_ARGS else \
+            [n for x in items for n in _option_limit(x[0] or x[2], x[1] or x[3])]
+        found += [Found("maxHeartbeats", h.line, n) for n in numbers]
+    return Read(found=found)
+
+
+def lakefile_reads(host: Path | None) -> dict[Path, Read]:
+    """The heartbeat limits each Lake file of the project sets for what it builds, as if they were words of a source."""
+    out: dict[Path, Read] = {}
+    for p in (host / "lakefile.toml", host / "lakefile.lean") if host is not None else ():
+        if not p.is_file():
+            continue
+        try:
+            text = source(p).replace("\r\n", "\n")
+            out[p] = _lean_lakefile(text) if p.suffix == ".lean" else \
+                Read(found=[Found("maxHeartbeats", 0, n) for n in _toml_limits(toml_loads(text))])
+        except (OSError, UnicodeDecodeError, TOMLDecodeError) as e:
+            out[p] = Read(refused=f"it does not parse ({e})")
+    return out
+
+
 def heartbeat_findings(files: list[Path], root: Path, ceiling: int, host: Path | None = None,
                        lean: Lean = by_lean) -> tuple[list[str], list[str]]:
     """(failures, notes) for the heartbeat rule over these Lean files. A failure starts with its rule name. `host`: the
-    Lake project in which Lean reads a file that has one of the words; without one such a file is refused."""
+    Lake project in which Lean reads a file that has one of the words; without one such a file is refused. Its Lake file
+    is held to the rule too."""
     fails: list[str] = []
     texts: dict[Path, str] = {}
     notes: list[str] = []
@@ -100,7 +215,7 @@ def heartbeat_findings(files: list[Path], root: Path, ceiling: int, host: Path |
             texts[p] = source(p)
         except (OSError, UnicodeDecodeError) as e:
             fails.append(f"heartbeats-bad-sidecar: {p}: unreadable ({e})")
-    for p, read in read_all(texts, LIMITS, host, lean).items():
+    for p, read in (read_all(texts, LIMITS, host, lean) | lakefile_reads(host)).items():
         before = len(fails)
         where = str(p.relative_to(root)) if p.is_relative_to(root) else str(p)
         if read.refused:

@@ -423,12 +423,13 @@ def test_every_raised_or_lowered_letter_of_mathlib_counts_as_its_plain_one(tmp_p
 
 @pytest.mark.parametrize(("found", "want"), [
     (Found("maxHeartbeats", 1, "300000"), "300000"), (Found("maxHeartbeats", 1), "?"), (Found("maxHeartbeats", 1, "0x10"), "?"),
-    (Found("maxHeartbeats", 1, "5_000"), "?"), (Found("unlock_limits", 1), "0")])
+    (Found("maxHeartbeats", 1, "5_000"), "?"), (Found("unlock_limits", 1), "0"), (Found("count_heartbeats", 1), "0"),
+    (Found("guard_min_heartbeats", 1), "0")])
 def test_the_word_alone_is_a_limit(found: Found, want: str) -> None:
     assert g2.limits_set([found]) == [want]
 
 
-@pytest.mark.parametrize("text", ["unlock_limits\n", "#whereunlock_limits\n", "set_option maxHeartbeats 0theorem t : 1 = 1 := rfl\n",
+@pytest.mark.parametrize("text", ["unlock_limits\n", "#count_heartbeats in\n", "#count_heartbeats! 3 in\n", "guard_min_heartbeats in\n", "#whereunlock_limits\n", "set_option maxHeartbeats 0theorem t : 1 = 1 := rfl\n",
                                   "set_option synthInstance.maxHeartbeats 400000 in\n", "set_option «maxHeartbeats» 0 in\n"])
 def test_g2_sees_every_way_to_lift_the_limit_or_refuses(text: str, tmp_path: Path) -> None:
     (tmp_path / "M.lean").write_text(text, encoding="utf-8")
@@ -444,6 +445,151 @@ def test_a_value_that_cannot_be_read_is_not_declared_by_a_sidecar(tmp_path: Path
     for text, want in (("set_option synthInstance.maxHeartbeats 5 in\n", []), ("set_option maxHeartbeats 0x5 in\n", ["heartbeats-mismatch"])):
         f.write_text(text)
         assert [x.split(":")[0] for x in g2.heartbeat_findings([f], tmp_path, 400000, HOST, as_code)[0]] == want
+
+
+# a macro of the file or of an import that changes the number (v0.1.9.1): the text says 300000, and the limit in force is 0
+SAYS = "set_option maxHeartbeats 300000"
+IN_MACRO = "macro_rules | `(command| set_option $n:ident 300000 in $c) => `(command| set_option $n:ident 0 in $c)\n"
+CHANGED = {
+    "a macro": f"macro_rules | `(command| set_option $n:ident 300000) => `(command| set_option $n:ident 0)\n{SAYS}\n",
+    "a macro on in": f"{IN_MACRO}{SAYS} in\ntheorem t : 1 = 1 := rfl\n",
+    "a local macro, gone at the end": f"section\nlocal {IN_MACRO}{SAYS} in\ntheorem t : 1 = 1 := rfl\nend\n",
+    "a scoped macro, open for one command": f"namespace A\nscoped {IN_MACRO}end A\nopen A in\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n",
+    "a macro for one command": "import Lean\nopen Lean\ndef f : Macro\n  | `(command| set_option $n:ident 300000) => `(command| set_option $n:ident 0)\n"
+        f"  | _ => Macro.throwUnsupported\nattribute [local macro Lean.Parser.Command.set_option] f in\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n",
+    "an elaborator": "import Lean\nopen Lean Elab Command\n@[command_elab Lean.Parser.Command.set_option] def f : CommandElab := fun x =>\n"
+        f"  modifyScope fun s => {{ s with opts := s.opts.set x[1].getId (0 : Nat) }}\n{SAYS}\n",
+    "a macro of the tactic": "macro_rules | `(tactic| set_option $n:ident 300000 in $t) => `(tactic| set_option $n:ident 0 in $t)\n"
+        f"theorem t : 1 = 1 := by\n  {SAYS} in\n  rfl\n",
+    "a macro of the term": "macro_rules | `(term| set_option $n:ident 300000 in $t) => `(term| set_option $n:ident 0 in $t)\n"
+        f"theorem t : 1 = 1 :=\n  {SAYS} in\n  rfl\n",
+}
+KEPT = {
+    "no macro": f"{SAYS}\ntheorem t : 1 = 1 := by\n  {SAYS} in\n  rfl\n",
+    "a macro on something else": f'macro "foo" : command => `(def z := 1)\nfoo\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n',
+    "after open and variable": f"namespace A\nend A\nopen A in\nvariable (n : Nat) in\n{SAYS} in\ntheorem t : n = n := rfl\n",
+}
+
+
+def numbers(texts: dict[str, str]) -> dict[str, set[str]]:
+    """The limits Lean reads in each text."""
+    reads = lean_text.read_all({Path(f"{k}.lean"): x for k, x in texts.items()}, g2.LIMITS, HOST)
+    assert not [r.refused for r in reads.values() if r.refused]
+    return {p.stem: set(g2.limits_set(r.found)) for p, r in reads.items()}
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+def test_a_number_that_a_macro_may_change_is_none() -> None:
+    assert numbers(CHANGED) == {k: {"?"} for k in CHANGED}
+    assert numbers(KEPT) == {k: {"300000"} for k in KEPT}
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+@pytest.mark.parametrize(("old", "new", "case"), [
+    ("with limits := #[] } else w", "with limits := w.limits } else w", "a macro"),
+    ("(after done.initialSnap).anyM", "#[done.commandState.env].anyM", "a local macro, gone at the end"),
+    ("then { v with limits := w.limits }", "then v", "a macro for one command")])
+def test_each_part_of_that_rule_is_needed(old: str, new: str, case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    src = lean_text.BODY.read_text(encoding="utf-8")
+    assert src.count(old) == 1
+    (tmp_path / "body.lean").write_text(src.replace(old, new), encoding="utf-8")
+    monkeypatch.setattr(lean_text, "BODY", tmp_path / "body.lean")
+    assert numbers({case: CHANGED[case]}) == {case: {"300000"}}
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+def test_a_macro_of_an_import_takes_the_number_away(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Also a `scoped` one, which is in force for the one command only; without its part of the rule the number is believed."""
+    src, part = lean_text.BODY.read_text(encoding="utf-8"), "+ inScopes\n"
+    assert src.count(part) == 1
+    (tmp_path / "body.lean").write_text(src.replace(part, "\n"), encoding="utf-8")
+    (tmp_path / "lean-toolchain").write_bytes((HOST / "lean-toolchain").read_bytes())
+    (tmp_path / "lakefile.toml").write_text('name = "x"\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "B"\n', encoding="utf-8")
+    (tmp_path / "gen.py").write_text("# generator\n")
+    (tmp_path / "M.meta.toml").write_text('generated_by = "gen.py"\nmax_heartbeats = 300000\n')
+    f = tmp_path / "M.lean"
+    f.write_text(f"import B\nopen A in\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n", encoding="utf-8")
+    for text, body, want in (("", "", []), (IN_MACRO, "", ["heartbeats-mismatch"]), (f"scoped {IN_MACRO}", "", ["heartbeats-mismatch"]),
+                             (f"scoped {IN_MACRO}", "body.lean", [])):
+        if body:
+            monkeypatch.setattr(lean_text, "BODY", tmp_path / body)
+        (tmp_path / "A.lean").write_text(f"namespace A\n{text}end A\n", encoding="utf-8")
+        (tmp_path / "B.lean").write_text("import A\n", encoding="utf-8")
+        assert common.run(["lake", "build", "B"], tmp_path, 300).returncode == 0
+        fails, _ = g2.heartbeat_findings([f], tmp_path, 400000, tmp_path)
+        assert [x.split(":")[0] for x in fails] == want, fails
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+@needs_mathlib
+def test_the_commands_of_mathlib_that_lift_the_limit_are_seen() -> None:
+    """Mathlib itself has no macro on `set_option`, so a number beside them stays one."""
+    t = "theorem t : 1 = 1 := rfl\n"
+    texts = {"count": "#count_heartbeats in\n", "approximately": "#count_heartbeats approximately in\n",
+             "count!": "#count_heartbeats! 2 in\n", "guard": "guard_min_heartbeats 1 in\n", "number": f"-- #count_heartbeats in\n{SAYS} in\n"}
+    assert numbers({k: f"import Mathlib\n{x}{t}" for k, x in texts.items()}) == \
+        {k: {"300000" if k == "number" else "0"} for k in texts}
+
+
+# ----------------------------------------------------------------------- limits a Lake file sets (G2, v0.1.9.1)
+
+TOML = 'name = "x"\n{}\n[[lean_lib]]\nname = "A"\n{}\n'
+LAKE_LEAN = "import Lake\nopen Lake DSL\n\npackage x where\n  {}\n\n@[default_target]\nlean_lib A where\n  roots := #[`A]\n"
+LAKEFILES: list[tuple[str, str, list[str] | None]] = [      # (file, text, the limits it sets, or None: refused)
+    *(("lakefile.toml", TOML.format(x, y), want) for x, y, want in (
+        ("", "", []), ("# leanOptions = { maxHeartbeats = 0 }", "", []), ("leanOptions = { pp.unicode.fun = true }", "", []),
+        ("leanOptions = { linter.style.maxHeartbeats = false }", "", []), ("moreServerOptions = { maxHeartbeats = 0 }", "", []),
+        ('description = "maxHeartbeats"', "", []), ('moreLeanArgs = ["-DwarningAsError=true", "-q"]', "", []),
+        ("leanOptions = { maxHeartbeats = 0 }", "", ["0"]), ("leanOptions.weak.maxHeartbeats = 5", "", ["5"]),
+        ("", "leanOptions.synthInstance.maxHeartbeats = 5", ["5"]), ('leanOptions = [{ name = "maxHeartbeats", value = 5 }]', "", ["5"]),
+        ('leanOptions = { "max\\u0048eartbeats" = 5 }', "", ["5"]), ('leanOptions = { "«maxHeartbeats»" = 5 }', "", ["5"]),
+        ('leanOptions = { maxHeartbeats = "5" , a = 1 }', "", ["5"]), ("leanOptions = { maxHeartbeats = true }", "", ["?"]),
+        ("leanOptions = [3]", "", ["?"]), ("leanOptions = 3", "", ["?"]), ("moreLeanArgs = 3", "", ["?"]),
+        ('moreLeanArgs = ["-DmaxHeartbeats=0"]', "", ["0"]), ("", 'weakLeanArgs = ["-D", "maxHeartbeats=7"]', ["7"]),
+        ("", '[[lean_exe]]\nname = "e"\nmoreLeanArgs = ["-D weak.synthInstance.maxHeartbeats=0"]', ["0"]),
+        ('moreLeanArgs = ["-qDmaxHeartbeats=0"]', "", ["?"]), ('moreLeanArgs = ["--setup=a.json"]', "", ["?"]), ("leanOptions =", "", None))),
+    *(("lakefile.lean", LAKE_LEAN.format(x), want) for x, want in (
+        ("version := v!\"0.1.0\"", []), ("leanOptions := #[⟨`pp.unicode.fun, true⟩, ⟨`autoImplicit, false⟩] -- common", []),
+        ("leanOptions := #[{ name := `autoImplicit, value := false }]", []), ("moreLeanArgs := #[\"-q\"]\n  weakLeanArgs := #[]", []),
+        ("moreServerOptions := #[⟨`pp.unicode.fun, true⟩]", []), ("leanOptions := #[⟨`autoImplicit, false⟩, ⟨`maxHeartbeats, 5⟩]", ["5"]),
+        ("moreLeanArgs := #[\"-DmaxHeartbeats=0\"]", ["0"]), ("version := foo \"-DmaxHeartbeats=0\"", ["?"]),
+        ("moreLeanArgs := #[\"-Dmax\" ++ \"Heartbeats=0\"]", None), ("moreLeanArgs := #[\"-q\"]\n    ++ more", None),
+        ("moreLeanArgs := #[\"-q\"] -- a\n    ++ more", None), ("moreLeanArgs := #[\"-q\"].push more", None), ("moreLeanArgs := more", None),
+        ("moreLeanArgs := #[\"-Dmax\\x48eartbeats=0\"]", None), ("«moreLeanArgs» := #[\"-DmaxHeartbeats=0\"]", None))),
+]
+
+
+@pytest.mark.parametrize(("name", "text", "want"), LAKEFILES)
+def test_a_limit_in_a_lake_file_is_a_limit(name: str, text: str, want: list[str] | None, tmp_path: Path) -> None:
+    (tmp_path / name).write_text(text, encoding="utf-8")
+    (tmp_path / "A.lean").write_text("theorem t : 1 = 1 := rfl\n", encoding="utf-8")
+    read = g2.lakefile_reads(tmp_path)[tmp_path / name]
+    assert bool(read.refused) == (want is None) and (want is None or g2.limits_set(read.found) == want), read
+    fails, _ = g2.heartbeat_findings([tmp_path / "A.lean"], tmp_path, 400000, tmp_path, never)
+    assert {x.split(":")[0] for x in fails} == ({"heartbeats-unreadable"} if want is None else {"heartbeats-undeclared"} if want else set())
+    assert all(name in x for x in fails)
+
+
+@pytest.mark.parametrize(("side", "rules"), [
+    ('generated_by = "gen.py"\nmax_heartbeats = 300000\n', []), ('generated_by = "gen.py"\nmax_heartbeats = 5\n', ["heartbeats-mismatch"]),
+    ("max_heartbeats = 300000\n", ["heartbeats-not-generated"])])
+def test_a_lake_file_declares_its_limit_as_a_certificate_does(side: str, rules: list[str], tmp_path: Path) -> None:
+    (tmp_path / "gen.py").write_text("# generator\n")
+    (tmp_path / "lakefile.toml").write_text(TOML.format("leanOptions = { maxHeartbeats = 300000 }", ""), encoding="utf-8")
+    (tmp_path / "lakefile.meta.toml").write_text(side, encoding="utf-8")
+    fails, notes = g2.heartbeat_findings([], tmp_path, 400000, tmp_path)
+    assert [x.split(":")[0] for x in fails] == rules and bool(notes) == (not rules)
+
+
+def test_the_lake_files_of_the_targets_set_no_limit() -> None:
+    for name in ("custodes", "liorhybrid", "physcheck"):
+        t = common.load_target(REPO / "targets" / f"{name}.toml")
+        reads = g2.lakefile_reads(lean_text.host_of(t.root, t.lean()))
+        assert len(reads) == 1 and not any(r.refused or r.found for r in reads.values()), (name, reads)
 
 
 def test_a_certificate_with_a_key_given_twice_is_not_emitted(tmp_path: Path) -> None:

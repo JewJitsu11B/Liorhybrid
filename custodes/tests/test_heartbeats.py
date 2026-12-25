@@ -57,6 +57,19 @@ def test_g2_heartbeat_fixtures_are_current() -> None:
     assert {d.name.split("_", 1)[0] for d in cases} == {"pass", "fail"}
 
 
+def test_the_fixtures_are_made_without_signing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """G2 asks Lean about the emitted faults here too, and would sign the answers (v0.1.9.1)."""
+    hb, seen = _hb(), list[tuple[str | None, str | None]]()
+
+    def fixtures(check: bool) -> int:
+        seen.append((os.environ.get("CUSTODES_COLD"), os.environ.get("CUSTODES_RECEIPT_WRITE")))
+        return 0
+    monkeypatch.setattr(hb, "g0_fixtures", fixtures)
+    for v in ("CUSTODES_COLD", "CUSTODES_RECEIPT_WRITE"):
+        monkeypatch.setenv(v, "")           # put back after the test
+    assert hb.main(["--g0-fixtures", "--check"]) == 0 and seen == [("1", "0")]
+
+
 def _g0(tmp: Path, script: Path, cases: list[Path]) -> subprocess.CompletedProcess[str]:
     fx = tmp / "fixtures"
     fx.mkdir(parents=True)

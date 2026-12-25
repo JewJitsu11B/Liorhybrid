@@ -23,9 +23,15 @@ What no search of the text can see: a word that a program puts together while th
 by a macro), a word inside a string or comment that a program of the file reads and runs, or an effect that has another
 name (`Lean.Elab.Command.elabCommand` with a tree built by hand). For axioms, `sorry` and native_decide G2's audit of the
 compiled environment and G3's kernels stand behind this; they do not read text. A HEARTBEAT LIMIT RAISED IN THAT WAY IS
-FOUND BY NOTHING: the compiled file does not record the limits its proofs were checked under. The same holds for Mathlib's
-`count_heartbeats in`, which lifts the limit for one command. Reading a file runs its programs, as building it does: a
-source written to attack this reader from inside Lean is outside what it can answer for.
+FOUND BY NOTHING: the compiled file does not record the limits its proofs were checked under. Reading a file runs its
+programs, as building it does: a source written to attack this reader from inside Lean is outside what it can answer for.
+
+The number of a limit is the one `set_option` is given in the text. A file that has, or imports, a macro or an elaborator of
+its own on `set_option` gets no number, since that may set another one; a macro on something around it (a command of the
+file's own that takes the whole `set_option` apart) is a program as above. Mathlib's `#count_heartbeats in` and
+`guard_min_heartbeats in` set the limit to 0 for one command, so their names are watched like `unlock_limits`. What would
+close the rest is not built: place_body.lean could report the limit in force at each command, for every file and not only
+for those with a word.
 
 This file and place_body.lean are outside every G3 reuse key: G3 does not use them."""
 from __future__ import annotations
@@ -46,9 +52,11 @@ from pathlib import Path
 from gates import common
 from gates.common import CUSTODES, GATES, GateError, Table, lean_env
 
-# every word a gate looks for: the forbidden ones of G1, and the two that set a heartbeat limit (G2)
+# the words that set a heartbeat limit (G2): the option, and the commands that lift it, of Lean and of Mathlib
+LIMITS = ("maxHeartbeats", "unlock_limits", "count_heartbeats", "guard_min_heartbeats")
+# every word a gate looks for: the forbidden ones of G1, and those
 WATCHED = ("sorry", "admit", "native_decide", "axiom", "implemented_by", "extern", "unsafe", "skipKernelTC",
-           "ofReduceBool", "trustCompiler", "maxHeartbeats", "unlock_limits")
+           "ofReduceBool", "trustCompiler", *LIMITS)
 LEAN_SECONDS = 1800                 # for one file, as for one audit (common.py)
 LEAN_MB = 12288                     # memory of one Lean process
 LEAN_JOBS = 3                       # processes at a time
@@ -97,8 +105,8 @@ def source(path: Path) -> str:
     return path.read_bytes().decode("utf-8")
 
 
-def raw_hits(text: str) -> list[Hit]:
-    """Every place where a watched word stands in the text, whatever is around it."""
+def raw_hits(text: str, words: Collection[str] = WATCHED) -> list[Hit]:
+    """Every place where one of the words stands in the text, whatever is around it."""
     plain = text
     at: list[int] = []                      # for each letter of `plain`, the character of the text it comes from
     if not text.isascii():
@@ -110,7 +118,7 @@ def raw_hits(text: str) -> list[Hit]:
         plain = "".join(letters)
     out: list[Hit] = []
     k = byte = line = 0                     # how far the text is counted
-    for a, word in sorted((m.start(), w) for w in WATCHED for m in re.finditer(re.escape(w), plain)):
+    for a, word in sorted((m.start(), w) for w in words for m in re.finditer(re.escape(w), plain)):
         first, last = (a, a + len(word) - 1) if not at else (at[a], at[a + len(word) - 1])
         byte, line, k = byte + len(text[k:first].encode()), line + text.count("\n", k, first), first
         out.append(Hit(word, line + 1, byte, byte + len(text[first:last + 1].encode())))
@@ -303,7 +311,9 @@ def host_of(root: Path, lean: Mapping[str, object]) -> Path:
 
 def refusal(where: str, r: Read) -> str:
     """Why a file is refused, and the first place of each word in it, all of which count as code."""
+    if not r.found:
+        return f"unreadable: {where}: {r.refused}"
     first = {f.word: f.line for f in reversed(r.found)}
-    words = ", ".join(f"{where}:{n}: forbidden token `{w}`" if w not in ("maxHeartbeats", "unlock_limits") else
+    words = ", ".join(f"{where}:{n}: forbidden token `{w}`" if w not in LIMITS else
                       f"{where}:{n}: `{w}`" for w, n in sorted(first.items(), key=lambda x: x[1]))
     return f"unreadable: {where}: Lean did not read it ({r.refused}), so each of its words counts as code: {words}"
