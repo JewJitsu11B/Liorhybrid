@@ -6,7 +6,7 @@ import Custodes.Policy.Reuse
 An ordinary run and a warm release use what `Reuse.plan` allows. A cold release, asked for by name, uses nothing
 (`cold_iff`, `narrow_cold`). The stored export of a unit is used in a release only if every key of the unit's record is
 certified and not revoked (`cachedInRun_iff`).
-This file can only take reuse away (`narrow_hit`, `narrow_unit`, `narrow_cached`): whatever it says, what `Reuse.lean`
+This file can only take reuse away (`withholdCold_hit`, `narrow_unit`, `narrow_cached`): whatever it says, what `Reuse.lean`
 refuses to an ordinary run stays refused. It is apart from `Reuse.lean` for that reason: a change here cannot make a
 result count that an ordinary run would not use.
 
@@ -34,14 +34,14 @@ def withhold : Answer → Answer
   | a => a
 
 /-- The plan as this run uses it. -/
-def narrow (r : Run) (p : Array Answer) : Array Answer := if r.cold then p.map withhold else p
+def withholdCold (r : Run) (p : Array Answer) : Array Answer := if r.cold then p.map withhold else p
 
 theorem withhold_ne_hit (a : Answer) (l : Nat) : withhold a ≠ .hit l := by cases a <;> simp [withhold]
 
 /-- Every key a run uses again is one the plan allows, with the same ledger line. -/
-theorem narrow_hit (r : Run) (p : Array Answer) (i l : Nat) (h : (narrow r p)[i]? = some (.hit l)) :
+theorem withholdCold_hit (r : Run) (p : Array Answer) (i l : Nat) (h : (withholdCold r p)[i]? = some (.hit l)) :
     p[i]? = some (.hit l) := by
-  unfold narrow at h
+  unfold withholdCold at h
   split at h
   · rw [Array.getElem?_map] at h
     cases hp : p[i]? with
@@ -50,14 +50,14 @@ theorem narrow_hit (r : Run) (p : Array Answer) (i l : Nat) (h : (narrow r p)[i]
   · exact h
 
 /-- No answer is lost. -/
-theorem narrow_size (r : Run) (p : Array Answer) : (narrow r p).size = p.size := by
-  unfold narrow; split <;> simp
+theorem withholdCold_size (r : Run) (p : Array Answer) : (withholdCold r p).size = p.size := by
+  unfold withholdCold; split <;> simp
 
 /-- A cold release uses no key again. -/
 theorem narrow_cold (r : Run) (h : r.cold = true) (p : Array Answer) (i l : Nat) :
-    (narrow r p)[i]? ≠ some (.hit l) := by
+    (withholdCold r p)[i]? ≠ some (.hit l) := by
   intro e
-  rw [narrow, ite_eq_left h, Array.getElem?_map] at e
+  rw [withholdCold, ite_eq_left h, Array.getElem?_map] at e
   cases hp : p[i]? with
   | none => simp [hp] at e
   | some a => rw [hp] at e; exact absurd (Option.some.inj e) (withhold_ne_hit a l)

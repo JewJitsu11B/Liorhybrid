@@ -402,7 +402,7 @@ def certifyLines (p : Array Answer) (u : UnitFacts) (k : KernelFacts) : List Str
 
 /-- The reuse answers of this run for the keys of the batch. -/
 def reuseOf (run : ReleaseReuse.Run) (f : Facts) : Array Answer :=
-  ReleaseReuse.narrow run (plan f.files f.nodes.toList)
+  ReleaseReuse.withholdCold run (plan f.files f.nodes.toList)
 
 /-- What a yes to `append` rests on, for the answers exactly as they are worked out here: every axiom of the copy is a
 permitted one, or a theorem of the original whose key the plan uses again. -/
@@ -410,7 +410,7 @@ theorem append_rests_on (run : ReleaseReuse.Run) (f : Facts) (u : UnitFacts) (k 
     (h : mayAppend run.cold (reuseOf run f) u k a = true) : ∀ x ∈ u.used, x.1 ∈ permitted ∨ ∃ c ∈ u.changes,
       c.name = x.1 ∧ c.old.kind = .thm ∧ c.new.type = c.old.type ∧ c.new.params = c.old.params ∧
       ∃ i l, c.node = some i ∧ (plan f.files f.nodes.toList)[i]? = some (.hit l) :=
-  certified_rests_on _ _ _ (fun i l e => ReleaseReuse.narrow_hit run _ i l e) u k
+  certified_rests_on _ _ _ (fun i l e => ReleaseReuse.withholdCold_hit run _ i l e) u k
     ((mayAppend_iff _ _ _ _ _).mp h).1
 
 /-- The answer lines. Every word comes from a function of the three modules, applied to the facts as read. -/

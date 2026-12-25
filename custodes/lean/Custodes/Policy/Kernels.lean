@@ -14,7 +14,7 @@ Three decisions about one unit, each built on the one before.
   ledger". It asks `mayCertify` again and adds the keys, path B and the bundle.
 
 `staleModules` says which modules path B has to replay. The reuse answers `p` are those of `Reuse.plan`, or fewer
-(`ReleaseReuse.narrow`), worked out in the same call of the program; they are never a fact from outside.
+(`ReleaseReuse.withholdCold`), worked out in the same call of the program; they are never a fact from outside.
 
 What is proved is the decision on given facts. Not covered: that the kernels are right, that their output was read
 rightly, that the lines reported as changed are all that changed, that a `--fresh` root imports every module of the

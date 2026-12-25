@@ -126,7 +126,7 @@ the checkout, for the Cert Library; failing to write it is a NOTE, never a chang
       RELEASE_NOTE and how many entries it used; the receipt records the ledger head (`declledger_head`).
       Planned tightening for v0.1.10 (preflight check P8): count only entries the owner ratified by counter-signing
       a checkpoint with the release key. A cold release (every declaration to both kernels) is an explicit opt-in:
-      CUSTODES_G3_RELEASE_COLD=1, which the runner's `--release --cold` sets (v0.2; `ReleaseReuse.narrow`). Inside this gate a release
+      CUSTODES_G3_RELEASE_COLD=1, which the runner's `--release --cold` sets (v0.2; `ReleaseReuse.withholdCold`). Inside this gate a release
       still sets CUSTODES_COLD=1 for its own process (`replay`, a keyed line: moving it would re-key every unit),
       so a release's unit verdicts come from the verified ledger and key compat, never from unit reuse receipts.
    Off for --fresh-closure, a tampered export (test hook), CUSTODES_DECLLEDGER=off, and G0 fixture targets unless

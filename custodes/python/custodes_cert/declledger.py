@@ -561,7 +561,7 @@ class Plan:
 
 def plan(lg: Ledger, node_deps: Mapping[str, Iterable[str]], release: bool = False, cold: bool = False) -> Plan:
     """Asks which keys of a closure are used again. `node_deps`: every node key and the keys of its direct dependencies,
-    in dependency order. The rules are `Reuse.plan` and `ReleaseReuse.narrow` in lean/Custodes/Policy."""
+    in dependency order. The rules are `Reuse.plan` and `ReleaseReuse.withholdCold` in lean/Custodes/Policy."""
     facts = key_lines(lg, node_deps)
     return _told(lg, node_deps, decide.ask("plan", facts, release, cold).words["N"], facts)
 

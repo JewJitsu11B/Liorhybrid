@@ -760,7 +760,7 @@ THEOREMS = {
     "Reuse": ["File.intact_iff", "allIntact_iff", "fileOk_iff", "answer_hit_iff", "plan_size", "plan_hit_iff", "hit_all_below",
               "good_iff", "answer_isHit", "keysStand_iff", "unitReusable_iff", "File.altered_iff", "UnitRecord.alive_iff",
               "UnitRecord.state_alive_iff", "UnitRecord.state_altered_iff", "cachedReusable_iff"],
-    "ReleaseReuse": ["cold_iff", "narrow_hit", "narrow_size", "narrow_cold", "narrow_unit", "cachedInRun_iff", "narrow_cached"],
+    "ReleaseReuse": ["cold_iff", "withholdCold_hit", "withholdCold_size", "narrow_cold", "narrow_unit", "cachedInRun_iff", "narrow_cached"],
     "Kernels": ["reused_iff", "mayReplace_iff", "allowedIn_only", "verdict_pass_iff", "copySound_iff", "mayCertify_iff", "certified_rests_on",
                 "replayVerdict_pass_iff", "pathBStands_covers", "mayAppend_iff", "mem_newKeys_iff", "mem_keysToRecord_iff"],
 }

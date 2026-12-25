@@ -115,7 +115,7 @@ MODE_COLD = "cold release (--release --cold, v0.2): CUSTODES_COLD=1 and CUSTODES
 
 def release_rows(rows: list[Row], cold: bool) -> list[Row]:
     """The rows as a release run decides them. A warm one uses what any run uses (item 8e); a cold one nothing, for every
-    kind of record: `ReleaseReuse.narrow` for keys, `Reuse.unitReusable` and `Kernels.isStale` for units and modules."""
+    kind of record: `ReleaseReuse.withholdCold` for keys, `Reuse.unitReusable` and `Kernels.isStale` for units and modules."""
     return [r | {"status": keycompat.RECOMPUTE, "reason": "cold release (--cold): nothing is reused"} if cold else dict(r)
             for r in rows]
 
