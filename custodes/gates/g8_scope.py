@@ -357,6 +357,9 @@ def gate() -> int:
             rep.fail(f"{v.line(step)}; waived, and --no-waivers refuses waivers")
     if waived and not a.no_waivers:
         print(f"WAIVERS G8: {len(waived)} violation(s) waived, not passed; see the WAIVED lines above")
+    src = cert["result"].get("reused_from")
+    if src is not None:   # a reused step (stepreuse.py): the tool did not run in this run
+        rep.note(f"{step}: REUSED, not run: the result is of run {src['run']}, {src['date']}")
     return rep.finish()
 
 

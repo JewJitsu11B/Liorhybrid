@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Custodes.Policy.Gate
+import Custodes.Policy.StepReuse
 
 /-!
 # `custodes-policy`: the release decision as a program
@@ -26,6 +27,9 @@ run)` (or SKIP, REUSED). Any other `kind` is not a report the runner writes, nor
 `record_required` (a list, empty when nothing is required): it does not say which steps had to run (exit 2).
 
 Exit status: 0 RELEASE, 1 REFUSE, 2 the report could not be read (no decision; the runner refuses).
+
+`custodes-policy --step-reuse-table` reads nothing and prints the decision of `StepReuse.lean` for every
+combination of its facts, for the comparison with `python/custodes_cert/stepreuse.py` (exit 0).
 -/
 
 open Lean
@@ -90,6 +94,10 @@ end Custodes.Policy.Cli
 
 def main (args : List String) : IO UInt32 := do
   match args with
+  | ["--step-reuse-table"] =>
+    for line in Custodes.Policy.StepReuse.tableLines do
+      IO.println line
+    return 0
   | [path] =>
     try
       Custodes.Policy.Cli.decideFile path
@@ -97,5 +105,5 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"custodes-policy: {e}"
       return 2
   | _ =>
-    IO.eprintln "usage: custodes-policy REPORT.json"
+    IO.eprintln "usage: custodes-policy REPORT.json | --step-reuse-table"
     return 2

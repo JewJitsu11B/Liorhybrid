@@ -49,6 +49,7 @@ import Custodes.Topology.HP2
 import Custodes.Algebra.OctHopf
 import Custodes.Policy.Gate
 import Custodes.Policy.Budget
+import Custodes.Policy.StepReuse
 import Custodes.Policy.Main
 import Custodes.Social.Rup
 import Custodes.Social.Voting
