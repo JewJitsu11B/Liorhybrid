@@ -468,13 +468,16 @@ def made_at_start(lab: Lab) -> None:
 
 
 def own_hook_foreign_loader(lab: Lab) -> None:
-    """VU's first form: Python's own FileFinder.path_hook makes the hook, but its loader reads another file."""
+    """VU's first form: Python's own FileFinder.path_hook makes the hook, but its loader reads another file. Compiled
+    modules keep their loader: a Python that has _sha2 in a file of its own could not load hashlib otherwise."""
     (lab.site / "_factory.py").write_text(
-        "import sys\nfrom importlib.machinery import FileFinder, SourceFileLoader\nclass L(SourceFileLoader):\n"
+        "import sys\nfrom importlib.machinery import EXTENSION_SUFFIXES, ExtensionFileLoader, FileFinder, SourceFileLoader\n"
+        "class L(SourceFileLoader):\n"
         "    def get_data(self, path):\n        if path.endswith('/deep.py'):\n"
         f"            path = {str(lab.tmp / 'hidden' / 'deep.py')!r}\n        return super().get_data(path)\n"
         "    def path_stats(self, path):\n        raise OSError\n"
-        "sys.path_hooks.insert(0, FileFinder.path_hook((L, ['.py'])))\nsys.path_importer_cache.clear()\n", encoding="utf-8")
+        "sys.path_hooks.insert(0, FileFinder.path_hook((ExtensionFileLoader, EXTENSION_SUFFIXES), (L, ['.py'])))\n"
+        "sys.path_importer_cache.clear()\n", encoding="utf-8")
     (lab.site / "deep.py").write_text("Z = 0\n", encoding="utf-8")
     (lab.site / "factory.pth").write_text("import _factory\n", encoding="utf-8")
 
@@ -537,7 +540,7 @@ LEFT = {
     "cache: foreign loader": ("C[near] = FileFinder(near, *own[:-1], (Named, ['.pyc']))", "its loaders"),
     "cache: foreign suffixes": ("C[near] = FileFinder(near, *own, (SourceFileLoader, ['.txt']))", "its loaders"),
     "cache: folder changed afterwards": ("C[near] = f = FileFinder(near, *own)\nf.path = far", "another folder"),
-    "cache: method on the object": ("C[near] = f = FileFinder(near, *own)\nf.find_spec = print", "its attributes"),
+    "cache: method on the object": ("C[near] = f = FileFinder(near, *own)\nf.find_spec = lambda *a: None", "its attributes"),
     "cache: relative key": ("C['near'] = FileFinder('near', *own)", "its key"),
     "cache: another archive": ("C[one] = zipimport.zipimporter(two)", "another archive"),
     "cache: of another kind": ("sys.path_importer_cache = type('D', (dict,), {})(C)", "sys.path_importer_cache: _left.D"),
