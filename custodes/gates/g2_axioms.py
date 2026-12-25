@@ -24,9 +24,10 @@ The Lake file of the project is held to the same rule, with `lakefile.meta.toml`
 leanOptions, moreLeanArgs or weakLeanArgs of a package, library or program counts as one of the file, and one of
 these fields that is not a plain list in a lakefile.lean is refused (heartbeats-unreadable), in a comment too; so is one
 in a lakefile.lean that names a command for syntax of its own (`infixl`, `macro`), which may go on with the list, that
-has a word which can change how a number is read (`instance`, `OfNat`, `Coe`), an attribute that is not one of Lake's
-(`_TAG`; `@[csimp]` can swap the function that makes an option), in a comment too, or in its first column anything but a
-declaration of a short list (`_DECLARES`). moreServerOptions is for the editor alone and sets nothing for a build.
+has a word which can change how a number is read (`instance`, `OfNat`, `Coe`), an attribute other than
+`default_target`, `default_script`, `test_driver` and `lint_driver` or a comment beside one of these (`_TAG`; `@[csimp]` can
+swap the function that makes an option), in a comment too, or in its first column anything but a declaration of a short
+list (`_DECLARES`). moreServerOptions is for the editor alone and sets nothing for a build.
 A lakefile.lean is a program: one that sets these fields without their names is not seen, nor is a declaration outside
 that list which has none of those words or attributes and does not begin in the first column.
 

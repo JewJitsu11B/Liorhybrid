@@ -27,15 +27,16 @@ FOUND BY NOTHING: the compiled file does not record the limits its proofs were c
 programs, as building it does: a source written to attack this reader from inside Lean is outside what it can answer for.
 
 The number of a limit is the one `set_option` is given in the text. A file that has, or imports, a macro or an elaborator of
-its own on `set_option` gets no number, since that may set another one. Nor does a `set_option` in a quotation, in a
-stretch of which Lean keeps several readings, or inside a command, tactic or term that the project itself has a macro or
-an elaborator for; and if it has one for a command, tactic or term of Lean or of a package that is more than a word,
-no number of the file counts. The macros of its packages count as harmless there. A package is one that lake-manifest.json
-names with a web address and a commit; what is required from a folder, or lies behind a link beside the packages, is the
-project's own, even Mathlib. That the folder of a package holds what the manifest says is not looked at here (G7 compares
-the commits): a project that puts its own source into that folder, or its build folder where the package has a file of the
-same name, passes for the package. The sources of a package are looked for at its top, so the modules of one with a srcDir
-count as the project's. An attribute, a tactic or a term of
+its own on `set_option` gets no number, since that may set another one. Nor does a `set_option` in a quotation, in a stretch
+of which Lean keeps several readings, or inside a command, tactic or term that the project itself has a macro or an
+elaborator for; and if it has one for a command, tactic or term of Lean or of a package that is more than a word, no number
+of the file counts. The macros of its packages count as harmless there. A package is one that lake-manifest.json names with a
+web address and a commit; what is required from a folder, or lies behind a link in or below the folder of the packages, is
+the project's own, even Mathlib. That the folder of a package holds what the manifest says is not looked at here (G7 compares
+the commits), and nobody compares the address: a repository of the project's own passes for a package if the manifest gives
+it a web address, also by a `packagesDir` in the project or a name with `..`. A project that puts its own source into that
+folder, or its build folder where the package has a file of the same name, passes for the package. The sources of a package
+are looked for at its top, so the modules of one with a srcDir count as the project's. An attribute, a tactic or a term of
 the file that runs a program beside the `set_option` (`run_tac`) is a program as above. Mathlib's `#count_heartbeats in` and
 `guard_min_heartbeats in` set the limit to 0 for one command, so their names are watched like `unlock_limits`.
 
@@ -142,8 +143,9 @@ def raw_hits(text: str, words: Collection[str] = WATCHED) -> list[Hit]:
 
 def packages(host: Path) -> list[str]:
     """The folders of the packages that are not the project's own: those its lake-manifest.json names with a web address and a
-    commit. One required from a folder is the project's, wherever it lies, and so is everything in a folder around it. One that
-    is a link, or lies behind one, may lead into the project; only the folder of all packages may be a link, as in a worktree."""
+    commit. One required from a folder is the project's, wherever it lies, and so is everything in a folder around it. One
+    that is a link, or lies behind one, may lead into the project; only the folder of all packages may be a link, wherever
+    it leads."""
     p = host / "lake-manifest.json"
     try:
         doc: Table = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
