@@ -145,14 +145,14 @@ def test_the_places_are_bytes_and_lines_of_the_text() -> None:
 
 
 def test_every_word_of_the_gates_is_watched() -> None:
-    assert {*g1.FORBIDDEN, *g2.LIMITS} == set(lean_text.WATCHED)
+    assert {*g1.FORBIDDEN, *lean_text.LIMITS} == set(lean_text.WATCHED)
 
 
 def test_only_a_file_with_a_word_of_the_gate_goes_to_lean() -> None:
     files = {Path("A.lean"): 'notation "★--" => 0\ndef s := "/-" ++ s!"{x}"\n', Path("B.lean"): "-- unlock_limits\n"}
     read = lean_text.read_all(files, g1.FORBIDDEN, HOST, never)
     assert not any(r.asked or r.refused or r.found for r in read.values())
-    read = lean_text.read_all(files, g2.LIMITS, HOST, as_code)
+    read = lean_text.read_all(files, lean_text.LIMITS, HOST, as_code)
     assert [r.asked for r in read.values()] == [False, True] and read[Path("B.lean")].found == [Found("unlock_limits", 1)]
 
 
@@ -363,7 +363,7 @@ def test_lean_gives_the_number_of_a_limit() -> None:
             "set_option maxHeartbeats 0x100000\nunlock_limits\nset_option «maxHeartbeats» /- 9 -/ 100000\n"
             'syntax (name := other) "set_option " ident num num : command\nmacro_rules | `(other| set_option $_ $_ $_) => `(def z := 1)\n'
             "set_option maxHeartbeats 5 0\n")
-    read = lean_text.read_all({Path("A.lean"): text}, g2.LIMITS, HOST)[Path("A.lean")]
+    read = lean_text.read_all({Path("A.lean"): text}, lean_text.LIMITS, HOST)[Path("A.lean")]
     assert not read.refused and g2.limits_set(read.found) == ["5000", "60000", "700000", "800000", "?", "0", "100000", "?"], read
 
 
@@ -473,7 +473,7 @@ KEPT = {
 
 def numbers(texts: dict[str, str]) -> dict[str, set[str]]:
     """The limits Lean reads in each text."""
-    reads = lean_text.read_all({Path(f"{k}.lean"): x for k, x in texts.items()}, g2.LIMITS, HOST)
+    reads = lean_text.read_all({Path(f"{k}.lean"): x for k, x in texts.items()}, lean_text.LIMITS, HOST)
     assert not [r.refused for r in reads.values() if r.refused]
     return {p.stem: set(g2.limits_set(r.found)) for p, r in reads.items()}
 
