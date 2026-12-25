@@ -191,6 +191,14 @@ tests = [
 ]
 
 [[file]]
+path = "test_stepreuse.py"
+marker = "lean"
+why = "prints the axioms of the step reuse theorems with `lake env lean`: needs the Lean toolchain (elan)"
+tests = [
+  "test_theorems_and_their_axioms",
+]
+
+[[file]]
 path = "test_release_policy.py"
 marker = "lean"
 why = "compares with the Lean release policy (lake build custodes-policy, Custodes.Policy.Gate)"

@@ -190,6 +190,19 @@ def test_malformed_certificate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     assert notes(out) == [unsigned_note(root)]
 
 
+def test_a_reused_step_s_certificate_names_its_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                      capsys: pytest.CaptureFixture[str]) -> None:
+    """Item U: the tool did not run in this run, and G8's output says which run it was and when. No such line for a
+    step that ran (the golden outputs)."""
+    root = clone("pass_clean", tmp_path)
+    cert = toolcert.load(root / "toolcert.json")
+    recert(root, result={**cert["result"], "reused_from": {"run": "abc", "date": "2026-12-24T14:57:00Z"}})
+    code, out = run_gate(["--cert", str(root / "toolcert.json")], monkeypatch, capsys)
+    assert (code, fails(out)) == (0, []), out
+    line = f"{cert['step']}: REUSED, not run: the result is of run abc, 2026-12-24T14:57:00Z"
+    assert notes(out).count(line) == 1 and notes(out)[-1] == line, out
+
+
 def unsigned_note(root: Path) -> str:
     """The note G8 gives a checkout without keys/allowed_signers (v0.1.8 step 4)."""
     return f"signing not enabled: no keys/allowed_signers in {root.name} (v0.1.8 step 4)"

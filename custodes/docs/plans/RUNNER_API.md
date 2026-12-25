@@ -87,6 +87,19 @@ Rules:
   `.custodiet/smoke-report/smoke.receipt.json`), and implies `--no-waivers` and strict typing; report.json records `"release": true`. A selected gate that is
   SKIP still exits 3, so a release exits 0 only if all nine gates and every other selected step pass. A warm release
   (the default; `--release --cold` is the cold one) that reused a verdict exits 5, and its decision is still RELEASE.
+- Step reuse (`custodes_cert/stepreuse.py`, v0.1.9.1). A step listed in `stepreuse.SPECS`, today only `crosshair`,
+  runs in a copy that holds only its named files. In a signed ordinary run its PASS goes into the pass ledger under a
+  key over all its inputs. A later run with the same inputs, a warm release included, shows the step as REUSED with the
+  source run and its age. The runner first has G8 judge the restored certificate, and compares the inputs once more at
+  the end of the run: if one changed, the step is ERROR, and the ledger stays as it was.
+  - The step runs in a cold run, without a trusted signature, when an input cannot be hashed (an import hook that is not
+    Python's own counts as one), and after any error while reading the ledger. A release run records no PASS.
+  - A verdict other than PASS marks its inputs; when they are not known, because no copy could be made, it marks the
+    whole step. The mark on the whole step is set before the step starts, so it also stays after a run that was killed.
+    Nothing marked is reused until a named person lifts the mark: `python -m custodes_cert.stepreuse lift --step STEP
+    [--key KEY] --by NAME --reason TEXT`, without `--key` for the whole step. Then the step has to pass afresh.
+  - If the ledger holds a verdict of the step, or the mark of another run, and can take no mark of this run, the step is
+    ERROR and does not run.
 - A run without G0 says in the report that the gates themselves were not tested.
 - Reports: `report.md` and `report.json` (schema `custodes.runreport/1`) in `report_dir`, waivers listed at the
   top next to the bottom line, strict or default typing mode stated.

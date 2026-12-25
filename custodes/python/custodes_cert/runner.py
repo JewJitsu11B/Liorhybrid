@@ -11,7 +11,9 @@ gate may reuse a verdict through the verified paths only (a signed reuse receipt
 ledger entry, a key-compat acceptance); a REUSED step satisfies its gate for the release decision and is still
 reported as REUSED, never PASS (A27). `--release --cold` is the explicit cold release (v0.2): it sets
 CUSTODES_COLD=1 and CUSTODES_G3_RELEASE_COLD=1 and the policy refuses any REUSED step. The runner never adds
---cold by itself. It exits 0 only if all nine gates and every other selected step pass. The release decision
+--cold by itself. A step listed in stepreuse.SPECS (v0.1.9.1: crosshair) may as a whole take the signed PASS of
+an earlier ordinary run with the same inputs; G8 then judges its restored certificate afresh, and the inputs are
+compared once more at the end of the run. It exits 0 only if all nine gates and every other selected step pass. The release decision
 itself is made by the compiled Lean program `custodes-policy` (lean/Custodes/Policy/Gate.lean, its properties
 proved there): the runner writes report.json, runs the program on it, and refuses the release unless it prints
 RELEASE and its exit code agrees with the runner's. A missing or failing program refuses (fail closed).
@@ -65,7 +67,7 @@ from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
 from . import (heartbeats, incidents, launchcheck, passledger, preflight, receipt, release_pin, releasegate,
-               reuseforecast, sign, smoke, timings, toolcert, treehash, workspace)
+               reuseforecast, sign, smoke, stepreuse, timings, toolcert, treehash, workspace)
 from .schema import canonical, loads
 
 REPORT_SCHEMA = "custodes.runreport/1"
@@ -738,6 +740,9 @@ class _Ctx:
     tree_hash_start: str = ""         # the tree when the run began (signed runs; the receipt records it)
     incident_sync: str | None = None  # the preflight's incident sync, for the report's notes (Hook A)
     forecast_note: str | None = None  # the reuse forecast, current or stale, at the start of the run
+    copies: dict[str, stepreuse.Prepared] = field(default_factory=dict[str, stepreuse.Prepared])   # by step
+    begun: dict[str, stepreuse.StepMark] = field(default_factory=dict[str, stepreuse.StepMark])   # reusable, but it ran
+    late: set[str] = field(default_factory=set[str])   # reused, then an input changed (_settle_reuse)
 
     def emit(self, ev: Event) -> None:
         if self.on_event is not None:
@@ -754,13 +759,14 @@ class _Ctx:
         return v
 
     def exec(self, step_id: str, argv: list[str], log: IO[str], kind: Literal["line", "g8"],
-             timeout_s: int | None = None) -> _Exec:
+             timeout_s: int | None = None, copy: stepreuse.Prepared | None = None) -> _Exec:
+        """Run argv in the checkout, or, for a reusable step, in its copy with the environment made for it."""
         log.write("$ " + " ".join(argv) + "\n")
         token = uuid.uuid4().hex
-        env = run_env(self.root, self.cfg)
+        env = run_env(self.root, self.cfg) if copy is None else dict(copy.env)
         env[STEP_TOKEN_VAR] = token
         try:
-            p = subprocess.Popen(argv, cwd=self.root, env=env, stdout=subprocess.PIPE,
+            p = subprocess.Popen(argv, cwd=self.root if copy is None else copy.tree, env=env, stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace",
                                  bufsize=1, start_new_session=sys.platform != "win32")
         except OSError as e:
@@ -860,9 +866,10 @@ def _waivers_of(lines: Sequence[str]) -> list[dict[str, str]]:
     return out
 
 
-def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str]) -> tuple[Path | None, list[dict[str, str]],
-                                                                               str | None]:
-    """Result JSON -> toolcert -> G8. Returns (toolcert path, waivers, failure reason or None)."""
+def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str], *, reused: bool = False,
+             ) -> tuple[Path | None, list[dict[str, str]], str | None]:
+    """Result JSON -> toolcert -> G8. Returns (toolcert path, waivers, failure reason or None). For a `reused` step
+    no certificate is written unless the result names the run it came from."""
     try:
         raw: object = loads(result_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -870,6 +877,9 @@ def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str]) -> tuple[Pa
     if not isinstance(raw, dict):
         return None, [], "result JSON is not an object"
     result = {str(k): v for k, v in cast(dict[object, object], raw).items()}
+    unnamed = stepreuse.source_problem(result) if reused else None
+    if unnamed is not None:
+        return None, [], unnamed
     tool_id = str(result.get("tool"))
     tool = ctx.reg.tools.get(tool_id)
     if tool is None:
@@ -1013,7 +1023,7 @@ def _record_passledger(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> str | None
     for o in outcomes:
         st = steps.get(o.step)
         verdict = _ledger_verdict(o)
-        if st is None or verdict is None or o.step in (G0_STEP, PREFLIGHT_STEP):
+        if st is None or verdict is None or o.step in (G0_STEP, PREFLIGHT_STEP) or o.step in ctx.late:
             continue
         try:
             p, _why = passledger.record(ctx.root, LEDGER_PREFIX + o.step, _ledger_inputs(ctx, st, end), verdict,
@@ -1024,6 +1034,38 @@ def _record_passledger(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> str | None
         if p is not None:
             done.append(f"{o.step} {verdict}")
     return f"Pass ledger: {len(done)} step verdict(s) recorded ({', '.join(done) or 'none'})."
+
+
+def _record_step_reuse(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> list[str]:
+    """What the reusable steps of this run leave for later runs (stepreuse.py). A verdict other than PASS marks its
+    inputs, or the whole step when they are not known, in every kind of run, also when nothing may be signed (release,
+    cold, unsigned, G0 failed, tree changed). A PASS, and beside the mark the signed verdict, is recorded under the
+    rules of `_record_passledger`. A step that did not run in this run leaves nothing. Never raises."""
+    by = {o.step: o for o in outcomes}
+    g0 = by.get(G0_STEP)
+    refused = ctx.cfg.release or ctx.signing_key is None or run_env(ctx.root, ctx.cfg).get(COLD_ENV) == "1" \
+        or (g0 is not None and g0.status != "PASS")
+    notes: list[str] = []
+    for sid, mark in ctx.begun.items():
+        o, copy = by.get(sid), ctx.copies.get(sid)
+        if o is None:
+            continue
+        try:
+            if o.status in ("PASS", "REUSED") or (o.status == "ERROR" and o.summary.startswith("cancelled")):
+                stepreuse.release(mark)
+            else:
+                notes.append("Step reuse, " + stepreuse.failed(mark, copy, o.status) + ".")
+            if copy is None or copy.inputs is None or refused \
+                    or treehash.tree_hash(ctx.root, ctx.tree_exclude) != ctx.tree_hash_start:
+                continue
+            verdict = _ledger_verdict(o)
+            if verdict is not None and (verdict != "PASS" or copy.result is not None):
+                notes.append("Step reuse, " + stepreuse.record(copy, verdict, ctx.run_id) + ".")
+        except Exception as e:   # noqa: BLE001  (what a later run may reuse never changes this run's result)
+            notes.append(f"Step reuse, {sid}: not recorded ({type(e).__name__}: {e}).")
+    for copy in ctx.copies.values():
+        copy.close()
+    return notes
 
 
 def _capture_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> dict[str, str]:
@@ -1107,6 +1149,77 @@ def _settle_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome], recorded: Mapp
             f"{', '.join(reopened) or 'none'}.")
 
 
+def _step_copy(ctx: _Ctx, step: Step, argv: list[str], log: IO[str]) -> tuple[stepreuse.Prepared | None, list[str]]:
+    """The copy a reusable step runs in, with its command, or (None, argv) for any other step. When the copy cannot
+    be made the step runs in the checkout as it always did, and nothing is reused for it; if it fails, the whole step is
+    marked (stepreuse.failed)."""
+    if step.id not in stepreuse.SPECS:
+        return None, argv
+    try:
+        # neither {root} nor {target} nor {results}: such a command reads files that are not in the copy
+        shown = _subst(step.command, {"python": _python(), "result": "<result>"}, f"steps.toml step {step.id!r}")
+        config = {"id": step.id, "command": [*shown, *argv[len(step.command):]], "needs": step.needs,
+                  "scope": step.scope or {}, "kind": step.kind, "interpreter": step.interpreter,
+                  "timeout_s": step.timeout_s or ctx.cfg.timeout_s,
+                  "tools": {n: ctx.reg.tools[n].pin for n in step.needs if n in ctx.reg.tools}}
+        copy = stepreuse.prepare(ctx.root, step.id, _python(), config, run_env(ctx.root, ctx.cfg),
+                                 want_inputs=ctx.signing_key is not None)
+    except Exception as e:   # noqa: BLE001  (reuse is an extra: without it the step runs as before)
+        log.write(f"REUSE {step.id} runs in the checkout: no copy could be made ({type(e).__name__}: {e})\n")
+        return None, argv
+    with ctx.lock:
+        ctx.copies[step.id] = copy
+    return copy, argv
+
+
+def _reuse_step(ctx: _Ctx, step: Step, copy: stepreuse.Prepared, result_path: Path, log: IO[str], t0: float,
+                ) -> StepOutcome | None:
+    """The REUSED outcome of a step whose inputs equal those of a signed PASS and whose restored certificate G8
+    accepts now, or None: it runs (the log and the report say why)."""
+    a = stepreuse.look(copy, cold=run_env(ctx.root, ctx.cfg).get(COLD_ENV) == "1", decides=step.kind != RECORD)
+    why, cert = a.text, None
+    if a.decision == stepreuse.REUSE:
+        result_path.write_bytes(stepreuse.with_source(a.result, a.source))
+        cert, waivers, refused = _certify(ctx, step, result_path, log, reused=True)
+        why = refused or ("G8 accepted the restored certificate only with waivers" if waivers else "")
+        if stepreuse.final(a.decision, not why, True) == "REUSED":
+            summary = f"REUSED {step.id}: not run. {a.text}"
+            log.write(f"{summary}\nREUSE {step.id} reused: {a.text}\n")
+            elapsed = time.monotonic() - t0
+            ctx.emit({"kind": "end", "step": step.id, "status": "REUSED", "text": summary, "elapsed_s": elapsed})
+            return StepOutcome(step.id, "REUSED", round(elapsed, 3), None, summary, cert, [])
+        for f in (result_path, *([cert, sign.sig_path(cert)] if cert is not None else [])):
+            f.unlink(missing_ok=True)           # nothing of the refused reuse may pass for the run that follows
+    line = f"RUN {step.id}: {why}"
+    log.write(f"{line}\nREUSE {step.id} runs: {why}\n")
+    ctx.emit({"kind": "line", "step": step.id, "text": line})
+    return None
+
+
+def _settle_reuse(ctx: _Ctx, outcomes: dict[str, StepOutcome]) -> None:
+    """After every step: the inputs of each reused step once more. One that changed meanwhile makes the step an
+    ERROR, so the run fails, and takes its certificate away. The step did not run and did not fail: nothing is
+    recorded or marked for it, and the PASS it came from stays a source for the inputs it was made with."""
+    for sid, o in outcomes.items():
+        copy = ctx.copies.get(sid)
+        if copy is None or o.status != "REUSED":
+            continue
+        try:
+            diff = stepreuse.changed(copy, ctx.root)
+        except Exception as e:   # noqa: BLE001  (what cannot be compared counts as changed)
+            diff = [f"{type(e).__name__}: {e}"]
+        status = stepreuse.final(stepreuse.REUSE, True, not diff)
+        if status == "REUSED":
+            continue
+        ctx.late.add(sid)
+        o.status, o.summary = status, f"inputs changed during the run after the verdict was reused: {', '.join(diff[:6])}"
+        if o.toolcert is not None:
+            sign.sig_path(o.toolcert).unlink(missing_ok=True)
+            o.toolcert.unlink(missing_ok=True)
+            o.toolcert = None
+        ctx.emit({"kind": "end", "step": sid, "status": "ERROR", "text": o.summary, "elapsed_s": o.elapsed_s})
+
+
 def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
     if ctx.cancel.is_set():
         return StepOutcome(step.id, "SKIP", 0.0, None, "cancelled before it started", None, [])
@@ -1120,7 +1233,31 @@ def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
     result_path = Path(ctx.values(step)["result"]) if step.is_tool_step else None
     log_path = ctx.report_dir / "logs" / f"{step.id}.log"
     with open(log_path, "w", encoding="utf-8") as log:
-        ex = ctx.exec(step.id, argv, log, "line", step.timeout_s)
+        copy, argv = _step_copy(ctx, step, argv, log)
+        if copy is not None and result_path is not None:
+            taken = _reuse_step(ctx, step, copy, result_path, log, t0)
+            if taken is not None:
+                return taken
+        if step.id in stepreuse.SPECS:
+            try:
+                mark = stepreuse.begin(ctx.root, step.id, ctx.run_id)
+            except stepreuse.ReuseError as e:
+                summary = f"not run: {e}"
+                log.write(summary + "\n")
+                elapsed = time.monotonic() - t0
+                ctx.emit({"kind": "end", "step": step.id, "status": "ERROR", "text": summary, "elapsed_s": elapsed})
+                return StepOutcome(step.id, "ERROR", round(elapsed, 3), None, summary, None, [])
+            with ctx.lock:
+                ctx.begun[step.id] = mark
+        ex = ctx.exec(step.id, argv, log, "line", step.timeout_s, copy)
+        if copy is not None and copy.inputs is not None and result_path is not None and ex.exit_code == 0:
+            try:
+                diff = stepreuse.changed(copy, copy.tree)
+                copy.result = result_path.read_bytes() if not diff else None
+            except Exception as e:   # noqa: BLE001  (not kept for reuse; the step's own verdict stands)
+                diff = [f"{type(e).__name__}: {e}"]
+            if diff:
+                log.write(f"REUSE {step.id} not kept: inputs changed while it ran: {', '.join(diff[:6])}\n")
         status, why = _status_of(ex)
         summary = why or _last_line(ex.lines)
         cert: Path | None = None
@@ -1503,6 +1640,7 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
     g8 = next((s for s in runnable if s.id == G8_STEP), None)
     if g8 is not None:
         outcomes[g8.id] = _run_g8_step(ctx, g8)
+    _settle_reuse(ctx, outcomes)
     ordered = [outcomes[s.id] for s in steps]
     return _write_reports(ctx, ordered, started)
 
@@ -1881,6 +2019,7 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
         ledger_note = f"Pass ledger: not recorded ({type(e).__name__}: {e})."
     if ledger_note is not None:
         notes.append(ledger_note)
+    notes += _record_step_reuse(ctx, outcomes)
     try:
         recorded = _capture_incidents(ctx, outcomes) if ctx.cfg.incidents else {}
     except Exception as e:   # noqa: BLE001  (the incident log never changes a run's result)
