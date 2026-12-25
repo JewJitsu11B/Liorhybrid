@@ -80,7 +80,8 @@ def test_steps_toml_declares_the_heavy_writers() -> None:
     reg = runner.load_registry(REPO)
     declared = {s.id: s.disk_gb for s in reg.steps if s.disk_gb is not None}
     assert set(declared) == {"mutmut", "g3", "selftest_advanced", "pytest_lean", "sandboxbuild",
-                             "beartype_part1", "beartype_part2", "beartype_part3", "beartype_part4"}, declared   # F2: the suite's parts
+                             "beartype_part1", "beartype_part2", "beartype_part3", "beartype_part4",
+                             "beartype_part5", "beartype_part6"}, declared   # F2: the suite's parts
     assert all(v > pf.STEP_DISK_DEFAULT_GB for v in declared.values())
 
 

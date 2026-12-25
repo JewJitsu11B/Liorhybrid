@@ -18,7 +18,7 @@ from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
 DURATIONS = ROOT / "tools" / "pytest_durations.json"
-PARTS = 4        # as many as steps.toml has steps beartype_partK (tests/test_pytest_parts.py compares them)
+PARTS = 6        # as many as steps.toml has steps beartype_partK (tests/test_pytest_parts.py compares them)
 
 
 def test_files(root: Path = ROOT) -> list[str]:
