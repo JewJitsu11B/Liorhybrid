@@ -24,13 +24,14 @@ Data (every alternative is an integer in [0, n); a ballot lists alternatives bes
     tiebreak   a ballot: the outcome is its first alternative that maximises the rule's score
     voter      0-based index into the expanded profile
 
-The decoder refuses only what the kernel cannot see: an alternative outside [0, n) would be read modulo n as
-a `Fin n` literal, a negative count or index cannot be a `Nat`, a repeated defeater key or winner would be
-silently shadowed. It also refuses a profile without voters and a dictator who is not a voter: every score is
-then 0, and the kernel would accept a claim that rests on no ballot. Whether each ballot, the tie-break order
-and the misreport are permutations, whether the defeaters are complete and really defeat, whether the voter
-exists: all of that is the kernel's (`validB`, `setupB`, the checkers), so a corrupted value reaches it and is
-REJECTed there.
+The kernel decides on the data as written (Social/VotingData.lean): every number is emitted as a plain `Nat`, and
+the profile, the winners, the defeaters, the orders and the dictator exist only with a proof that every
+alternative is below n, that there is a voter, that the counts match the ballots, that no winner or defeater key
+is written twice and that the dictator is a voter. The decoder tests the same things first, because it can name
+the entry; no claim rests on its answer. It alone bounds the sizes (n, voters), which is a limit on the work, and
+refuses what is no `Nat` at all, which Lean could not read. Whether each ballot, the tie-break order and the
+misreport are permutations, whether the defeaters are complete and really defeat, whether the voter exists: all
+of that is the kernel's too (`validB`, `setupB`, the checkers).
 """
 from __future__ import annotations
 
@@ -40,7 +41,7 @@ from typing import TypedDict
 from . import specs as _specs
 from . import voting
 from .schema import SchemaError, is_list
-from .specs import Data, Produced, Spec, TypedSpec
+from .specs import Data, Produced, Spec, TypedSpec, as_written, lidx
 
 V = "Custodes.Social.Voting."
 MAX_N = voting.MAX_ALTERNATIVES
@@ -94,14 +95,20 @@ def _lalts(v: Sequence[int]) -> str:
     return "[" + ", ".join(str(a) for a in v) + "]"
 
 
-def _profile_def(p: ProfileD) -> str:
+def _profile_def(p: ProfileD) -> list[str]:
+    """P from the ballots as written; counts stay a list of their own, so Lean compares the two lengths."""
     n = p["n"]
+    ballots = "[" + ", ".join(_lalts(b) for b in p["ballots"]) + "]"
     if p["counts"] is None:
-        body = "[" + ", ".join(_lalts(b) for b in p["ballots"]) + "]"
-    else:
-        body = V + "Profile.ofCounts [" + ", ".join(
-            f"({c}, {_lalts(b)})" for c, b in zip(p["counts"], p["ballots"])) + "]"
-    return f"def P : {V}Profile {n} := {body}"
+        return as_written("P", f"{V}Profile {n}", "List (List Nat)", ballots, V + "profileOK", V + "profileOf", str(n))
+    return [f"def P_t : List (List Nat) := {ballots}", f"def P_c : List Nat := {_lalts(p['counts'])}",
+            f"theorem P_ok : {V}countedOK {n} P_t P_c = true := by decide +kernel",
+            f"def P : {V}Profile {n} := {V}countedProfileOf {n} P_t P_c P_ok"]
+
+
+def _order_def(name: str, n: int, v: Sequence[int]) -> list[str]:
+    """A tie-break order or a misreport."""
+    return as_written(name, f"{V}Ballot {n}", "List Nat", _lalts(v), V + "altsOK", V + "altsOf", str(n))
 
 
 def _enc_profile(n: int, ballots: Sequence[Sequence[int]], counts: Sequence[int] | None) -> Produced:
@@ -144,7 +151,7 @@ class QVoteCondorcetWinner(TypedSpec[CondorcetD]):
         return {**p, "x": _int(data.get("x"), "x", 0, p["n"] - 1)}
 
     def lean_defs(self, d: CondorcetD) -> list[str]:
-        return [_profile_def(d), f"def x : Fin {d['n']} := {d['x']}"]
+        return [*_profile_def(d), f"def x : Fin {d['n']} := {lidx(d['x'])}"]
 
     @staticmethod
     def produce(n: int, ballots: Sequence[Sequence[int]], counts: Sequence[int] | None = None,
@@ -189,7 +196,9 @@ class QVoteNoCondorcet(TypedSpec[NoCondorcetD]):
     def lean_defs(self, d: NoCondorcetD) -> list[str]:
         n = d["n"]
         pairs = ", ".join(f"({x}, {y})" for x, y in d["defeaters"])
-        return [_profile_def(d), f"def w : Fin {n} → Fin {n} := {V}defeatersOfList [{pairs}]"]
+        return [*_profile_def(d), f"def w_t : List (Nat × Nat) := [{pairs}]",
+                f"theorem w_ok : {V}pairsOK {n} w_t = true := by decide +kernel",
+                f"def w : Fin {n} → Fin {n} := {V}defeatersOfList ({V}pairsOf {n} w_t w_ok)"]
 
     @staticmethod
     def produce(n: int, ballots: Sequence[Sequence[int]], counts: Sequence[int] | None = None,
@@ -225,7 +234,9 @@ def _winners_d(data: Data, with_scores: bool) -> WinnersD:
 
 
 def _winner_defs(d: WinnersD) -> list[str]:
-    return [_profile_def(d), f"def W : List (Fin {d['n']}) := {_lalts(d['winners'])}"]
+    n = d["n"]
+    return [*_profile_def(d), *as_written("W", f"List (Fin {n})", "List Nat", _lalts(d["winners"]), V + "winnersOK",
+                                          V + "winnersOf", str(n))]
 
 
 def _produce_winners(rule: str, n: int, ballots: Sequence[Sequence[int]], counts: Sequence[int] | None,
@@ -335,9 +346,12 @@ def _manip(data: Data) -> ManipD:
 
 
 def _manip_defs(d: ManipD) -> list[str]:
-    r = f".dictator {d['dictator']}" if d["rule"] == "dictator" else f".{d['rule']}"
-    return [_profile_def(d), f"def r : {V}Rule := {r}", f"def t : {V}Ballot {d['n']} := {_lalts(d['tiebreak'])}",
-            f"def i : Nat := {d['voter']}"]
+    if d["rule"] == "dictator":
+        rule = [f"theorem r_ok : {d['dictator']} < P.length := by decide +kernel",
+                f"def r : {V}Rule := {V}dictatorOf P {d['dictator']} r_ok"]
+    else:
+        rule = [f"def r : {V}Rule := .{d['rule']}"]
+    return [*_profile_def(d), *rule, *_order_def("t", d["n"], d["tiebreak"]), f"def i : Nat := {d['voter']}"]
 
 
 def _manip_setup(n: int, ballots: Sequence[Sequence[int]], counts: Sequence[int] | None, rule: str,
@@ -370,7 +384,7 @@ class QVoteManipulable(TypedSpec[ManipWD]):
         return {**d, "misreport": _alts(data.get("misreport"), d["n"], "misreport")}
 
     def lean_defs(self, d: ManipWD) -> list[str]:
-        return _manip_defs(d) + [f"def m : {V}Ballot {d['n']} := {_lalts(d['misreport'])}"]
+        return _manip_defs(d) + _order_def("m", d["n"], d["misreport"])
 
     @staticmethod
     def produce(n: int, ballots: Sequence[Sequence[int]], counts: Sequence[int] | None, rule: str,

@@ -19,6 +19,7 @@
   "tests/test_ci_job.py": 2.6,
   "tests/test_coop.py": 36.4,
   "tests/test_crosshair_step.py": 151.2,
+  "tests/test_data_in_lean.py": 64.0,
   "tests/test_data_keys.py": 2.0,
   "tests/test_declcert.py": 0.2,
   "tests/test_declledger.py": 0.4,

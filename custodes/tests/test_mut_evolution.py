@@ -222,11 +222,20 @@ def test_no_certificate_about_a_potential() -> None:
 
 REAL = "(fun a => (x a : ℝ))"
 STABLE = f"Custodes.Games.IsESS (A.map (Rat.cast : ℚ → ℝ)) {REAL}"
-GAME = "def u : Fin 2 → Custodes.Games.Profile 2 s → ℚ := Custodes.Games.ofTable s "
+
+
+def game(table: str) -> str:
+    """The payoffs as written, the kernel's test of their form, and the function built from both."""
+    return (f"def u_t : Fin 2 → List ℚ := {table}\n"
+            "theorem u_ok : Custodes.Games.payoffsOK s u_t = true := by decide +kernel\n"
+            "def u : Fin 2 → Custodes.Games.Profile 2 s → ℚ := Custodes.Games.payoffsOf s u_t u_ok\n")
+
+
 TEXTS = {
     "Q.game_ess": (
         "def A : Matrix (Fin 3) (Fin 3) ℚ := Matrix.of ![![0, (-1 : ℚ), 2], ![2, 0, (-1 : ℚ)], ![(-1 : ℚ), 2, 0]]\n"
-        "def x : Fin 3 → ℚ := ![1/3, 1/3, 1/3]\ndef o : Fin 3 := 0\ndef r : Fin 2 → Fin 3 := ![1, 2]\n"
+        "def x : Fin 3 → ℚ := ![1/3, 1/3, 1/3]\ndef o : Fin 3 := ⟨0, by decide⟩\n"
+        "def r : Fin 2 → Fin 3 := ![⟨1, by decide⟩, ⟨2, by decide⟩]\n"
         "def L : Matrix (Fin 2) (Fin 2) ℚ := Matrix.of ![![1, 0], ![1/2, 1]]\ndef dv : Fin 2 → ℚ := ![1, 3/4]\n\n"
         "theorem cert : Custodes.Games.checkESS A x o r L dv = true := by decide +kernel\n\n"
         f"theorem result : {STABLE} :=\n  Custodes.Games.checkESS_sound cert\n"),
@@ -236,16 +245,19 @@ TEXTS = {
         "theorem cert : Custodes.Games.checkNotESS A x y = true := by decide +kernel\n\n"
         f"theorem result : Custodes.Games.IsDist {REAL} ∧ ¬ {STABLE} :=\n  Custodes.Games.checkNotESS_sound cert\n"),
     "Q.game_potential": (
-        f"def s : Fin 2 → ℕ := ![2, 2]\n{GAME}![[4, 0, 3, 3], [4, 3, 0, 3]]\n"
-        "def pot : Custodes.Games.Profile 2 s → ℚ := Custodes.Games.beliefOfList s [0, (-1 : ℚ), (-1 : ℚ), 2]\n"
+        f"def s : Fin 2 → ℕ := ![2, 2]\n{game('![[4, 0, 3, 3], [4, 3, 0, 3]]')}"
+        "def pot_t : List ℚ := [0, (-1 : ℚ), (-1 : ℚ), 2]\n"
+        "theorem pot_ok : Custodes.Games.cellsOK s pot_t = true := by decide +kernel\n"
+        "def pot : Custodes.Games.Profile 2 s → ℚ := Custodes.Games.cellsOf s pot_t pot_ok\n"
         "def p : Custodes.Games.Profile 2 s := Custodes.Games.mkProfile s ![1, 1] (by decide)\n\n"
         "theorem cert : Custodes.Games.checkPotential u pot p = true := by decide +kernel\n\n"
         "theorem result : Custodes.Games.IsExactPotential u pot ∧ (∀ q, pot q ≤ pot p) ∧ Custodes.Games.IsPureNash u p :=\n"
         "  Custodes.Games.checkPotential_sound cert\n"),
     "Q.game_no_potential": (
-        f"def s : Fin 2 → ℕ := ![2, 3]\n{GAME}![[1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]\n"
+        f"def s : Fin 2 → ℕ := ![2, 3]\n{game('![[1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]')}"
         "def p : Custodes.Games.Profile 2 s := Custodes.Games.mkProfile s ![0, 1] (by decide)\n"
-        "def i : Fin 2 := 1\ndef a : Fin (s i) := ⟨2, by decide⟩\ndef j : Fin 2 := 0\ndef b : Fin (s j) := ⟨1, by decide⟩\n\n"
+        "def i : Fin 2 := ⟨1, by decide⟩\ndef a : Fin (s i) := ⟨2, by decide⟩\n"
+        "def j : Fin 2 := ⟨0, by decide⟩\ndef b : Fin (s j) := ⟨1, by decide⟩\n\n"
         "theorem cert : Custodes.Games.checkNoPotential u p i a j b = true := by decide +kernel\n\n"
         "theorem result : ¬ ∃ P : Custodes.Games.Profile 2 s → ℝ, Custodes.Games.IsExactPotential (Custodes.Games.ru u) P :=\n"
         "  Custodes.Games.checkNoPotential_sound cert\n")}
@@ -261,7 +273,7 @@ def test_the_text_for_lean(spec_id: str) -> None:
 def test_the_text_with_one_best_reply() -> None:
     data: Json = {"A": [["3", "0"], ["5", "1"]], "x": ["0", "1"], "B": [1], "L": [], "dv": []}
     text = specs.get("Q.game_ess").render(data, None, "auto")
-    assert ("def o : Fin 2 := 1\ndef r : Fin 0 → Fin 2 := ![]\ndef L : Matrix (Fin 0) (Fin 0) ℚ := Matrix.of ![]\n"
+    assert ("def o : Fin 2 := ⟨1, by decide⟩\ndef r : Fin 0 → Fin 2 := ![]\ndef L : Matrix (Fin 0) (Fin 0) ℚ := Matrix.of ![]\n"
             "def dv : Fin 0 → ℚ := ![]\n") in text
 
 
