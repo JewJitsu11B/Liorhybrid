@@ -122,7 +122,7 @@ impl Certificate {
 
 /// The first key written twice in one object of `text`, which serde_json has parsed already. It keeps the last of the
 /// two values and says nothing: the seal holds, and a person who reads the file sees the first.
-fn repeated_key(text: &str) -> Option<String> {
+pub fn repeated_key(text: &str) -> Option<String> {
     let b = text.as_bytes();
     let mut open: Vec<HashSet<String>> = Vec::new(); // one set per open object or array (an array has no keys)
     let mut i = 0;

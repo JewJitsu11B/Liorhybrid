@@ -17,8 +17,12 @@ path = "src/main.rs"
 name = "custodes"
 path = "src/alias.rs"
 
+[features]
+planted-answers = ["custodes-core/planted-answers"]   # see custodes-core/Cargo.toml
+
 [dependencies]
 custodes-core = { path = "../custodes-core" }
 custodes-cert = { path = "../custodes-cert" }
 custodes-check = { path = "../custodes-check" }
 serde_json.workspace = true
+sha2.workspace = true

@@ -171,6 +171,7 @@ def test_wheel_carries_the_package_data_and_leaves_steps_toml_alone(tmp_path: Pa
     for n in ("custodes_cert/data/workspace/steps.toml", "custodes_cert/data/workspace/custodiet.toml",
               "custodes_cert/data/lean_manifest.json", "custodes_cert/workspace.py", "custodes_cert/leansetup.py",
               "custodes_cert/selftest_certs/det.json", "custodes_cert/selftest_certs/unitary.json",
+              "custodes_cert/stepdecide.py", "custodes_cert/data/step_decisions.json",
               "custodes_cert/beacon.py", "custodes_cert/data/beacon/nist_5b6386e6.pem",
               "custodes_cert/data/beacon/drand_quicknet.json"):
         assert n in names, n

@@ -2,6 +2,10 @@
 the case that plants its fault must then stop being refused (it passes), while the unsabotaged code refuses it.
 A check whose removal leaves its case refused is not tested by that case.
 
+What decides is Lean (custodes-decide), and a check cannot be taken out there without breaking a proof. What it judges are
+facts that Python reads. So for those checks the fact is no longer read (a constant stands in its place), which must let
+the fault through in the same way: the decision rests on that fact and on nothing beside it.
+
 The copy is made from the function's own source (inspect.getsource), one exact text replacement that must
 apply, compiled into the module's namespace and swapped in with monkeypatch."""
 from __future__ import annotations
@@ -32,19 +36,19 @@ CHAIN = [(dl, "open_ledger", "if m.group(3) != prev:", "if False:"),
 TRUNC = [(dl, "open_ledger", "if len(lines) < head.count:", "if False:"),
          (dl, "open_ledger", "for i in range(head.count):", "for i in range(min(head.count, len(lines))):"),
          (dl, "open_ledger", "if prev != head.last:", "if False:")]
-CERT = (dl, "Ledger.batch_problem", '"" if got == want else (', '"" if True else (')
+CERT = (dl, "Ledger.file_now", "sha256_file(self.store.parent / self.batches[seq][0])", "self.batches[seq][1]")
 ROLLBACK = (dl, "open_ledger", "if head.counter < cp.counter:", "if False:")
 FORK = (dl, "open_ledger", "if head.counter == cp.counter and hid != cp.head_id:", "if False:")
-REVOKED = (dl, "plan", "elif (r := lg.revoked_reason(k)) is not None:", "elif False and (r := lg.revoked_reason(k)):")
-PROPAGATE = (dl, "plan", "elif (bad := next((d for d in ds if d not in p.hits), None)) is not None:",
-             "elif False and (bad := next((d for d in ds if d not in p.hits), None)):")
-LATE = (dl, "plan", "elif (late := next((d for d in ds if lg.cert_seq(d) > lg.cert_seq(k)), None)) is not None:",
-        "elif False and (late := next((d for d in ds if lg.cert_seq(d) > lg.cert_seq(k)), None)):")
+REVOKED = (dl, "key_lines", "decide.flag(k in lg.revoked)", '"0"')
+PROPAGATE = (dl, "key_lines", "decide.counted(places)", '"0"')
+LATE = (dl, "key_lines", "N {decide.opt(seq)}", "N {decide.opt(seq and at[k] + 1)}")       # as if in the order of the list
+TOLD = (dl, "_told", "if at != str(lg.cert_seq(k)):", "if False:")      # the line in the answer is then another one too
 TYPE = (declcert, "node_key", "([list(n), k, t, v] for n, k, t, v in members)", "([list(n), k, v] for n, k, t, v in members)")
 DEPS = (declcert, "node_key", '"deps": sorted(set(dep_keys))', '"deps": []')
 POLICY = (declcert, "node_key", 'node["policy"] = policy', "pass")
-DEF_AX = (g3, "temp_axioms", 'elif ka != "thm" or facts.get(', 'elif False and facts.get(')
-UNCERT_AX = (g3, "temp_axioms", "elif keys.get(name) not in hits:", "elif False:")
+DEF_AX = [(g3, "changed_lines", "_row(ka, va), ", '_row("thm", va), '),
+          (g3, "changed_lines", '"?" if f is None else', '"thm" if f is not None else')]
+UNCERT_AX = (chk, "run_axioms_case", "if k in hits", "if hits is not None")
 EQUAL = (chk, "equal_verdicts", "if cold.get(n) != incremental.get(n)]", "if False]")
 
 # case -> the mutations that remove the check it plants a fault for
@@ -59,14 +63,14 @@ SABOTAGE: dict[str, list[Mut]] = {
     "fail_fork": [FORK],
     "fail_revoked": [REVOKED],
     "pass_revoked_nothing_else": [PROPAGATE],      # a pass case: without propagation, dependents are reused
-    "fail_dependency_after_dependent": [LATE],
+    "fail_dependency_after_dependent": [LATE, TOLD],
     "fail_dependency_never_certified": [PROPAGATE],
     "fail_type_changed": [TYPE],
     # binding through dependency keys and propagation in the plan both catch this one; removing both is needed
     "fail_dep_value_changed": [DEPS, PROPAGATE],
     "fail_policy_widened": [POLICY],
     "fail_policy_soft": [POLICY],
-    "fail_definition_axiom": [DEF_AX],
+    "fail_definition_axiom": DEF_AX,
     "fail_uncertified_axiom": [UNCERT_AX],
     "fail_stale_certificate": [EQUAL],
 }

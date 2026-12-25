@@ -233,10 +233,11 @@ class World:
             out.write_text("", encoding="utf-8")
 
         def check_olean(label: str, host: Path, mods: list[str], extra: Path | None, fresh: bool, rep: Report,
-                        ud: Path) -> None:
+                        ud: Path) -> str:
             del label, host, extra, rep, ud
             assert not fresh
             done.pathb.update(lean_name(m, project) for m in mods)
+            return f"B 0 0 {len(mods)} {' '.join(mods)}"
 
         def timed(cmd: list[str], cwd: Path, cap: str | None = None) -> tuple[subprocess.CompletedProcess[str], float]:
             del cwd, cap
@@ -435,11 +436,11 @@ def test_a_cache_removed_by_another_unit_costs_no_record(world: World) -> None:
                         fresh_keys=set())
     ud = world.tmp / "ud"
     ud.mkdir()
-    for nm in g3._CACHED:
+    for nm in dl.CACHED:
         (ud / nm).write_text(nm, encoding="utf-8")
 
     def store(key: str, label: str) -> dict[str, object]:
-        cone = g3.UnitCone(label, {}, None, "", frozenset({"n"}), True, (), 1)
+        cone = g3.UnitCone(label, {}, None, "", frozenset({"n"}), True, decls=1)
         return dict(g3.store_unit(lrun, key, label, cone, ud))
 
     exports = world.store / "exports"
@@ -560,7 +561,7 @@ def test_forged_record_is_refused(world: World) -> None:
 
 
 def test_sabotage_record_hash_not_compared(world: World) -> None:
-    mutate(world.mp, g3, "cached_unit", "if got != want:", "if False:")
+    mutate(world.mp, dl, "look_at_unit", "{decide.sha(want)} {decide.sha(now)}", "{decide.sha(want)} {decide.sha(want)}")
     r = forged_record(world)
     assert (r.code, r.recomputed) == (0, NOTHING)               # the test above would fail
 
@@ -628,7 +629,7 @@ def test_record_filed_under_another_trees_key_is_refused(world: World) -> None:
 
 
 def test_sabotage_key_in_the_record_not_compared(world: World) -> None:
-    mutate(world.mp, g3, "cached_unit", 'rec.get("key") != ukey or ', "")
+    mutate(world.mp, dl, "look_at_unit", 'rec.get("key") == key and ', "")
     r = misfiled_record(world)
     assert r.code == 0 and "library" not in r.units             # the test above would fail
 

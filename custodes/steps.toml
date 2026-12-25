@@ -79,6 +79,7 @@ est_s = 175   # F7 (19 Dec 2026): ledger: last runs 167 to 173 s, 297 s once und
 timeout_s = 600   # A3: ledger max 297.4 s, x2, rounded up to a minute, floor 300 s
 fixtures = "gates/fixtures/g0"
 interpreter = "venv"
+builds = ["lean"]   # the G3 cases ask custodes-decide, which is built with the library
 run_first = true
 
 [[step]]
@@ -420,6 +421,7 @@ est_s = 460   # six parts since v0.1.9.1 (four before): the four parts of smoke 
 # beside the other steps of the lane; a sixth of it
 timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
 interpreter = "venv"
+builds = ["lean"]   # the tests of G3 ask custodes-decide, which is built with the library
 disk_gb = 3   # declared, not measured: the part's pytest tmp folders and its sabotage copies (the whole suite wrote about 3 GB per run on 19 Dec 2026, a quarter of that per part with room)
 
 [[step]]
@@ -433,6 +435,7 @@ est_s = 460   # six parts since v0.1.9.1 (four before): the four parts of smoke 
 # beside the other steps of the lane; a sixth of it
 timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
 interpreter = "venv"
+builds = ["lean"]   # the tests of G3 ask custodes-decide, which is built with the library
 disk_gb = 3   # declared, not measured: the part's pytest tmp folders and its sabotage copies (the whole suite wrote about 3 GB per run on 19 Dec 2026, a quarter of that per part with room)
 
 [[step]]
@@ -446,6 +449,7 @@ est_s = 460   # six parts since v0.1.9.1 (four before): the four parts of smoke 
 # beside the other steps of the lane; a sixth of it
 timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
 interpreter = "venv"
+builds = ["lean"]   # the tests of G3 ask custodes-decide, which is built with the library
 disk_gb = 3   # declared, not measured: the part's pytest tmp folders and its sabotage copies (the whole suite wrote about 3 GB per run on 19 Dec 2026, a quarter of that per part with room)
 
 [[step]]
@@ -459,6 +463,7 @@ est_s = 460   # six parts since v0.1.9.1 (four before): the four parts of smoke 
 # beside the other steps of the lane; a sixth of it
 timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
 interpreter = "venv"
+builds = ["lean"]   # the tests of G3 ask custodes-decide, which is built with the library
 disk_gb = 3   # declared, not measured: the part's pytest tmp folders and its sabotage copies (the whole suite wrote about 3 GB per run on 19 Dec 2026, a quarter of that per part with room)
 
 [[step]]
@@ -472,6 +477,7 @@ est_s = 460   # six parts since v0.1.9.1 (four before): the four parts of smoke 
 # beside the other steps of the lane; a sixth of it
 timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
 interpreter = "venv"
+builds = ["lean"]   # the tests of G3 ask custodes-decide, which is built with the library
 disk_gb = 3   # declared, not measured: the part's pytest tmp folders and its sabotage copies (the whole suite wrote about 3 GB per run on 19 Dec 2026, a quarter of that per part with room)
 
 [[step]]
@@ -485,6 +491,7 @@ est_s = 460   # six parts since v0.1.9.1 (four before): the four parts of smoke 
 # beside the other steps of the lane; a sixth of it
 timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
 interpreter = "venv"
+builds = ["lean"]   # the tests of G3 ask custodes-decide, which is built with the library
 disk_gb = 3   # declared, not measured: the part's pytest tmp folders and its sabotage copies (the whole suite wrote about 3 GB per run on 19 Dec 2026, a quarter of that per part with room)
 
 [[step]]
@@ -502,6 +509,7 @@ est_s = 30   # F2: merging the parts plus the planted fault (tests/test_beartype
 # itself runs in beartype_part1..6
 timeout_s = 1620   # kept: with a part result missing the step runs the whole suite itself (794.3 s x2)
 interpreter = "venv"
+builds = ["lean"]   # the tests of G3 ask custodes-decide, which is built with the library
 # scope: the files the claw decorates (v0.1.8.1 release fix: the list predated waves 1 to 3). The copies in the six
 # G2 heartbeat fixtures left it in v0.1.8.2: tests/test_heartbeats.py runs them through G0 in a lean_kernel test, which
 # this step deselects (pytest_lean runs it). gates/declledger_check.py, python/custodes_cert/declledger.py,
@@ -539,7 +547,7 @@ interpreter = "venv"
 # v0.1.9 step BC: tools/beacon.py, imported by tests/test_beacon.py
 # v0.1.9 step 13b: the three imaging modules of the package, the five tools of tools/imaging, and the two scripts that
 # tests/test_imaging_specs.py imports by module name
-scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/declledger_check.py", "gates/famcheck_check.py", "gates/famscope_check.py", "gates/g1_tokens.py", "gates/g2_axioms.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g7_pins.py", "gates/g8_scope.py", "gates/lean_text.py", "gates/preflight_check.py", "python/check_imaging_specs.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_moderation.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/beacon.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/certhook.py", "python/custodes_cert/certstore.py", "python/custodes_cert/coop.py", "python/custodes_cert/coop_specs.py", "python/custodes_cert/declcert.py", "python/custodes_cert/declledger.py", "python/custodes_cert/declseed.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/heartbeats.py", "python/custodes_cert/iis.py", "python/custodes_cert/iis_specs.py", "python/custodes_cert/imaging.py", "python/custodes_cert/imaging_rules.py", "python/custodes_cert/incidents.py", "python/custodes_cert/keycompat.py", "python/custodes_cert/lakepkgs.py", "python/custodes_cert/launchcheck.py", "python/custodes_cert/leansetup.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/marginal.py", "python/custodes_cert/membudget.py", "python/custodes_cert/moderation.py", "python/custodes_cert/overrides.py", "python/custodes_cert/passledger.py", "python/custodes_cert/preflight.py", "python/custodes_cert/pyenv.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/release_pin.py", "python/custodes_cert/releasegate.py", "python/custodes_cert/reuse.py", "python/custodes_cert/reuseforecast.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/sat.py", "python/custodes_cert/schema.py", "python/custodes_cert/scope_rules.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/smoke.py", "python/custodes_cert/specs.py", "python/custodes_cert/specs_imaging.py", "python/custodes_cert/specs_marginal.py", "python/custodes_cert/specs_moderation.py", "python/custodes_cert/specs_sat.py", "python/custodes_cert/specs_voting.py", "python/custodes_cert/stepreuse.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/custodes_cert/voting.py", "python/custodes_cert/workspace.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "python/gen_imaging_corpus.py", "python/gen_readings.py", "tools/beacon.py", "tools/beartype_step.py", "tools/check_action_pins.py", "tools/doc_stats.py", "tools/drafts.py", "tools/git_maint.py", "tools/errata.py", "tools/header_compare.py", "tools/imaging/gen_slides.py", "tools/imaging/measure.py", "tools/imaging/preflight_imaging.py", "tools/imaging/readers.py", "tools/imaging/run_corpus.py", "tools/key_screen.py", "tools/library_promote.py", "tools/override_ledger.py", "tools/repo_map/repo_map.py", "tools/reuse_forecast.py", "tools/sabotage_tmp.py", "tools/sandbox.py", "tools/sat/rup_lean.py", "tools/selftest_advanced.py", "tools/selftest_sample.py", "tools/typecheck_step.py", "gates/g5_certs.py", "python/check_marginal.py", "tools/audit/conditions_adapter.py", "tools/condition_eval.py", "tools/f0_faults.py", "tools/fault_conditions.py", "python/check_evolution.py", "python/gen_evolution_corpus.py", "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py"], families = ["runtime_types"] }
+scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/declledger_check.py", "gates/famcheck_check.py", "gates/famscope_check.py", "gates/g1_tokens.py", "gates/g2_axioms.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g7_pins.py", "gates/g8_scope.py", "gates/lean_text.py", "gates/preflight_check.py", "python/check_imaging_specs.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_moderation.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/beacon.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/certhook.py", "python/custodes_cert/certstore.py", "python/custodes_cert/coop.py", "python/custodes_cert/coop_specs.py", "python/custodes_cert/decide.py", "python/custodes_cert/declcert.py", "python/custodes_cert/declledger.py", "python/custodes_cert/declseed.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/heartbeats.py", "python/custodes_cert/iis.py", "python/custodes_cert/iis_specs.py", "python/custodes_cert/imaging.py", "python/custodes_cert/imaging_rules.py", "python/custodes_cert/incidents.py", "python/custodes_cert/keycompat.py", "python/custodes_cert/lakepkgs.py", "python/custodes_cert/launchcheck.py", "python/custodes_cert/leansetup.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/marginal.py", "python/custodes_cert/membudget.py", "python/custodes_cert/moderation.py", "python/custodes_cert/overrides.py", "python/custodes_cert/passledger.py", "python/custodes_cert/preflight.py", "python/custodes_cert/pyenv.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/release_pin.py", "python/custodes_cert/releasegate.py", "python/custodes_cert/reuse.py", "python/custodes_cert/reuseforecast.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/sat.py", "python/custodes_cert/schema.py", "python/custodes_cert/scope_rules.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/smoke.py", "python/custodes_cert/specs.py", "python/custodes_cert/specs_imaging.py", "python/custodes_cert/specs_marginal.py", "python/custodes_cert/specs_moderation.py", "python/custodes_cert/specs_sat.py", "python/custodes_cert/specs_voting.py", "python/custodes_cert/stepdecide.py", "python/custodes_cert/stepreuse.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/custodes_cert/voting.py", "python/custodes_cert/workspace.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "python/gen_imaging_corpus.py", "python/gen_readings.py", "tools/beacon.py", "tools/beartype_step.py", "tools/check_action_pins.py", "tools/decide_match.py", "tools/doc_stats.py", "tools/drafts.py", "tools/git_maint.py", "tools/errata.py", "tools/header_compare.py", "tools/imaging/gen_slides.py", "tools/imaging/measure.py", "tools/imaging/preflight_imaging.py", "tools/imaging/readers.py", "tools/imaging/run_corpus.py", "tools/key_screen.py", "tools/library_promote.py", "tools/override_ledger.py", "tools/repo_map/repo_map.py", "tools/reuse_forecast.py", "tools/sabotage_tmp.py", "tools/sandbox.py", "tools/sat/rup_lean.py", "tools/selftest_advanced.py", "tools/selftest_sample.py", "tools/typecheck_step.py", "gates/g5_certs.py", "python/check_marginal.py", "tools/audit/conditions_adapter.py", "tools/condition_eval.py", "tools/f0_faults.py", "tools/fault_conditions.py", "python/check_evolution.py", "python/gen_evolution_corpus.py", "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py"], families = ["runtime_types"] }
 
 # ---- v0.1.8 step 6.3: the proof build in the sandbox (mechanism 2, tools/sandbox.py) ----
 
@@ -547,8 +555,8 @@ scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/declledger_chec
 id = "sandboxbuild"
 group = "Proof checks"
 title = "Proof build in the sandbox"
-description = "Builds the Lean library, custodes-policy and custodes-budget inside the bubblewrap sandbox (no network; the checkout read-only except lean/.lake; secrets of the home folder hidden; 40G memory cap), then compares the tree hash of everything outside lean/.lake with the hash taken before. A failure means the build failed, wrote outside lean/.lake (sandbox escape), or tried to reach the network. The runner's own build hook (builds) is not sandboxed yet; producers run as tools/sandbox.sh --profile producer -- COMMAND."
-command = ["{python}", "tools/sandbox.py", "--root", "{root}", "--profile", "build", "--cwd", "lean", "--mem", "40G", "--", "lake", "build", "Custodes", "custodes-policy", "custodes-budget"]
+description = "Builds the Lean library, custodes-policy, custodes-budget and custodes-decide inside the bubblewrap sandbox (no network; the checkout read-only except lean/.lake; secrets of the home folder hidden; 40G memory cap), then compares the tree hash of everything outside lean/.lake with the hash taken before. A failure means the build failed, wrote outside lean/.lake (sandbox escape), or tried to reach the network. The runner's own build hook (builds) is not sandboxed yet; producers run as tools/sandbox.sh --profile producer -- COMMAND."
+command = ["{python}", "tools/sandbox.py", "--root", "{root}", "--profile", "build", "--cwd", "lean", "--mem", "40G", "--", "lake", "build", "Custodes", "custodes-policy", "custodes-budget", "custodes-decide"]
 needs = ["python", "lean"]
 est_s = 3   # F7 (19 Dec 2026): ledger: 2 s warm; the timeout covers a cold build
 timeout_s = 3600   # ledger max 2.168 s is a warm build (the .lake was current); a cold build in the sandbox is the runner's own build, limit BUILD_TIMEOUT_S = 3600

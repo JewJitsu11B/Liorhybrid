@@ -1,6 +1,7 @@
 import Lean.Data.Json
 import Custodes.Policy.Gate
 import Custodes.Policy.StepReuse
+import Custodes.Policy.StepStatus
 
 /-!
 # `custodes-policy`: the release decision as a program
@@ -30,6 +31,10 @@ Exit status: 0 RELEASE, 1 REFUSE, 2 the report could not be read (no decision; t
 
 `custodes-policy --step-reuse-table` reads nothing and prints the decision of `StepReuse.lean` for every
 combination of its facts, for the comparison with `python/custodes_cert/stepreuse.py` (exit 0).
+
+`custodes-policy --decision-table` reads nothing and prints every decision of `StepStatus.lean` and `StepReuse.lean`
+for every input, each line as `<input> -> <answer>`, in blocks with their number of lines (exit 0). The last line says
+over which bytes a hash of the table is taken.
 -/
 
 open Lean
@@ -98,6 +103,10 @@ def main (args : List String) : IO UInt32 := do
     for line in Custodes.Policy.StepReuse.tableLines do
       IO.println line
     return 0
+  | ["--decision-table"] =>
+    for line in Custodes.Policy.StepStatus.tableLines do
+      IO.println line
+    return 0
   | [path] =>
     try
       Custodes.Policy.Cli.decideFile path
@@ -106,4 +115,5 @@ def main (args : List String) : IO UInt32 := do
       return 2
   | _ =>
     IO.eprintln "usage: custodes-policy REPORT.json | --step-reuse-table"
+    IO.eprintln "       custodes-policy --decision-table"
     return 2

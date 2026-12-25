@@ -46,6 +46,10 @@ machine's control, for example the head committed to git and pushed, or a publis
 
 Named reasons (each refusal starts with one): see the R_* constants.
 
+Which keys, units and path B records count today is decided by `custodes-decide` (lean/CustodesDecide.lean, asked through
+custodes_cert/decide.py). This file reads the facts for it, out of the tables of an opened ledger and off the disk, and
+turns its answers into reasons to read (`plan`, `node_problems`, `look_at_unit`, `pathb_counts`).
+
 Standard library only (plus custodes_cert.sign, which calls ssh-keygen)."""
 from __future__ import annotations
 
@@ -64,7 +68,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-from . import declcert, sign
+from . import decide, declcert, sign
 from .schema import canonical
 
 SCHEMA = "custodes.declledger/1"
@@ -293,7 +297,7 @@ class Ledger:
     pathb: dict[str, tuple[int, str]] = field(default_factory=dict[str, tuple[int, str]])
     notes: list[str] = field(default_factory=list[str])
     seconds: float = 0.0
-    _file_ok: dict[int, str] = field(default_factory=dict[int, str])
+    _file_now: dict[int, str] = field(default_factory=dict[int, str])     # batch seq -> hash of its file today
 
     # -------------------------------------------------------------- lookups (plain table membership)
 
@@ -313,45 +317,15 @@ class Ledger:
         r = self.revoked.get(key)
         return r[1] if r is not None else None
 
-    def batch_problem(self, key: str) -> str | None:
-        """None if the certificate file behind `key` still hashes to what the ledger recorded (hashed once per
-        run), else the named reason."""
-        c = self.certs.get(key)
-        if c is None:
-            return f"{key[:12]} is not in the ledger"
-        b = c[1]
-        if b not in self._file_ok:
-            if b not in self.batches:
-                self._file_ok[b] = f"{R_ALTERED}: cert line for {key[:12]} names line {b}, which is not a batch"
-            else:
-                rel, want = self.batches[b]
-                p = self.store.parent / rel
-                try:
-                    got = sha256_file(p)
-                except OSError as e:
-                    got = f"unreadable ({e})"
-                self._file_ok[b] = "" if got == want else (
-                    f"{R_CERT}: {rel} hashes to {got[:12]}, the ledger recorded {want[:12]}")
-        return self._file_ok[b] or None
-
-    def reuse_problem(self, key: str) -> str | None:
-        """None if the check behind node key `key` counts today, by what the ledger holds of the key itself: certified,
-        not revoked, its certificate file intact; else why not. What `plan` asks of a key beside its dependencies, for
-        those who use keys without a plan: a unit reused whole and the last look of a release."""
-        if key not in self.certs:
-            return "not certified"
-        r = self.revoked_reason(key)
-        return f"revoked ({r})" if r is not None else self.batch_problem(key)
-
-    def unit_alive(self, key: str) -> tuple[int, str, str] | None:
-        u = self.units.get(key)
-        if u is None or self.revoked_reason(key) is not None:
-            return None
-        return u
-
-    def pathb_alive(self, key: str) -> bool:
-        p = self.pathb.get(key)
-        return p is not None and self.revoked_reason(key) is None
+    def file_now(self, seq: int) -> str:
+        """The sha256 of the certificate file of batch `seq` as it is on disk (hashed once per run), or why there is
+        none."""
+        if seq not in self._file_now:
+            try:
+                self._file_now[seq] = sha256_file(self.store.parent / self.batches[seq][0])
+            except OSError as e:
+                self._file_now[seq] = f"unreadable ({e})"
+        return self._file_now[seq]
 
 
 def _lines(p: Path) -> list[bytes]:
@@ -548,51 +522,170 @@ def append(store: Path, checkout: Path, keys_root: Path, entries: Sequence[Json]
         return head
 
 
-# ---------------------------------------------------------------------------------------- reuse plan
+# ------------------------------------------------------------------- what counts today, asked of custodes-decide
+
+def key_lines(lg: Ledger, node_deps: Mapping[str, Iterable[str]]) -> list[str]:
+    """The facts about node keys: an F line for each certificate file behind one of them, then an N line for each key, in
+    the order given (dependencies first; declcert.compute_keys's order)."""
+    batches = sorted({lg.certs[k][1] for k in node_deps if k in lg.certs} & lg.batches.keys())
+    file_at = {b: i for i, b in enumerate(batches)}
+    at = {k: i for i, k in enumerate(node_deps)}
+    out = [f"F {decide.sha(lg.batches[b][1])} {decide.sha(lg.file_now(b))}" for b in batches]
+    for k, deps in node_deps.items():
+        seq, batch = lg.certs.get(k, (None, None))
+        file = file_at.get(batch) if batch is not None else None
+        places = [at.get(d, len(at)) for d in _others(k, deps)]     # past the end: a key that is not in the list
+        out.append(f"N {decide.opt(seq)} {decide.flag(k in lg.revoked)} {decide.opt(file)} {decide.counted(places)}")
+    return out
+
+
+def _others(key: str, deps: Iterable[str]) -> list[str]:
+    return sorted(d for d in deps if d != key)
+
+
+def module_line(lg: Ledger, key: str, module: str) -> str:
+    """The facts about the path B record of `module` under `key`."""
+    p = lg.pathb.get(key)
+    return f"M {decide.opt(p and p[0])} {decide.flag(key in lg.revoked)} {module}"
+
 
 @dataclass
 class Plan:
-    """Which node keys of one closure are reused (alive, with every dependency reusable, in order, certificate
-    file intact) and which must be checked in full, with the reason per miss."""
+    """Which node keys of one closure are used again, and which must be checked in full, with the reason per miss."""
     hits: set[str] = field(default_factory=set[str])
     misses: dict[str, str] = field(default_factory=dict[str, str])
     findings: list[str] = field(default_factory=list[str])
+    withheld: int = 0                                   # keys a cold release does not use, for no other reason
+    facts: list[str] = field(default_factory=list[str])     # the lines the answer is about (key_lines)
 
 
-def plan(lg: Ledger, node_deps: Mapping[str, Iterable[str]]) -> Plan:
-    """`node_deps`: every node key of the closure and the keys of its direct dependencies, in dependency order
-    (dependencies first; declcert.compute_keys's order). Revocation propagates: a node with a dependency that is
-    not reusable is not reusable either."""
-    p = Plan()
-    for k, deps in node_deps.items():
-        ds = [d for d in deps if d != k]
-        why: str | None = None
-        if k not in lg.certs:
-            why = "not certified"
-        elif (r := lg.revoked_reason(k)) is not None:
-            why = f"revoked ({r})"
-        elif (bad := next((d for d in ds if d not in p.hits), None)) is not None:
-            m = p.misses.get(bad)
-            if m is None:           # absent, or later in the list: nothing has shown it to be reusable
-                why = f"{R_ORDER}: dependency {bad[:12]} is not listed before it"
-            elif m == "not certified" and bad not in lg.certs:
-                why = f"{R_ORDER}: dependency {bad[:12]} was never certified"
-            else:
-                why = f"dependency {bad[:12]} is not reusable ({m})"
-        elif (late := next((d for d in ds if lg.cert_seq(d) > lg.cert_seq(k)), None)) is not None:
-            why = f"{R_ORDER}: dependency {late[:12]} is certified on line {lg.cert_seq(late)}, after line " \
-                  f"{lg.cert_seq(k)}"
-        else:
-            prob = lg.batch_problem(k)
-            if prob is not None:
-                why = prob
-                if prob not in p.findings:
-                    p.findings.append(prob)
-        if why is None:
+def plan(lg: Ledger, node_deps: Mapping[str, Iterable[str]], release: bool = False, cold: bool = False) -> Plan:
+    """Asks which keys of a closure are used again. `node_deps`: every node key and the keys of its direct dependencies,
+    in dependency order. The rules are `Reuse.plan` and `ReleaseReuse.narrow` in lean/Custodes/Policy."""
+    facts = key_lines(lg, node_deps)
+    return _told(lg, node_deps, decide.ask("plan", facts, release, cold).words["N"], facts)
+
+
+def node_problems(lg: Ledger, keys: Iterable[str]) -> tuple[dict[str, str], bool]:
+    """Asks whether the checks behind node keys count today by what the ledger holds of each key itself (certified, not
+    revoked, certificate file intact), for those who use keys without a plan: the reason for each that does not, and
+    whether all of them stand (never so for no key at all)."""
+    alone = {k: list[str]() for k in keys}
+    facts = key_lines(lg, alone)
+    a = decide.ask("keys", facts)
+    return _told(lg, alone, a.words["N"], facts).misses, a.yes("keys")
+
+
+def _told(lg: Ledger, node_deps: Mapping[str, Iterable[str]], words: list[str], facts: list[str]) -> Plan:
+    """The answers for the keys, with reasons to read."""
+    p = Plan(facts=facts)
+    keys = list(node_deps)
+    if len(words) != len(keys):
+        raise decide.DecideError(f"did not give as many answers as there are keys ({len(words)} for {len(keys)})")
+    for k, w in zip(keys, words, strict=True):
+        word, _, at = w.partition(" ")
+        if word == "hit":
+            if at != str(lg.cert_seq(k)):
+                raise decide.DecideError(f"answers for other keys: line {at} does not certify {k[:12]}")
             p.hits.add(k)
+        elif word == "withheld":
+            p.withheld += 1
         else:
-            p.misses[k] = why
+            p.misses[k] = _reason(lg, p, keys, k, _others(k, node_deps[k]), word, at)
+            if word == "file" and p.misses[k] not in p.findings:
+                p.findings.append(p.misses[k])
     return p
+
+
+def _reason(lg: Ledger, p: Plan, keys: list[str], k: str, deps: list[str], word: str, at: str) -> str:
+    """One answer other than "used again", in words. `at`: the place of the dependency it names."""
+    if word == "not-certified":
+        return "not certified"
+    if word == "revoked":
+        return f"revoked ({lg.revoked_reason(k)})"
+    if word == "file":
+        b = lg.certs[k][1]
+        if b not in lg.batches:
+            return f"{R_ALTERED}: cert line for {k[:12]} names line {b}, which is not a batch"
+        rel, want = lg.batches[b]
+        return f"{R_CERT}: {rel} hashes to {lg.file_now(b)[:12]}, the ledger recorded {want[:12]}"
+    i = int(at)
+    listed = set(keys) if i >= len(keys) else set[str]()
+    d = keys[i] if i < len(keys) else next((x for x in deps if x not in listed), "?")
+    if word == "not-listed":
+        return f"{R_ORDER}: dependency {d[:12]} is not listed before it"
+    if word == "late":
+        return f"{R_ORDER}: dependency {d[:12]} is certified on line {lg.cert_seq(d)}, after line {lg.cert_seq(k)}"
+    m = p.misses[d]
+    return f"{R_ORDER}: dependency {d[:12]} was never certified" if m == "not certified" else \
+        f"dependency {d[:12]} is not reusable ({m})"
+
+
+@dataclass
+class UnitLook:
+    """What the ledger holds of one unit: its record if that counts, whether the unit is used again as a whole, whether its
+    cached export may be used, the word for each module, and what stands against it."""
+    record: Json | None
+    whole: bool
+    cached: bool
+    modules: list[str]
+    why: str = ""                       # why there is no record that counts
+    broken: bool = False                # `why` is a finding
+    dead: dict[str, str] = field(default_factory=dict[str, str])      # node keys of the record that do not count
+
+    @property
+    def nodes(self) -> list[str]:
+        return [str(k) for k in cast(list[object], (self.record or {}).get("node_keys", []))]
+
+
+CACHED = ("x.ndjson", "x.roots", "x.roots.skipped", "x.digest")      # the files of a cached export
+
+
+def look_at_unit(lg: Ledger, store: Path, key: str, modules: Sequence[str] = (), release: bool = False,
+                 cold: bool = False) -> UnitLook | None:
+    """Reads the unit record under `key` and asks what it is good for. None if the ledger has no such record. `modules`:
+    their facts (`module_line`)."""
+    u = lg.units.get(key)
+    if u is None:
+        return None
+    seq, rel, want = u
+    rec: Json = {}
+    now, why = "", ""
+    try:
+        raw = (store / rel).read_bytes()
+        now = sha256_bytes(raw)
+        parsed: object = json.loads(raw)
+        rec = cast(Json, parsed) if isinstance(parsed, dict) else {}
+    except OSError as e:
+        why = f"unit record {rel} unreadable ({e})"
+    except ValueError:
+        pass                                            # malformed, below
+    files, nodes = rec.get("files"), rec.get("node_keys")
+    good = rec.get("key") == key and isinstance(nodes, list) and isinstance(rec.get("decls"), int) and isinstance(files, dict)
+    keys = {str(k): list[str]() for k in cast(list[object], nodes)} if good else {}
+    held = cast(Json, files) if good else {}
+    facts = key_lines(lg, keys)
+    cdir = store / "exports" / key
+    cached = [f"X {decide.sha(held.get(nm))} {decide.sha(sha256_file(cdir / nm)) if (cdir / nm).is_file() else '-'}"
+              for nm in CACHED]
+    a = decide.ask("unit", [*facts, f"U {seq} {decide.flag(key in lg.revoked)} {decide.sha(want)} {decide.sha(now)}",
+                            *cached, *modules], release, cold)
+    mods = a.words["M"]
+    if a.yes("record") and good:
+        return UnitLook(rec, a.yes("unit"), a.yes("cached"), mods,
+                        dead=_told(lg, keys, a.words["N"], facts).misses)
+    reason = lg.revoked_reason(key)
+    if a.yes("record"):
+        return UnitLook(None, False, False, mods, f"unit record {rel} is malformed", True)
+    if a.said["record"] == "altered" or (reason is None and not why):        # an empty reason revokes too
+        return UnitLook(None, False, False, mods, f"{R_CERT}: unit record {rel} hashes to {now[:12]}, the ledger recorded "
+                                                  f"{want[:12]}", True)
+    return UnitLook(None, False, False, mods, f"revoked ({reason})" if reason is not None else why)
+
+
+def pathb_counts(lg: Ledger, key: str, module: str) -> bool:
+    """Asks whether the path B record under `key` counts."""
+    return decide.ask("pathb", [module_line(lg, key, module)]).words["M"] == ["reused"]
 
 
 # ------------------------------------------------------------------------------------------------ CLI

@@ -1,6 +1,6 @@
 """Verdict reuse (v0.1.8 step 5.7), as a gate G0 can test: the real store and key functions
 (python/custodes_cert/reuse.py: reuse_key, lookup, record, stage_key; gates/common.py: audit_receipt_lookup;
-gates/g3_replay.py: kernel_copy, copy_unchanged) on one planted attack.
+gates/g3_replay.py: kernel_copy, judge_kernels) on one planted attack.
 
 Usage: python3 gates/reuse_check.py --case CASE/case.toml
 
@@ -148,7 +148,10 @@ def s_copy_changed(rep: Report, w: World) -> None:      # A26: the export change
     copy, sha = g3_replay.kernel_copy(export, work)
     os.chmod(copy, 0o644)
     copy.write_bytes(BASE["export"] + b"{\"thm\": \"injected\"}\n")
-    g3_replay.copy_unchanged(copy, sha, "fixture", rep)
+    def said(text: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess([], 0, text, "")
+    g3_replay.judge_kernels("fixture", rep, g3_replay.POLICY_LINES, said("Lean default kernel accepts the solution"),
+                            said("Checked 1 declarations with no typechecker errors"), 1, copy, sha)
     if not rep.findings:
         rep.reused.append("fixture")
 

@@ -57,7 +57,7 @@ A shell loop stops at the first failure only with `set -e` (the GitHub default f
 
 | crate | role | trusted? |
 |---|---|---|
-| `custodes-core` | exact ℚ and ℚ(i), matrices, groups, SU(n), nerves, cocycles, holonomy | no: proposes |
+| `custodes-core` | exact ℚ and ℚ(i), matrices, groups, SU(n), nerves, cocycles, holonomy; the runner's step decisions (`decide.rs`), compared with Lean for every input by `tools/decide_match.py` | no: proposes |
 | `custodes-cert` | the `custodes.cert/1` format; byte-identical canonical JSON and sha256 to the Python producer | no: structure only |
 | `custodes-check` | `Candidate<T>` → `Certified<T>`; only `LeanKernel` can mint `Certified`, enforced by the type system | the Lean kernel decides |
 | `custodes-cli` | the `custodiet` binary (alias `custodes`) | driver |

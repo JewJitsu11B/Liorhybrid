@@ -15,9 +15,9 @@ packages by content, ledger head) and is saved to $CUSTODES_REUSE_FORECAST (defa
 ~/.cache/custodes/forecast/latest.json) unless --no-save; a run that starts on another context reports it STALE.
 
 Without --release it describes a default (non-release) run. With --release it describes a warm release (the
-default, A30 as amended 19 December 2026) with the run's own predicates: a G3 unit or path B record counts only
-under g3_replay.release_covered (verified head, chain, checkpoints, alive key), a key-compat acceptance counts as in
-any run, and the self-test takes the same rule as any run. With --release --cold it describes the cold release
+default, A30 as amended 19 December 2026) with the run's own predicates: a G3 unit or path B record counts under the
+rules of any run (verified head, chain, checkpoints, alive key; custodes-decide says so), as does a key-compat
+acceptance, and the self-test takes the same rule as any run. With --release --cold it describes the cold release
 (v0.2): CUSTODES_COLD=1 and CUSTODES_G3_RELEASE_COLD=1, nothing is reused. --audits adds the G2 audit of every
 target with a [lean] section: its key computed by gates/common.audit_inputs exactly as run_audit does, and whether
 a receipt under it verifies (read only; an invalid signature is reported, never a miss).
@@ -77,7 +77,7 @@ def g3_rows(c: keycompat.G3Compat, target: Path) -> list[Row]:
         texts = [p.read_text(encoding="utf-8") for p in files]
         srcs = {g3.content_module("G3File", s): s for s in texts}
         pathb("standalone files", host, sorted(srcs), srcs)
-        direct = [k for k in c.lg.units if c.lg.unit_alive(k) is not None]
+        direct = c.lg.units.keys() - c.lg.revoked.keys()
         reason = ("batch composition needs compiling (not done); no code version is eligible for compat "
                   f"({len(c.versions)} committed versions, none with today's checking code)"
                   if not c.eligible else "batch composition needs compiling (not done): decided at run time")
@@ -107,24 +107,17 @@ def g3_rows(c: keycompat.G3Compat, target: Path) -> list[Row]:
 
 MODE = "default (non-release) run"
 MODE_RELEASE = ("warm release (the default, A30 as amended 19 December 2026): G3 records count under "
-                "g3_replay.release_covered, key-compat acceptances count, unit reuse receipts are not consulted "
+                "the rules of any run, key-compat acceptances count, unit reuse receipts are not consulted "
                 "inside G3 (replay keeps a release cold at unit level: a keyed line), the self-test takes the same "
                 "rule as any run")
 MODE_COLD = "cold release (--release --cold, v0.2): CUSTODES_COLD=1 and CUSTODES_G3_RELEASE_COLD=1; nothing reused"
 
 
-def release_rows(rows: list[Row], lg: declledger.Ledger, cold: bool) -> list[Row]:
-    """The G3 rows as a release run decides them: in a cold release nothing is reused; in a warm one a record the
-    default run would reuse counts only under release_covered, the predicate replay applies (item 8e)."""
-    out: list[Row] = []
-    for r in rows:
-        r = dict(r)
-        if cold:
-            r["status"], r["reason"] = keycompat.RECOMPUTE, "cold release (--cold): nothing is reused"
-        elif r["status"] == keycompat.REUSED and r.get("key") and not g3.release_covered(lg, str(r["key"])):
-            r["status"], r["reason"] = keycompat.RECOMPUTE, f"release: not covered (release_covered): {r['reason']}"
-        out.append(r)
-    return out
+def release_rows(rows: list[Row], cold: bool) -> list[Row]:
+    """The rows as a release run decides them. A warm one uses what any run uses (item 8e); a cold one nothing, for every
+    kind of record: `ReleaseReuse.narrow` for keys, `Reuse.unitReusable` and `Kernels.isStale` for units and modules."""
+    return [r | {"status": keycompat.RECOMPUTE, "reason": "cold release (--cold): nothing is reused"} if cold else dict(r)
+            for r in rows]
 
 
 def audit_rows(root: Path) -> list[Row]:
@@ -223,10 +216,10 @@ def main(argv: list[str] | None = None) -> int:
             continue
         rows += g3_rows(c, tf)
     if a.release:
-        rows = release_rows(rows, lg, a.cold)
+        rows = release_rows(rows, a.cold)
     if not a.no_selftest:
         row = selftest_row(root)
-        rows += release_rows([row], lg, True) if a.release and a.cold else [row]
+        rows += release_rows([row], True) if a.release and a.cold else [row]
     if a.audits:
         rows += audit_rows(root)
     pk = ss.package_contents(ss.locked_names(root))

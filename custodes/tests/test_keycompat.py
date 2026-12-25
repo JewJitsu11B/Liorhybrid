@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import CUSTODES, GATES  # noqa: E402
 from gates.common import Report  # noqa: E402
-from custodes_cert import declledger as dl, keycompat as kc, passledger, sign  # noqa: E402
+from custodes_cert import decide, declledger as dl, keycompat as kc, passledger, sign  # noqa: E402
 from tools import selftest_sample as ss  # noqa: E402
 from tools import key_screen as ks  # noqa: E402
 
@@ -99,7 +99,7 @@ class World:
         cdir = self.store / "exports" / old
         cdir.mkdir(parents=True)
         files: dict[str, str] = {}
-        for nm in kc.CACHED:
+        for nm in dl.CACHED:
             (cdir / nm).write_text(f"{nm} content\n", encoding="utf-8")
             files[nm] = dl.sha256_file(cdir / nm)
         rec = {"schema": dl.UNIT_SCHEMA, "unit": "library", "key": old, "node_keys": self.nodes, "decls": 3,
@@ -173,7 +173,7 @@ def test_valid_record_is_reused_and_release_lookup_hits(tmp_path: Path, monkeypa
     for name in ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger"):
         monkeypatch.setattr(g3, name, getattr(g3, name))
     monkeypatch.setattr(g3, "_keycompat_installed", False, raising=False)
-    lrun = SimpleNamespace(lg=c.lg, store=w.store)
+    lrun = SimpleNamespace(lg=c.lg, store=w.store, release=True)
     def fake_open(rep: object, root: Path) -> object:
         return lrun
 
@@ -188,12 +188,13 @@ def test_valid_record_is_reused_and_release_lookup_hits(tmp_path: Path, monkeypa
     rep = Report("G3")
     assert cast(object, g3.open_ledger_run(rep, w.root)) is lrun
     new = g3.unit_key("library", w.host, MODS, {})
-    assert new != old and g3.release_covered(c.lg, new)
-    rec, ok = g3.cached_unit(cast(g3.LedgerRun, lrun), new, "library", rep)
-    assert ok and isinstance(rec, dict) and rec["key"] == old
+    assert new != old and new in c.lg.units
+    look = g3.cached_unit(cast(g3.LedgerRun, lrun), new, "library", rep)
+    assert look is not None and look.whole and look.record is not None and look.record["key"] == old
     assert any("reused (compat: old-scheme record" in n for n in rep.notes)
     bkeys = g3.pathb_keys(w.host, MODS, {})
-    assert all(g3.release_covered(c.lg, k) for k in bkeys.values())
+    assert decide.ask("pathb", [dl.module_line(c.lg, k, m) for m, k in bkeys.items()], True,
+                      g3.release_cold()).words["M"] == ["reused"] * len(MODS)
     assert snapshot(w.store) == before                    # nothing written: no line, no record, no export
     assert w.open().head == dl.open_ledger(w.store, w.root, dl.checkpoints(w.store, w.root)).head
 
@@ -222,10 +223,10 @@ def admits(lrun: g3.LedgerRun, w: World, rep: Report) -> bool:
     """Whether the run reuses the unit record and every path B module (cached_unit hit, keys alive)."""
     g3.open_ledger_run(rep, w.root)
     ukey = g3.unit_key("library", w.host, MODS, {})
-    rec, ok = g3.cached_unit(lrun, ukey, "library", rep)
+    look = g3.cached_unit(lrun, ukey, "library", rep)
     lg = lrun.lg
     bkeys = g3.pathb_keys(w.host, MODS, {})
-    return rec is not None and ok and all(lg.pathb_alive(k) for k in bkeys.values())
+    return look is not None and look.whole and all(dl.pathb_counts(lg, k, m) for m, k in bkeys.items())
 
 
 @needs_ssh
@@ -238,9 +239,11 @@ def test_wrapper_rule_admits_only_its_code_pair_and_never_in_a_cold_release(tmp_
     nothing (every way a result is refused: tests/test_hotfix_acceptance.py)."""
     monkeypatch.delenv(g3.RELEASE_COLD_ENV, raising=False)
     w, c, old = setup(tmp_path, monkeypatch, same_code=False)
-    for name in ("declcert.py", "declledger.py"):           # a checkout with the same code and a signer of its own
-        (w.root / "python" / "custodes_cert").mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(CUSTODES / "python" / "custodes_cert" / name, w.root / "python" / "custodes_cert" / name)
+    # a checkout with the same code and a signer of its own
+    for rel in (*(f"python/custodes_cert/{n}" for n in ("declcert.py", "declledger.py", "decide.py")),
+                *(f"lean/{n}" for n in decide.KEYED)):
+        (w.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(CUSTODES / rel, w.root / rel)
     monkeypatch.setattr(g3, "CUSTODES", w.root)
     keygen(tmp_path / "k" / "results")
     with open(w.root / "keys" / "allowed_signers", "a", encoding="utf-8") as fh:
@@ -277,7 +280,7 @@ def test_wrapper_rule_admits_only_its_code_pair_and_never_in_a_cold_release(tmp_
 def test_record_whose_checking_code_changed_is_not_reused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     w, c, _ = setup(tmp_path, monkeypatch, same_code=False)
     assert_refuses_changed_code(c, w)
-    assert not g3.release_covered(c.lg, g3.unit_key("library", w.host, MODS, {}))
+    assert dl.look_at_unit(c.lg, w.store, g3.unit_key("library", w.host, MODS, {})) is None
 
 
 @needs_ssh
@@ -317,6 +320,20 @@ def test_revoked_record_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     c = compat(w, w.open())
     o = kc.classify_unit(c, "library", g3.unit_key("library", w.host, MODS, {}), c.unit_doc(w.host, MODS, {}))
     assert o.status == kc.RECOMPUTE and "revoked" in o.reason
+
+
+@needs_ssh
+def test_revoked_path_b_record_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the module whose old-scheme path B record is revoked is replayed again."""
+    w, c, _ = setup(tmp_path, monkeypatch)
+    docs = c.pathb_docs(w.host, MODS, {})
+    keys = g3.pathb_keys(w.host, MODS, {})
+    assert {kc.classify_pathb(c, m, keys[m], docs[m], m).status for m in MODS} == {kc.COMPAT}
+    w.append([{"op": "revoke", "key": kc.key_of(docs["Lib.A"], OLD_CODE), "reason": "test"}])
+    c = compat(w, w.open())
+    said = {m: kc.classify_pathb(c, m, keys[m], docs[m], m) for m in MODS}
+    assert said["Lib"].status == kc.COMPAT
+    assert said["Lib.A"].status == kc.RECOMPUTE and said["Lib.A"].hit is None and "revoked" in said["Lib.A"].reason
 
 
 @needs_ssh

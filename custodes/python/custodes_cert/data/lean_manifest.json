@@ -2,7 +2,7 @@
  "schema": "custodes.leanmanifest/1",
  "toolchain": "leanprover/lean4:v4.35.0",
  "files": {
-  "lean/Custodes.lean": "1756b9910b08a4081ac76292878a8ab67ee93fa6b08faeda678214fe8ed7c1e3",
+  "lean/Custodes.lean": "a6b39969c0032c4a79efba584a23896f0402bea3cac538983a9701b817fed856",
   "lean/Custodes/Algebra/BoostFlow.lean": "1f6290fcad9b0c5c8ab19a81a6c8820c07857d9ea4d8a50d14989e5f3053d1e2",
   "lean/Custodes/Algebra/Cl3.lean": "ed73cc95018cd516125434195ea778032177a081858e3ff635e8c6d0009506ed",
   "lean/Custodes/Algebra/Gluing.lean": "c6e31c89ecf138704703001a8cfb44a1d45f0e8fffc7c851894f1de935b62c3c",
@@ -78,8 +78,12 @@
   "lean/Custodes/Optimization/ShortestPath.lean": "4fc7069162af001624be49560b6dc3d72d8f09198c8b2832a211bd7bc7fb14ad",
   "lean/Custodes/Policy/Budget.lean": "edceac9bb7302f76bc669c94ce7967475a199c08bf72d9aff28ff3805b7118c6",
   "lean/Custodes/Policy/Gate.lean": "dd410b850ec55bdf234c440fcd9ad4702503bcf407103a4eacf598abc89f91a7",
-  "lean/Custodes/Policy/Main.lean": "cf2a43a441aba3d635f7cb5e94613881a43b7a8a97ae7784c703f167eca25d1c",
+  "lean/Custodes/Policy/Kernels.lean": "971f6b11c69ecd41592216c8dd36fcfeafc580740f43764497ab10fbcea178ac",
+  "lean/Custodes/Policy/Main.lean": "bdcbde3ccb9af00fa53a6f3de89e7c67dcdd03193b4d79919d808589a333d944",
+  "lean/Custodes/Policy/ReleaseReuse.lean": "ec6dd3e56547d3779afda197a44aae9093b656a06bb697a053133d1771a22c07",
+  "lean/Custodes/Policy/Reuse.lean": "cd5a1b4450928c826befd1eb9e4ab1bb109aa8daa0aa667199aa4d19cdc0a1fe",
   "lean/Custodes/Policy/StepReuse.lean": "1ad57ded4f30b18c54485c5a8f0edd32cf5f646835dafcbb6570ae798f74f30c",
+  "lean/Custodes/Policy/StepStatus.lean": "4221f3bf160e78eaf447a7953e75df93c8acfadf3d6df0a8e45b8ec10ed6b6cb",
   "lean/Custodes/Scalar/QI.lean": "6b82bd2ab7a5d4005797078cfd5feffe4d764d5c736752e8a867f06c9e106365",
   "lean/Custodes/Semiotics/Histories.lean": "16f0e3cc9ddcb8be29c90d6a06f95d3bd078b160e9d931385a5c9758f1e1d704",
   "lean/Custodes/Semiotics/Readings.lean": "ec27e627d06f09b005b6abc192d9b8436d9fcd0b92865cef49c2bc7c56dec7e4",
@@ -113,8 +117,9 @@
   "lean/Custodes/Topology/OpenStar.lean": "2eaf4210c5e9d3d590e88b99380c1d75d3a612648c763b979a44cee8baea9950",
   "lean/Custodes/Witnesses.lean": "5da90ad2f5ca771a45921367af90514365730f882bcb61b10de30eadadb4b8d8",
   "lean/CustodesBudget.lean": "569fbfba58dca5b248a43c3f5baf372e6f27ea6b69ef4652015e98f7e2e74759",
+  "lean/CustodesDecide.lean": "46e4b1d0b3dbac950f92c56f3392d88e7fba262d71261a961464a6826b785ff4",
   "lean/lake-manifest.json": "cfeca53e16ea2433d3a427c9bc711fd757e3973bf6fed3256f9d005549e0328b",
-  "lean/lakefile.toml": "50cbebdb8bf845b9efaac6b7f73190042442b4c82c93778dc1db72a0c423ac44",
+  "lean/lakefile.toml": "debf57815b0b0af367c22f6d0f9026551af01d460e17b736556a5d1e0cdfebe9",
   "lean/lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c"
  }
 }

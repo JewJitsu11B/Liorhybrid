@@ -4,10 +4,11 @@ fix the compatibility").
 When a reuse key changes its definition, the records written under the old definition are still in the ledger. A
 lookup that misses under the new key may accept such a record, read-only, under one rule:
 
-  (a) the ledger verified when it was opened, exactly as gates/g3_replay.py `release_covered` demands (signed head
+  (a) the ledger verified when it was opened, exactly as gates/g3_replay.py demands (signed head
       against keys/allowed_signers with keys/revoked, hash chain, checkpoints), and the record is alive: its key is
       not revoked, its record file hashes to the ledger entry, every node key it names is alive with its certificate
-      file intact and its cached export files hash to the record;
+      file intact and its cached export files hash to the record (`custodes-decide` says so: declledger.look_at_unit,
+      declledger.pathb_counts; this module only asks);
   (b) every input of the new key is provably identical to the record's inputs. The old key is recomputed from
       today's inputs under the old definition; only a record whose key equals it is considered, so (sha256
       preimage) its modules, emitted sources, .olean content and policy are today's. The one input the two
@@ -33,7 +34,7 @@ on v0.2.") classifies like any run, since an acceptance proves the inputs identi
 
 RULES names the old-to-new rules this module understands; a key change recorded in the golden file may cite one.
 
-Standard library only (plus custodes_cert.declledger, passledger, sign, certbatch; git for the code versions)."""
+Standard library only (plus custodes_cert.decide, declledger, passledger, sign, certbatch; git for the code versions)."""
 from __future__ import annotations
 
 import ast
@@ -43,12 +44,12 @@ import os
 import subprocess
 import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
 from typing import cast
 
-from . import certbatch, declledger, passledger, sign
+from . import certbatch, decide, declledger, passledger, sign
 
 Json = dict[str, object]
 
@@ -127,7 +128,6 @@ UNIT_SCHEMA = "custodes.declledger-unitkey/3"
 PATHB_SCHEMA = "custodes.declledger-pathb/3"
 MAX_COMMITS = 2000
 RELEASE_COLD_ENV = "CUSTODES_G3_RELEASE_COLD"   # g3_replay.RELEASE_COLD_ENV: "1" is a cold release (v0.2)
-CACHED = ("x.ndjson", "x.roots", "x.roots.skipped", "x.digest")
 
 
 def compat_label(old_key: str) -> str:
@@ -162,7 +162,8 @@ def keyed_code_paths(gates: Path, custodes: Path, ledger_code: Sequence[str]) ->
     """The files g3_replay._code_hash reads, in its order."""
     return [gates / n for n in ledger_code] + sorted(
         p for p in (gates / "replay").iterdir() if p.is_file() and p.suffix in (".lean", ".toml", ".py")) + [
-        custodes / "python" / "custodes_cert" / n for n in ("declcert.py", "declledger.py")]
+        custodes / "python" / "custodes_cert" / n for n in ("declcert.py", "declledger.py", "decide.py")] + [
+        custodes / "lean" / n for n in decide.KEYED]
 
 
 def bytes_code_hash(files: Sequence[tuple[str, bytes]]) -> str:
@@ -243,7 +244,8 @@ def code_versions(custodes: Path, current: Sequence[tuple[str, bytes]], digest: 
     custodes = top                                  # every path below is relative to the repository's top
     paths = [f"{prefix}gates/g3_replay.py", f"{prefix}gates/common.py", f"{prefix}gates/replay",
              f"{prefix}python/custodes_cert/declcert.py", f"{prefix}python/custodes_cert/declledger.py"]
-    commits = _git(custodes, "rev-list", f"--max-count={MAX_COMMITS}", "--all", "--", *paths).decode().split()
+    later = [f"{prefix}python/custodes_cert/decide.py", *(f"{prefix}lean/{n}" for n in decide.KEYED)]    # since v0.1.9.1
+    commits = _git(custodes, "rev-list", f"--max-count={MAX_COMMITS}", "--all", "--", *paths, *later).decode().split()
     now_hash = ast_code_hash(current, digest, exempt)
     now = dict(current)
     out: list[CodeVersion] = []
@@ -252,10 +254,10 @@ def code_versions(custodes: Path, current: Sequence[tuple[str, bytes]], digest: 
         ls = _git(custodes, "ls-tree", "--name-only", c, f"{prefix}gates/replay/").decode().split()
         rep = sorted(p for p in ls if Path(p).suffix in (".lean", ".toml", ".py"))
         rels = [paths[0], paths[1], *rep, paths[3], paths[4]]
-        blobs = _cat(custodes, [f"{c}:{p}" for p in rels])
-        if any(b is None for b in blobs):
+        blobs = _cat(custodes, [f"{c}:{p}" for p in (*rels, *later)])
+        if any(b is None for b in blobs[:len(rels)]):
             continue                                  # the keyed file set did not exist yet in this form
-        files = [(Path(p).name, cast(bytes, b)) for p, b in zip(rels, blobs)]
+        files = [(Path(p).name, b) for p, b in zip((*rels, *later), blobs, strict=True) if b is not None]
         old = bytes_code_hash(files)
         if old in seen:
             continue
@@ -386,35 +388,15 @@ class G3Compat:
     # rule (a) on one old-scheme record
 
     def unit_problem(self, old: str) -> str | None:
-        """None if the unit record under `old` is alive and intact, else why not."""
-        u = self.lg.unit_alive(old)
+        """None if the unit record under `old` is alive and intact, its cached export included, else why not."""
+        u = declledger.look_at_unit(self.lg, self.store, old)
         if u is None:
-            return "revoked" if old in self.lg.units else "not in the ledger"
-        _, rel, want = u
-        try:
-            raw = (self.store / rel).read_bytes()
-        except OSError as e:
-            return f"record {rel} unreadable ({e})"
-        if _sha(raw) != want:
-            return f"{declledger.R_CERT}: record {rel} does not hash to the ledger entry"
-        try:
-            rec = cast(Json, json.loads(raw))
-        except ValueError:
-            return f"record {rel} is not JSON"
-        nodes, files = rec.get("node_keys"), rec.get("files")
-        if rec.get("key") != old or not isinstance(nodes, list) or not isinstance(rec.get("decls"), int) \
-                or not isinstance(files, dict):
-            return f"record {rel} is malformed"
-        dead = [why for k in cast(list[object], nodes) if (why := self.lg.reuse_problem(str(k))) is not None]
-        if dead:
-            return f"{len(dead)} node key(s) of the record do not count: {dead[0]}"
-        fl = cast(dict[str, object], files)
-        cdir = self.store / "exports" / old
-        for nm in CACHED:
-            p = cdir / nm
-            if not p.is_file() or declledger.sha256_file(p) != fl.get(nm):
-                return f"cached export file {nm} missing or not the recorded one"
-        return None
+            return "not in the ledger"
+        if u.record is None:
+            return u.why
+        if not u.whole:
+            return f"{len(u.dead)} node key(s) of the record do not count: {next(iter(u.dead.values()), 'it names none')}"
+        return None if u.cached else "a cached export file is missing or not the recorded one"
 
     def find_unit(self, doc: Mapping[str, object], versions: Iterable[CodeVersion] | None = None
                   ) -> tuple[Hit | None, list[tuple[CodeVersion, str, str]]]:
@@ -449,7 +431,7 @@ class G3Compat:
                 continue
             if v.commit not in elig:
                 refused.append((v, old, "checking code differs: " + ", ".join(v.changed)))
-            elif not self.lg.pathb_alive(old):
+            elif not declledger.pathb_counts(self.lg, old, module):
                 refused.append((v, old, "revoked"))
             elif p[1] != module:
                 refused.append((v, old, f"recorded for module {p[1]}, not {module}"))
@@ -494,7 +476,7 @@ def classify_unit(c: G3Compat, item: str, key: str, doc: Mapping[str, object]) -
 
 def classify_pathb(c: G3Compat, item: str, key: str, doc: Mapping[str, object], module: str) -> Outcome:
     if key in c.lg.pathb:
-        if c.lg.pathb_alive(key):
+        if declledger.pathb_counts(c.lg, key, module):
             return Outcome(item, key, REUSED, f"ledger path B {key[:16]} alive")
         return Outcome(item, key, RECOMPUTE, f"ledger path B {key[:16]} revoked")
     hit, refused = c.find_pathb(doc, module)
@@ -556,7 +538,7 @@ def install_g3(g3: ModuleType) -> None:
     o_open = cast(Callable[..., object], g3.open_ledger_run)
     o_unit = cast(Callable[..., str], g3.unit_key)
     o_pathb = cast(Callable[..., dict[str, str]], g3.pathb_keys)
-    o_cached = cast(Callable[..., tuple[object, bool]], g3.cached_unit)
+    o_cached = cast(Callable[..., declledger.UnitLook | None], g3.cached_unit)
     o_finish = cast(Callable[..., None], g3.finish_ledger)
 
     def open_ledger_run(rep: object, keys_root: Path) -> object:
@@ -606,24 +588,29 @@ def install_g3(g3: ModuleType) -> None:
                     st.pathb[k] = (m, o.hit)
         return out
 
-    def cached_unit(lrun: object, ukey: str, label: str, rep: object) -> tuple[object, bool]:
+    def cached_unit(lrun: object, ukey: str, label: str, rep: object,
+                    modules: Sequence[str] = ()) -> declledger.UnitLook | None:
         hit = st.units.get(ukey)
         c = st.compat
         if hit is None or c is None:
-            return o_cached(lrun, ukey, label, rep)
-        why = c.unit_problem(hit.old_key)
-        if why is not None:                       # cannot happen between unit_key and here unless files changed
+            return o_cached(lrun, ukey, label, rep, modules)
+        look = declledger.look_at_unit(c.lg, c.store, hit.old_key, modules, bool(getattr(lrun, "release", False)),
+                                       os.environ.get(RELEASE_COLD_ENV) == "1")
+        if look is not None and look.record is not None and not look.whole and getattr(lrun, "release", False):
+            # replay says that a release does not use it, and records nothing; its cached export lies under the old key
+            return replace(look, cached=False)
+        if look is None or not look.whole or not look.cached:    # only if files changed since unit_key
+            why = "not in the ledger" if look is None else look.why or f"{len(look.dead)} node key(s) do not count"
             getattr(rep, "note")(f"{label}: key compat: old-scheme record {hit.old_key[:16]} no longer usable "
                                  f"({why}); the unit is checked")
-            return None, False
-        # unit_problem demanded every node key alive, so replay reuses the unit whole and never reads a cached
-        # export from exports/<new key>; nothing is linked or written here
-        rec = cast(Json, json.loads((c.store / hit.rel).read_bytes()))
+            return None
+        # the unit is reused whole, so replay never reads a cached export from exports/<new key>; nothing is linked or
+        # written here
         how = c.rule_note(hit.commit).lstrip("; ") or "whose syntax-tree digest is today's"
         getattr(rep, "note")(f"{label}: {compat_label(hit.old_key)} (ledger line {hit.seq}, written by checking "
                              f"code {hit.commit[:12]}, {how}; every other input identical by key preimage); "
                              "REUSED, not PASS")
-        return rec, True
+        return look
 
     def finish_ledger(rep: object, lrun: object, release: bool, cones: list[object]) -> None:
         note = cast(Callable[[str], None], getattr(rep, "note"))
