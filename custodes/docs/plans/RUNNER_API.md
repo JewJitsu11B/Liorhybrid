@@ -41,7 +41,7 @@ class RunConfig:       # custodiet.toml, table [run], version = 1
 class Event(TypedDict, total=False):
     kind: Literal["start", "line", "end", "g8", "build", "done"]
     step: str
-    status: Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED"]
+    status: Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED", "REUSED"]
     text: str
     elapsed_s: float
 # "build" (no step): before any step runs, the runner builds the outputs that the selected steps declare in
@@ -53,6 +53,7 @@ class Event(TypedDict, total=False):
 class StepOutcome:
     step: str; status: str; elapsed_s: float; exit_code: int | None; summary: str
     toolcert: Path | None; waivers: list[dict[str, str]]
+    fault: bool    # it did not run for a cause that the incident log and the pass ledger keep; not in the reports
 
 @dataclass
 class RunReport:
@@ -71,7 +72,15 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
 
 Rules:
 - Steps run as subprocesses, at most `jobs` at once, each with OMP/OPENBLAS/MKL_NUM_THREADS=1.
+- The runner decides no verdict itself. It establishes the facts and asks the custodiet program
+  (`custodes_cert/stepdecide.py`, decided by `rust/custodes-core/src/decide.rs`, proved in
+  `lean/Custodes/Policy/StepStatus.lean`) for the status of each step, the exit code and the acceptance of a receipt.
+  In a checkout with cargo it builds the program before the first step (`cargo build --locked --release -p
+  custodes-cli`); an installation uses the one it came with. Without a usable program no step starts (exit 2, with a
+  sentence that says how to get it), and no receipt is accepted.
 - A step whose `needs` are missing is SKIP with the reason, never PASS.
+- A record-only step (`kind = "record"`) that did not start, because its program, a build or the runner failed, is SKIP:
+  any other word would say that it ran. The incident log and the pass ledger keep the cause as an error.
 - Tool steps get `{result}`; the runner turns the result JSON into a `custodes.toolcert/1` with
   `toolcert.build(...)` (passing `log_head=overrides.log_head(root)`), writes it to the report dir, then runs
   G8 on it (`--no-waivers` when set). A G8 failure fails that step; waivers show as WAIVED.
@@ -91,7 +100,7 @@ Rules:
   runs in a copy that holds only its named files. In a signed ordinary run its PASS goes into the pass ledger under a
   key over all its inputs. A later run with the same inputs, a warm release included, shows the step as REUSED with the
   source run and its age. The runner first has G8 judge the restored certificate, and compares the inputs once more at
-  the end of the run: if one changed, the step is ERROR, and the ledger stays as it was.
+  the end of the run: if one changed, the step is ERROR (SKIP if it is record-only), and the ledger stays as it was.
   - The step runs in a cold run, without a trusted signature, when an input cannot be hashed (an import hook that is not
     Python's own counts as one), and after any error while reading the ledger. A release run records no PASS.
   - A verdict other than PASS marks its inputs; when they are not known, because no copy could be made, it marks the

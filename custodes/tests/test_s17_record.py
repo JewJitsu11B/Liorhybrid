@@ -18,9 +18,9 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
 sys.path.insert(0, str(REPO))
 from custodes_cert import receipt, runner  # noqa: E402
+from tests.decisions import exit_code  # noqa: E402
 from tests.test_runner import checkout, go, obj, objs, report, signing, statuses, step  # noqa: E402
 
-exit_code = runner._exit_code  # pyright: ignore[reportPrivateUsage]
 bottom_line = runner._bottom_line  # pyright: ignore[reportPrivateUsage]
 
 PAPERS = "selftest_advanced"

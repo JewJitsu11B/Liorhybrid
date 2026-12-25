@@ -126,6 +126,13 @@ if [ "$STAGE_ONLY" = 1 ]; then
   echo "stage-only: staged in $STAGE"
   exit 0
 fi
+# The staged package lies in no checkout, so for its step decisions it would take the custodiet program that is installed
+# beside this Python, which may be an older one: it gets the one of this checkout.
+CUSTODIET_EXE="$ROOT/rust/target/release/custodiet"
+if [ ! -x "$CUSTODIET_EXE" ] && ! (cd "$ROOT/rust" && cargo build --locked --release -p custodes-cli); then
+  echo "mutmut: no $CUSTODIET_EXE, which decides the staged runner's verdicts, and it cannot be built" >&2; exit 2
+fi
+export CUSTODIET_EXE
 cd "$STAGE"
 "$PY" -c 'import sys, mutmut.__main__, libcst, coverage, setproctitle; assert not sys._is_gil_enabled(), "GIL on"'
 

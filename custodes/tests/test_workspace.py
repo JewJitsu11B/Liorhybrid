@@ -174,7 +174,17 @@ def test_check_refuses_a_broken_certificate(ws: Path, capsys: pytest.CaptureFixt
 
 
 @pytest.mark.skipif(workspace.custodiet_exe() is None, reason="no custodiet command next to this Python or on PATH")
-def test_recheck_layer_gives_no_verdict_where_no_recheck_covers(ws: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_recheck_layer_gives_no_verdict_where_no_recheck_covers(ws: Path, capsys: pytest.CaptureFixture[str],
+                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    """With a stand-in for an older custodiet program that knows one kind. The one of this version covers every kind,
+    and which one is installed beside this Python must not matter here."""
+    older = ws.parent / "older"
+    older.write_text("""#!/bin/sh
+if grep -qi unitary "$4"; then echo '{"verdict": "PASS"}'
+else echo '{"verdict": "ERROR", "reason": "no Rust re-check for this kind"}'; fi
+""", encoding="utf-8")
+    older.chmod(0o755)
+    monkeypatch.setenv("CUSTODIET_EXE", str(older))
     assert workspace.check(ws, "recheck") == 0
     out = capsys.readouterr().out
     assert "PASS targets/unitary.json" in out and "NO VERDICT targets/det.json" in out

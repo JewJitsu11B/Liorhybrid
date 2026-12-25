@@ -17,6 +17,7 @@ sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import Report  # noqa: E402
 from custodes_cert import runner  # noqa: E402
+from tests.decisions import exit_code  # noqa: E402
 
 
 def test_release_alone_never_replays_closures() -> None:
@@ -76,7 +77,7 @@ def test_runner_exit_code_for_reused_is_five() -> None:
         object.__setattr__(o, "status", status)
         object.__setattr__(o, "step", "g3")
         return o
-    assert runner._exit_code([oc("PASS"), oc("REUSED")]) == 5  # pyright: ignore[reportPrivateUsage]
-    assert runner._exit_code([oc("PASS")]) == 0  # pyright: ignore[reportPrivateUsage]
-    assert runner._exit_code([oc("SKIP"), oc("REUSED")]) == 3  # pyright: ignore[reportPrivateUsage]
-    assert runner._exit_code([oc("FAIL"), oc("REUSED")]) == 1  # pyright: ignore[reportPrivateUsage]
+    assert exit_code([oc("PASS"), oc("REUSED")]) == 5
+    assert exit_code([oc("PASS")]) == 0
+    assert exit_code([oc("SKIP"), oc("REUSED")]) == 3
+    assert exit_code([oc("FAIL"), oc("REUSED")]) == 1  # pyright: ignore[reportPrivateUsage]

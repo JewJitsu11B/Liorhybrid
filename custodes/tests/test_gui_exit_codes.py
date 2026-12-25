@@ -1,26 +1,20 @@
 """Every exit code the runner can return has a GUI bottom line, and the line of code 5 (REUSED) says it is never PASS.
 
-The runner's codes are read from `runner._exit_code` itself (every integer it returns), so a code added there
-without a GUI line fails here, as the feature audit's gap rule "exit code without a GUI bottom line" does.
+The runner's codes are read from the table of the step decisions (every answer of the block `exit`), so a code added
+there without a GUI line fails here, as the feature audit's gap rule "exit code without a GUI bottom line" does.
 """
 from __future__ import annotations
 
-import ast
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from custodes_cert import gui, runner
-
-RUNNER = Path(runner.__file__)
+from custodes_cert import gui, stepdecide
 
 
 def runner_codes() -> list[int]:
-    tree = ast.parse(RUNNER.read_text(encoding="utf-8"))
-    fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_exit_code")
-    return sorted({int(n.value.value) for n in ast.walk(fn) if isinstance(n, ast.Return)
-                   and isinstance(n.value, ast.Constant) and isinstance(n.value.value, int)})
+    return sorted(int(a) for a in stepdecide.reference().words("exit"))
 
 
 @dataclass
@@ -35,7 +29,7 @@ class FakeReport:
 
 def test_every_runner_exit_code_has_a_bottom_line() -> None:
     codes = runner_codes()
-    assert 5 in codes, codes                      # the reading of _exit_code is itself live
+    assert codes == [0, 1, 3, 4, 5]               # the reading of the table is itself live
     missing = [c for c in codes if c not in gui.BOTTOM_LINES]
     assert not missing, f"runner exit codes without a GUI bottom line: {missing}"
 

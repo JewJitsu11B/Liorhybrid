@@ -19,8 +19,9 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import launchcheck, preflight, receipt, runner, smoke, toolcert, treehash  # noqa: E402
+from custodes_cert import launchcheck, preflight, receipt, runner, smoke, stepdecide, toolcert, treehash  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
+from tests.decisions import exit_code  # noqa: E402
 from tests.release_checklist_helper import checklist  # noqa: E402
 from tests.test_release_checklist import bypass_earlier_release_checks, registry, repo  # noqa: E402
 from tests.test_runner import checkout, signing, step  # noqa: E402
@@ -91,8 +92,10 @@ def test_a_step_with_a_refused_certificate_fails(tmp_path: Path, says: str) -> N
 
 @pytest.mark.parametrize("says", ["pass", REUSED])
 def test_a_waiver_is_not_hidden(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, says: str) -> None:
-    def waived(*a: object, **k: object) -> tuple[None, list[dict[str, str]], None]:
-        return None, [dict.fromkeys(("step", "rule", "item", "reason", "by", "expires"), "x")], None
+    def waived(*a: object, **k: object) -> runner._Certified:  # pyright: ignore[reportPrivateUsage]
+        said: list[dict[str, str]] = [dict.fromkeys(("step", "rule", "item", "reason", "by", "expires"), "x")]
+        facts = stepdecide.Cert("read", "written", stepdecide.G8Run(stopped=False, zero=True, waived=True))
+        return runner._Certified(facts, waivers=said)  # pyright: ignore[reportPrivateUsage]
     monkeypatch.setattr(runner, "_certify", waived)
     rc, row = one(tmp_path, f"import sys; open(sys.argv[1], 'w').write('[]'); {says}")
     assert (rc, row["status"]) == (4, "WAIVED"), row
@@ -409,11 +412,10 @@ def outcome(status: str) -> runner.StepOutcome:
 
 @pytest.mark.parametrize("word", ["PASSED", "pass", "", "OK", "UNKNOWN", " PASS"])
 def test_an_unknown_status_is_a_failure(word: str) -> None:
-    code = runner._exit_code  # pyright: ignore[reportPrivateUsage]
-    assert code([outcome("PASS"), outcome(word)]) == 1
+    assert exit_code([outcome("PASS"), outcome(word)]) == 1
     # record-only: a word nobody knows does not say that the step ran
-    assert code([outcome("PASS"), runner.StepOutcome("r", word, 0.0, None, "", None, [])], frozenset({"r"})) == 1
+    assert exit_code([outcome("PASS"), runner.StepOutcome("r", word, 0.0, None, "", None, [])], frozenset({"r"})) == 1
 
 
 def test_a_run_of_nothing_is_a_failure() -> None:
-    assert runner._exit_code([]) == 1  # pyright: ignore[reportPrivateUsage]
+    assert exit_code([]) == 1

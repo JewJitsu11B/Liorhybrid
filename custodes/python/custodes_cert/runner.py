@@ -40,6 +40,15 @@ A step of kind "record" (A2) runs and its verdict is reported and signed, but ne
 and the release it counts only through whether it ran (absent or SKIP refuse a release; REUSED refuses a cold
 one and counts as run in a warm one).
 
+What a step's facts mean (its verdict, the acceptance of a restored certificate, of G8's runs and of a receipt, the exit
+code, the reuse of a whole step) is decided by the custodiet program (stepdecide.py), not here: this file establishes
+the facts and carries the answers out. The program is that of the checkout this file lies in, brought up to date
+with cargo before the first question (0.1 s when it is current, about 10 s with 4 cores when it is not), or the one an
+installation came with. Without a usable program no run starts, and no receipt is accepted; one that stops
+answering during a run makes the run fail. Decided here, because the decision table does not cover it: that a
+preflight without a finding is PASS, errors that end a run without a verdict (RunnerError), when a run stops early
+(smoke.on_outcome), and what a failed signature does to a finished run (_sign_run).
+
 This module is part of the shipped package: standard library only, Python 3.10 syntax. It needs a
 checkout (a folder holding steps.toml) or a workspace (`custodiet workspace init`, custodes_cert.workspace) to do
 anything, and reading TOML needs Python 3.11 or newer. In a workspace a Lean step must need lean and the lean
@@ -62,12 +71,12 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
 from . import (heartbeats, incidents, launchcheck, passledger, preflight, receipt, release_pin, releasegate,
-               reuseforecast, sign, smoke, stepreuse, timings, toolcert, treehash, workspace)
+               reuseforecast, sign, smoke, stepdecide, stepreuse, timings, toolcert, treehash, workspace)
 from .schema import canonical, loads
 
 REPORT_SCHEMA = "custodes.runreport/1"
@@ -101,13 +110,13 @@ KINDS = ("decide", "record")
 RECORD = "record"
 R_RECORD_NOT_RUN = "record-only step did not run"
 RECORD_NOT_RUN = ("SKIP", "REUSED")   # verdicts of a record-only step that did not run (Gate.lean, recordProblem)
-RECORD_RAN = ("PASS", "FAIL", "ERROR", "WAIVED")   # verdicts that say it ran; a word in neither list says nothing
 BUILDS = ("lean", "cli")   # build outputs a step may read; see _builds_needed
+CLI_BUILD = ("cargo", "build", "--locked", "--release", "-p", "custodes-cli")   # in rust/
 TOOL_KEYS = ("pin", "version_cmd", "setup")
 RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
 
 Status = Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED", "REUSED"]
-NO_FAILURE = ("PASS", "SKIP", "WAIVED", "REUSED")   # every other word, a misspelled one included, is a failure
+NO_FAILURE = ("PASS", "SKIP", "WAIVED", "REUSED")   # for the bottom line, which names the steps with any other word
 _PLACEHOLDER = re.compile(r"\{(python|root|target|result|results|cert)\}")
 _WAIVED = re.compile(r"^WAIVED G8: \[(?P<step>[^\]]+)\] (?P<rule>\S+) (?P<item>.+?): .*\| reason: (?P<reason>.*)"
                      r" \| by (?P<by>.*) \| expires (?P<expires>\S+)$")
@@ -115,7 +124,8 @@ _LOG_LOCK = threading.Lock()   # the override log is a hash chain: one appender 
 
 
 class RunnerError(Exception):
-    """Base of the runner's own errors; the CLI turns every one into exit code 2."""
+    """Base of the runner's own errors; the CLI turns every one into exit code 2. Such a run has no verdict, so this
+    code is not one of the decision table."""
 
 
 class ConfigError(RunnerError):
@@ -128,6 +138,10 @@ class CheckoutError(RunnerError):
 
 class PreflightRefused(RunnerError):
     """A preflight check failed: the run is refused before any step or build starts (exit 2)."""
+
+
+class NoDecisions(RunnerError):
+    """The program that makes the step decisions is missing or not usable: no step starts (exit 2)."""
 
 
 # ------------------------------------------------------------------------------------------ data types
@@ -225,6 +239,8 @@ class StepOutcome:
     summary: str
     toolcert: Path | None
     waivers: list[dict[str, str]]
+    fault: bool = False   # something went wrong although the status may not say so: a record-only step that could not
+    #                       start is SKIP and not ERROR, and the incident log and the pass ledger still have to know
 
 
 @dataclass
@@ -721,6 +737,7 @@ class _Exec:
     exit_code: int | None
     lines: list[str]
     problem: str | None   # "cancelled", "timed out ...", "cannot start ..."
+    started: bool         # the operating system started the program
 
 
 @dataclass
@@ -743,6 +760,15 @@ class _Ctx:
     copies: dict[str, stepreuse.Prepared] = field(default_factory=dict[str, stepreuse.Prepared])   # by step
     begun: dict[str, stepreuse.StepMark] = field(default_factory=dict[str, stepreuse.StepMark])   # reusable, but it ran
     late: set[str] = field(default_factory=set[str])   # reused, then an input changed (_settle_reuse)
+    # one for the whole run: once it failed, it fails for every later question, the exit code included
+    decider: stepdecide.Program = field(default_factory=lambda: stepdecide.Program(stepdecide.own_program()))
+
+    def verdict(self, q: stepdecide.Step | stepdecide.G8Step) -> Status:
+        return cast("Status", self.decider.ask([q])[0])
+
+    def told(self, summary: str) -> str:
+        """The summary of a step, with the reason if nobody could decide on it."""
+        return f"{summary}; {NO_DECISION}{self.decider.missing}" if self.decider.problem else summary
 
     def emit(self, ev: Event) -> None:
         if self.on_event is not None:
@@ -770,7 +796,7 @@ class _Ctx:
                                  stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace",
                                  bufsize=1, start_new_session=sys.platform != "win32")
         except OSError as e:
-            return _Exec(None, [], f"cannot start {argv[0]}: {e}")
+            return _Exec(None, [], f"cannot start {argv[0]}: {e}", False)
         lines: list[str] = []
 
         def pump() -> None:
@@ -808,7 +834,7 @@ class _Ctx:
                 rc = None
                 break
         reader.join(timeout=10)
-        return _Exec(rc, lines, problem)
+        return _Exec(rc, lines, problem, True)
 
     def gil_off(self, interpreter: str, result: Mapping[str, object]) -> bool:
         v = result.get("gil_off")
@@ -827,17 +853,28 @@ class _Ctx:
             return self.gil_off_cache["venv"]
 
 
-def _status_of(ex: _Exec) -> tuple[Status, str]:
+def _reused_line(ex: _Exec) -> str | None:
+    """A gate's reuse line, if there is one: REUSED is not PASS (A27)."""
+    return next((x.strip()[:300] for x in ex.lines if x.startswith("REUSED G")), None)
+
+
+def _says(ex: _Exec) -> str:
+    """How the program of a step ended, in words."""
     if ex.problem is not None:
-        return "ERROR", ex.problem
-    if ex.exit_code == 0:
-        reused = [x for x in ex.lines if x.startswith("REUSED G")]
-        if reused:
-            return "REUSED", reused[0].strip()[:300]          # a gate's reuse line: REUSED is not PASS (A27)
-        return "PASS", ""
-    if ex.exit_code == 1:
-        return "FAIL", ""
-    return "ERROR", f"exit code {ex.exit_code}"
+        return ex.problem
+    if ex.exit_code not in (0, 1):
+        return f"exit code {ex.exit_code}"
+    return (_reused_line(ex) if ex.exit_code == 0 else None) or _last_line(ex.lines)
+
+
+def _not_started(ctx: _Ctx, step: Step, why: str, summary: str, elapsed: float = 0.0) -> StepOutcome:
+    """The outcome of a step that is not known to have started; `why` is a word of stepdecide.Step.start. Record-only
+    it is SKIP in every case, since ERROR would say that it ran; `fault` keeps what went wrong."""
+    status = ctx.verdict(stepdecide.Step(step.kind == RECORD, why))
+    summary = ctx.told(summary)
+    if why != "canceled":
+        ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": elapsed})
+    return StepOutcome(step.id, status, round(elapsed, 3), None, summary, None, [], why not in ("no-tool", "canceled"))
 
 
 def _last_line(lines: Sequence[str]) -> str:
@@ -866,24 +903,36 @@ def _waivers_of(lines: Sequence[str]) -> list[dict[str, str]]:
     return out
 
 
-def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str], *, reused: bool = False,
-             ) -> tuple[Path | None, list[dict[str, str]], str | None]:
-    """Result JSON -> toolcert -> G8. Returns (toolcert path, waivers, failure reason or None). For a `reused` step
-    no certificate is written unless the result names the run it came from."""
+@dataclass(frozen=True)
+class _Certified:
+    """What became of a result: the facts for the decision, and the words for the reader."""
+    facts: stepdecide.Cert
+    why: str | None = None               # what speaks against the certificate
+    path: Path | None = None
+    waivers: list[dict[str, str]] = field(default_factory=list[dict[str, str]])
+    named: bool = False                  # the result names the run it came from (asked for a reused step only)
+
+
+def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str], *, reused: bool = False) -> _Certified:
+    """Result JSON -> toolcert -> G8. For a `reused` step no certificate is written unless the result names the run it
+    came from."""
+    if not result_path.is_file():
+        return _Certified(stepdecide.Cert("missing"), "the step wrote no result JSON")
     try:
         raw: object = loads(result_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        return None, [], f"result JSON unreadable: {e}"
+        return _Certified(stepdecide.Cert("unreadable"), f"result JSON unreadable: {e}")
     if not isinstance(raw, dict):
-        return None, [], "result JSON is not an object"
+        return _Certified(stepdecide.Cert("not-object"), "result JSON is not an object")
     result = {str(k): v for k, v in cast(dict[object, object], raw).items()}
     unnamed = stepreuse.source_problem(result) if reused else None
     if unnamed is not None:
-        return None, [], unnamed
+        return _Certified(stepdecide.Cert("read"), unnamed)
     tool_id = str(result.get("tool"))
     tool = ctx.reg.tools.get(tool_id)
     if tool is None:
-        return None, [], f"result names tool {tool_id!r}, which has no [tool.*] pin in steps.toml"
+        return _Certified(stepdecide.Cert("no-pin"),
+                          f"result names tool {tool_id!r}, which has no [tool.*] pin in steps.toml", named=reused)
     cfg_raw = result.get("config")
     config: dict[str, str] = {}
     if isinstance(cfg_raw, dict):
@@ -907,16 +956,20 @@ def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str], *, reused: 
         if applied:
             write(applied)
     except sign.SignError as e:
-        return None, [], f"cannot sign the tool certificate: {e}"
+        return _Certified(stepdecide.Cert("read", "not-signed"), f"cannot sign the tool certificate: {e}", named=reused)
     except (toolcert.ToolcertError, ValueError, OSError) as e:
-        return None, [], f"cannot build the tool certificate: {e}"
+        return _Certified(stepdecide.Cert("read", "not-built"), f"cannot build the tool certificate: {e}", named=reused)
     ex = ctx.exec(step.id, _g8_argv(ctx, cert_path), log, "g8")
     waivers = _waivers_of(ex.lines)
-    if ex.problem is not None or ex.exit_code != 0:
+    why: str | None = None
+    if ex.problem is not None or ex.exit_code != 0:      # the words only: the program judges the same facts
         fails = [x for x in ex.lines if x.startswith("FAIL") or x.startswith("ERROR")]
-        why = ex.problem or (fails[0] if fails else _last_line(ex.lines))
-        return cert_path, waivers, f"G8 refused the tool certificate: {why}"
-    return cert_path, waivers, None
+        why = f"G8 refused the tool certificate: {ex.problem or (fails[0] if fails else _last_line(ex.lines))}"
+    return _Certified(stepdecide.Cert("read", "written", _g8_run(ex, waivers)), why, cert_path, waivers, reused)
+
+
+def _g8_run(ex: _Exec, waivers: Sequence[Mapping[str, str]]) -> stepdecide.G8Run:
+    return stepdecide.G8Run(stopped=ex.problem is not None, zero=ex.exit_code == 0, waived=bool(waivers))
 
 
 def _log_head(root: Path) -> str | None:
@@ -956,13 +1009,14 @@ def _record_timings(outcomes: list[StepOutcome], release: bool, jobs: int, run_i
     pass or reject is recorded with rc 2, which keeps it out of the 5-run average. Never changes the result."""
     parts = (["release"] if release else []) + ([f"jobs={jobs}"] if jobs > 1 else [])
     for o in outcomes:
-        if o.status == "SKIP":
+        if o.status == "SKIP" and not o.fault:
             continue
         timings.safe_record(timings.Run(f"step:{o.step}", ",".join(parts), o.elapsed_s,
                                         TIMING_RC.get(o.status, 2), note=f"run {run_id}"))
 
 
 BUILD_FAILED = "build failed, step not run: "
+NO_DECISION = "no decision: "
 
 
 def _heartbeat_record(root: Path) -> dict[str, object] | None:
@@ -977,12 +1031,18 @@ def _heartbeat_record(root: Path) -> dict[str, object] | None:
 LEDGER_PREFIX = "runner:"   # pass-ledger step names of runner verdicts (G3 keeps its own entries)
 
 
+def _process_error(o: StepOutcome) -> bool:
+    """Something went wrong with the step, whatever its status says; a cancel is the user's choice."""
+    return (o.status == "ERROR" or o.fault) and not o.summary.startswith("cancelled")
+
+
 def _ledger_verdict(o: StepOutcome) -> str | None:
     """The pass-ledger verdict of a step outcome: PASS, FAIL, TIMEOUT or ERROR; None for a step that did not run
-    to a verdict of its own (SKIP, REUSED, a cancel) or passed only with waivers (WAIVED is not a pass)."""
+    to a verdict of its own (SKIP, REUSED, a cancel) or passed only with waivers (WAIVED is not a pass). A record-only
+    step that is SKIP because something went wrong is ERROR here: that is what the ledger always kept of it."""
     if o.status in ("PASS", "FAIL"):
         return o.status
-    if o.status == "ERROR" and not o.summary.startswith("cancelled"):
+    if _process_error(o):
         return "TIMEOUT" if o.summary.startswith(TIMEOUT_REASON) else "ERROR"
     return None
 
@@ -1054,7 +1114,7 @@ def _record_step_reuse(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> list[str]:
             if o.status in ("PASS", "REUSED") or (o.status == "ERROR" and o.summary.startswith("cancelled")):
                 stepreuse.release(mark)
             else:
-                notes.append("Step reuse, " + stepreuse.failed(mark, copy, o.status) + ".")
+                notes.append("Step reuse, " + stepreuse.failed(mark, copy, "ERROR" if o.fault else o.status) + ".")
             if copy is None or copy.inputs is None or refused \
                     or treehash.tree_hash(ctx.root, ctx.tree_exclude) != ctx.tree_hash_start:
                 continue
@@ -1070,14 +1130,14 @@ def _record_step_reuse(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> list[str]:
 
 def _capture_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> dict[str, str]:
     """A5 (v0.1.8.1 step 16): every process error of the run into the incident log, as a draft: a step that
-    timed out, was killed, could not start or ended ERROR otherwise, and a failed build (once). A FAIL is a
-    verdict, not an incident, and a cancel is the user's choice: neither is recorded. Never raises, never changes
-    the result. Returns the ids recorded, by step."""
+    timed out, was killed, could not start or ended ERROR otherwise, and a failed build (once), a record-only step that
+    is SKIP for such a reason included. A FAIL is a verdict, not an incident, and a cancel is the user's choice: neither
+    is recorded. Never raises, never changes the result. Returns the ids recorded, by step."""
     phase = "release" if ctx.cfg.release else "gate"
     ids: dict[str, str] = {}
-    build_seen = False
+    build_seen = undecided = False
     for o in outcomes:
-        if o.status != "ERROR" or o.summary.startswith("cancelled"):
+        if not _process_error(o):
             continue
         rc = o.exit_code
         category: str | None = None
@@ -1086,6 +1146,11 @@ def _capture_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> dict[str, 
                 continue
             build_seen = True
             what, kind = f"build failed before any step ran: {o.summary[len(BUILD_FAILED):]}", "build"
+        elif NO_DECISION in o.summary:          # one program for the whole run: once is enough
+            if undecided:
+                continue
+            undecided = True
+            what, kind = f"step {o.step} and those after it have {o.summary[o.summary.index(NO_DECISION):]}", phase
         elif o.summary.startswith(TIMEOUT_REASON):
             what, kind, category = f"step {o.step} TIMEOUT: {o.summary}", phase, "E-RES"
         elif rc is not None and (rc < 0 or rc >= 128):
@@ -1138,7 +1203,7 @@ def _settle_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome], recorded: Mapp
         return None
     passed = [o.step for o in outcomes if o.status == "PASS"]
     errored: dict[str, str | None] = {o.step: recorded.get(o.step) for o in outcomes
-                                      if o.status == "ERROR" and not o.summary.startswith("cancelled")}
+                                      if _process_error(o)}
     verified, reopened = incidents.settle(source="runner", run_id=ctx.run_id, passed=passed, errored=errored)
     try:
         lines, _ = incidents.read_lines()
@@ -1176,13 +1241,17 @@ def _reuse_step(ctx: _Ctx, step: Step, copy: stepreuse.Prepared, result_path: Pa
                 ) -> StepOutcome | None:
     """The REUSED outcome of a step whose inputs equal those of a signed PASS and whose restored certificate G8
     accepts now, or None: it runs (the log and the report say why)."""
-    a = stepreuse.look(copy, cold=run_env(ctx.root, ctx.cfg).get(COLD_ENV) == "1", decides=step.kind != RECORD)
-    why, cert = a.text, None
+    a = stepreuse.look(copy, cold=run_env(ctx.root, ctx.cfg).get(COLD_ENV) == "1", decides=step.kind != RECORD,
+                       program=ctx.decider)
+    why = a.text
     if a.decision == stepreuse.REUSE:
         result_path.write_bytes(stepreuse.with_source(a.result, a.source))
-        cert, waivers, refused = _certify(ctx, step, result_path, log, reused=True)
-        why = refused or ("G8 accepted the restored certificate only with waivers" if waivers else "")
-        if stepreuse.final(a.decision, not why, True) == "REUSED":
+        c = _certify(ctx, step, result_path, log, reused=True)
+        cert = c.path
+        why = ctx.told(c.why or "G8 accepted the restored certificate only with waivers")
+        accepted = ctx.decider.ask([stepdecide.Restored(c.named, c.facts)])[0] == "accept"
+        # unchanged so far: at the end of the run _settle_reuse asks again, with the inputs taken once more
+        if ctx.decider.ask([stepdecide.Final(a.decision, accepted, True)])[0] == "REUSED":
             summary = f"REUSED {step.id}: not run. {a.text}"
             log.write(f"{summary}\nREUSE {step.id} reused: {a.text}\n")
             elapsed = time.monotonic() - t0
@@ -1199,30 +1268,36 @@ def _reuse_step(ctx: _Ctx, step: Step, copy: stepreuse.Prepared, result_path: Pa
 def _settle_reuse(ctx: _Ctx, outcomes: dict[str, StepOutcome]) -> None:
     """After every step: the inputs of each reused step once more. One that changed meanwhile makes the step an
     ERROR, so the run fails, and takes its certificate away. The step did not run and did not fail: nothing is
-    recorded or marked for it, and the PASS it came from stays a source for the inputs it was made with."""
+    recorded or marked for it, and the PASS it came from stays a source for the inputs it was made with. ERROR of a
+    record-only step would count as one that ran; with other inputs nothing is known to have run, so it gets the
+    answer for that."""
     for sid, o in outcomes.items():
-        copy = ctx.copies.get(sid)
-        if copy is None or o.status != "REUSED":
+        copy, step = ctx.copies.get(sid), ctx.reg.step(sid)
+        if copy is None or step is None or o.status != "REUSED":
             continue
         try:
             diff = stepreuse.changed(copy, ctx.root)
         except Exception as e:   # noqa: BLE001  (what cannot be compared counts as changed)
             diff = [f"{type(e).__name__}: {e}"]
-        status = stepreuse.final(stepreuse.REUSE, True, not diff)
+        status = ctx.decider.ask([stepdecide.Final(stepreuse.REUSE, True, not diff)])[0]
         if status == "REUSED":
             continue
+        if step.kind == RECORD:
+            status = ctx.verdict(stepdecide.Step(True, "crashed"))
         ctx.late.add(sid)
-        o.status, o.summary = status, f"inputs changed during the run after the verdict was reused: {', '.join(diff[:6])}"
+        o.status, o.fault = status, True
+        o.summary = ctx.told("inputs changed during the run after the verdict was reused: " + ", ".join(diff[:6])
+                             if diff else "the verdict was reused")
         if o.toolcert is not None:
             sign.sig_path(o.toolcert).unlink(missing_ok=True)
             o.toolcert.unlink(missing_ok=True)
             o.toolcert = None
-        ctx.emit({"kind": "end", "step": sid, "status": "ERROR", "text": o.summary, "elapsed_s": o.elapsed_s})
+        ctx.emit({"kind": "end", "step": sid, "status": cast("Status", status), "text": o.summary, "elapsed_s": o.elapsed_s})
 
 
 def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
     if ctx.cancel.is_set():
-        return StepOutcome(step.id, "SKIP", 0.0, None, "cancelled before it started", None, [])
+        return _not_started(ctx, step, "canceled", "cancelled before it started")
     t0 = time.monotonic()
     ctx.emit({"kind": "start", "step": step.id, "text": step.title})
     argv = _subst(step.command, ctx.values(step), f"steps.toml step {step.id!r}")
@@ -1242,14 +1317,13 @@ def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
             try:
                 mark = stepreuse.begin(ctx.root, step.id, ctx.run_id)
             except stepreuse.ReuseError as e:
-                summary = f"not run: {e}"
-                log.write(summary + "\n")
-                elapsed = time.monotonic() - t0
-                ctx.emit({"kind": "end", "step": step.id, "status": "ERROR", "text": summary, "elapsed_s": elapsed})
-                return StepOutcome(step.id, "ERROR", round(elapsed, 3), None, summary, None, [])
+                log.write(f"not run: {e}\n")
+                return _not_started(ctx, step, "no-mark", f"not run: {e}", time.monotonic() - t0)
             with ctx.lock:
                 ctx.begun[step.id] = mark
         ex = ctx.exec(step.id, argv, log, "line", step.timeout_s, copy)
+        if not ex.started:
+            return _not_started(ctx, step, "no-start", _says(ex), time.monotonic() - t0)
         if copy is not None and copy.inputs is not None and result_path is not None and ex.exit_code == 0:
             try:
                 diff = stepreuse.changed(copy, copy.tree)
@@ -1258,54 +1332,54 @@ def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
                 diff = [f"{type(e).__name__}: {e}"]
             if diff:
                 log.write(f"REUSE {step.id} not kept: inputs changed while it ran: {', '.join(diff[:6])}\n")
-        status, why = _status_of(ex)
-        summary = why or _last_line(ex.lines)
-        cert: Path | None = None
-        waivers: list[dict[str, str]] = []
-        if result_path is not None and ex.problem is None:
-            done = status in ("PASS", "REUSED")   # a reused verdict owes its certificate as a fresh one does
-            if not result_path.is_file():
-                if done:
-                    status = "FAIL"
-                summary = f"the step wrote no result JSON ({summary})"
-            else:
-                cert, waivers, refused = _certify(ctx, step, result_path, log)
-                if refused is not None:
-                    if done:
-                        status = "FAIL"
-                    summary = refused if status == "FAIL" and ex.exit_code == 0 else f"{summary}; {refused}"
-                elif waivers and done:
-                    status = "WAIVED"
-                    summary = f"{summary}; {len(waivers)} G8 violation(s) waived, not passed"
+        # a tool step owes a certificate, for a reused verdict as for a fresh one; one that was stopped has none
+        c = _certify(ctx, step, result_path, log) if result_path is not None and ex.problem is None else \
+            _Certified(stepdecide.Cert())
+    status = ctx.verdict(stepdecide.Step(
+        step.kind == RECORD, "ran", stopped=ex.problem is not None, exit=stepdecide.exit_word(ex.exit_code),
+        reused_line=_reused_line(ex) is not None, tool=result_path is not None, cert=c.facts))
+    summary = _says(ex)
+    if c.why is not None:
+        summary = (f"{c.why} ({summary})" if c.facts.result == "missing" else
+                   c.why if ex.exit_code == 0 else f"{summary}; {c.why}")
+    elif status == "WAIVED":
+        summary = f"{summary}; {len(c.waivers)} G8 violation(s) waived, not passed"
+    summary = ctx.told(summary)
     elapsed = time.monotonic() - t0
     ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": elapsed})
-    return StepOutcome(step.id, status, round(elapsed, 3), ex.exit_code, summary, cert, waivers)
+    return StepOutcome(step.id, status, round(elapsed, 3), ex.exit_code, summary, c.path, c.waivers)
 
 
 def _run_g8_step(ctx: _Ctx, step: Step) -> StepOutcome:
     """The registry's g8 step: G8 over every tool certificate this run wrote; SKIP when there is none."""
     certs = sorted((ctx.report_dir / "toolcerts").glob("*.toolcert.json"))
-    if ctx.cancel.is_set():
-        return StepOutcome(step.id, "SKIP", 0.0, None, "cancelled before it started", None, [])
-    if not certs:
-        summary = "no tool run certificates in this run (select a tool step); not tested, not passed"
-        ctx.emit({"kind": "end", "step": step.id, "status": "SKIP", "text": summary, "elapsed_s": 0.0})
-        return StepOutcome(step.id, "SKIP", 0.0, None, summary, None, [])
+    canceled = ctx.cancel.is_set()
+    if canceled or not certs:
+        status = ctx.verdict(stepdecide.G8Step(canceled))
+        summary = ctx.told("cancelled before it started" if canceled else
+                           "no tool run certificates in this run (select a tool step); not tested, not passed")
+        if not canceled:
+            ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": 0.0})
+        return StepOutcome(step.id, status, 0.0, None, summary, None, [])
     t0 = time.monotonic()
     ctx.emit({"kind": "start", "step": step.id, "text": step.title})
-    bad: list[str] = []
+    bad: list[str] = []                      # for the summary
+    runs: list[stepdecide.G8Run] = []
     waivers: list[dict[str, str]] = []
     code: int | None = 0
     with open(ctx.report_dir / "logs" / f"{step.id}.log", "w", encoding="utf-8") as log:
         for c in certs:
             ex = ctx.exec(step.id, _g8_argv(ctx, c), log, "g8", step.timeout_s)
-            waivers += _waivers_of(ex.lines)
+            said = _waivers_of(ex.lines)
+            waivers += said
+            runs.append(_g8_run(ex, said))
             if ex.problem is not None or ex.exit_code != 0:
                 bad.append(c.name)
                 code = ex.exit_code if ex.problem is None else None
-    status: Status = "FAIL" if bad else ("WAIVED" if waivers else "PASS")
-    summary = (f"G8 refused {len(bad)} of {len(certs)} certificate(s): {', '.join(bad)}" if bad
-               else f"G8 accepted {len(certs)} certificate(s)" + (f", {len(waivers)} waiver(s)" if waivers else ""))
+    status = ctx.verdict(stepdecide.G8Step(False, runs))
+    summary = ctx.told(
+        f"G8 refused {len(bad)} of {len(certs)} certificate(s): {', '.join(bad)}" if bad
+        else f"G8 accepted {len(certs)} certificate(s)" + (f", {len(waivers)} waiver(s)" if waivers else ""))
     elapsed = time.monotonic() - t0
     ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": elapsed})
     return StepOutcome(step.id, status, round(elapsed, 3), code, summary, None, waivers)
@@ -1386,8 +1460,7 @@ def _run_pool(ctx: _Ctx, steps: Sequence[Step], outcomes: dict[str, StepOutcome]
                 try:
                     outcomes[s.id] = f.result()
                 except (RunnerError, OSError) as e:
-                    outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"runner error: {e}", None, [])
-                    ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": str(e), "elapsed_s": 0.0})
+                    outcomes[s.id] = _not_started(ctx, s, "crashed", f"runner error: {e}")
                 done.add(s.id)
                 smoke.on_outcome(ctx, s, outcomes[s.id])   # fail-fast: the first failed deciding step stops the run
 
@@ -1402,8 +1475,7 @@ def _run_wave(ctx: _Ctx, wave: Sequence[Step], outcomes: dict[str, StepOutcome])
             try:
                 outcomes[s.id] = f.result()
             except (RunnerError, OSError) as e:
-                outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"runner error: {e}", None, [])
-                ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": str(e), "elapsed_s": 0.0})
+                outcomes[s.id] = _not_started(ctx, s, "crashed", f"runner error: {e}")
 
 
 def _builds_needed(root: Path, steps: Sequence[Step]) -> list[tuple[str, list[str], Path]]:
@@ -1419,7 +1491,7 @@ def _builds_needed(root: Path, steps: Sequence[Step]) -> list[tuple[str, list[st
                                      "custodes-decide"], lean))
     rust = root / "rust"
     if "cli" in want and (rust / "Cargo.toml").is_file():
-        out.append(("release CLI", ["cargo", "build", "--locked", "--release", "-p", "custodes-cli"], rust))
+        out.append(("release CLI", list(CLI_BUILD), rust))
     return out
 
 
@@ -1444,21 +1516,47 @@ def _build(ctx: _Ctx, steps: Sequence[Step]) -> str | None:
     for what, argv, cwd in _builds_needed(ctx.root, steps):
         if argv[:2] == ["lake", "build"]:
             _share_lake_packages(ctx, cwd)
-        ctx.emit({"kind": "build", "step": "", "text": f"{what}: {' '.join(argv)}"})
-        t0 = time.monotonic()
-        try:
-            r = subprocess.run(argv, cwd=cwd, env=run_env(ctx.root, ctx.cfg), capture_output=True, text=True,
-                               errors="replace",
-                               timeout=BUILD_TIMEOUT_S, check=False)
-        except FileNotFoundError:
-            return f"{what}: {argv[0]} was not found"
-        except subprocess.TimeoutExpired:
-            return f"{what}: `{' '.join(argv)}` did not finish within {BUILD_TIMEOUT_S} s"
-        if r.returncode != 0:
-            tail = " | ".join((r.stdout + r.stderr).strip().splitlines()[-3:])
-            return f"{what}: `{' '.join(argv)}` exited {r.returncode}: {tail}"
-        ctx.emit({"kind": "build", "step": "", "text": f"{what}: built ({time.monotonic() - t0:.1f} s)"})
+        why = _build_one(what, argv, cwd, run_env(ctx.root, ctx.cfg), ctx.emit)
+        if why is not None:
+            return why
     return None
+
+
+def _build_one(what: str, argv: Sequence[str], cwd: Path, env: dict[str, str],
+               emit: Callable[[Event], None]) -> str | None:
+    emit({"kind": "build", "step": "", "text": f"{what}: {' '.join(argv)}"})
+    t0 = time.monotonic()
+    try:
+        r = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, errors="replace",
+                           timeout=BUILD_TIMEOUT_S, check=False)
+    except FileNotFoundError:
+        return f"{what}: {argv[0]} was not found"
+    except subprocess.TimeoutExpired:
+        return f"{what}: `{' '.join(argv)}` did not finish within {BUILD_TIMEOUT_S} s"
+    if r.returncode != 0:
+        tail = " | ".join((r.stdout + r.stderr).strip().splitlines()[-3:])
+        return f"{what}: `{' '.join(argv)}` exited {r.returncode}: {tail}"
+    emit({"kind": "build", "step": "", "text": f"{what}: built ({time.monotonic() - t0:.1f} s)"})
+    return None
+
+
+def _decision_program(root: Path, cfg: RunConfig, emit: Callable[[Event], None]) -> stepdecide.Program:
+    """The program for the decisions of a run, before anything else starts. A run in the checkout this file lies in
+    brings it up to date first (cargo does nothing when it is); without cargo the one that is there counts if its
+    decision table is the expected one. In every other place it has to be there already. Raises NoDecisions."""
+    exe = stepdecide.own_program()
+    if exe is not None and exe.is_relative_to(root.resolve()):
+        env = run_env(root, cfg)
+        if shutil.which(CLI_BUILD[0], path=env["PATH"]) is not None:
+            why = _build_one("step decisions", CLI_BUILD, exe.parents[2], env, emit)
+            if why is not None:
+                raise NoDecisions(f"no step was started: the program custodiet, which decides on every step, cannot be "
+                                  f"built: {why}. {stepdecide.HOW_IN_CHECKOUT}")
+    program = stepdecide.Program(exe)
+    program.ask([stepdecide.Exit()])
+    if program.problem:
+        raise NoDecisions(f"no step was started: {program.missing}")
+    return program
 
 
 PREFLIGHT_STEP = "preflight"
@@ -1507,6 +1605,7 @@ def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: l
                                + "\n  ".join(res.findings))
     if on_event is not None:
         on_event({"kind": "end", "step": pre.id, "status": "PASS", "text": res.summary(), "elapsed_s": elapsed})
+    # not in the decision table: with a finding there is no run at all, so PASS is the only verdict this step can have
     return StepOutcome(pre.id, "PASS", elapsed, 0, res.summary(), None, []), lines
 
 
@@ -1588,11 +1687,17 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
         why = smoke.release_problems(root, cfg.smoke_receipt)
         if why:
             raise PreflightRefused(f"{smoke.R_SMOKE}: " + "; ".join(why))
+
+    def early(ev: Event) -> None:
+        if on_event is not None:
+            on_event(ev)
+
+    decider = _decision_program(root, cfg, early)
     report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
     _prepare_report_dir(report_dir)
     ctx = _Ctx(reg=reg, cfg=cfg, root=root, report_dir=report_dir, run_id=uuid.uuid4().hex,
                jobs=max(1, min(cfg.jobs, MAX_JOBS)), on_event=on_event,
-               cancel=cancel if cancel is not None else threading.Event(), signing_key=key)
+               cancel=cancel if cancel is not None else threading.Event(), signing_key=key, decider=decider)
     started = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
     ctx.forecast_note = _forecast_note(root)
     if cfg.incidents:
@@ -1616,16 +1721,13 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
         missing = [n for n in s.needs if not status[n].available]
         if missing:
             skip_why = "; ".join(f"needs {n}: {status[n].reason}; set up with: {status[n].setup}" for n in missing)
-            outcomes[s.id] = StepOutcome(s.id, "SKIP", 0.0, None, skip_why, None, [])
-            ctx.emit({"kind": "end", "step": s.id, "status": "SKIP", "text": skip_why, "elapsed_s": 0.0})
+            outcomes[s.id] = _not_started(ctx, s, "no-tool", skip_why)
         else:
             runnable.append(s)
     broken = _build(ctx, runnable) if runnable else None
     if broken is not None:
         for s in runnable:
-            outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"{BUILD_FAILED}{broken}", None, [])
-            ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": f"build failed: {broken}",
-                      "elapsed_s": 0.0})
+            outcomes[s.id] = _not_started(ctx, s, "build-failed", f"{BUILD_FAILED}{broken}")
         return _write_reports(ctx, [outcomes[s.id] for s in steps], started)
     # execution order: every step in one pool, run_first steps (G0) first, then longest estimate first, each
     # starting once the steps it names in `after` have ended and its threads and mem_gb fit the run's pool; then
@@ -1648,14 +1750,6 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
 
 # -------------------------------------------------------------------------------------------- reports
 
-def _effective(o: StepOutcome, record: frozenset[str]) -> str:
-    """`recordEffective` of Gate.lean: a record-only step that ran counts as PASS whatever its verdict; one that
-    did not run (SKIP, REUSED) keeps its status. A deciding step keeps its status."""
-    if o.step in record and o.status in RECORD_RAN:
-        return "PASS"
-    return o.status
-
-
 def _target_rel(root: Path, target: str) -> str:
     """The run's target file relative to the checkout (POSIX), as the receipt records it."""
     t = Path(target)
@@ -1666,22 +1760,10 @@ def _target_rel(root: Path, target: str) -> str:
         return t.as_posix()
 
 
-def _exit_code(outcomes: Sequence[StepOutcome], record: frozenset[str] = frozenset()) -> int:
-    """`runCodeK` of lean/Custodes/Policy/Gate.lean, which a release run checks against the compiled program:
-    1 a failure, else 4 a waiver (decision 5, 16 December 2026: never 0), else 3 a skip, else 5 a verdict
-    reused rather than run (REUSED is not PASS), else 0. The verdict of a record-only step (ids in `record`)
-    counts only through whether it ran (A2). Two cases the Lean side settles elsewhere are failures here: a word that
-    is no verdict (the program refuses to read such a report) and a run without a step (it refuses for every gate)."""
-    st = [_effective(o, record) for o in outcomes]
-    if not st or any(s not in NO_FAILURE for s in st):
-        return 1
-    if any(s == "WAIVED" for s in st):
-        return 4
-    if any(s == "SKIP" for s in st):
-        return 3
-    if any(s == "REUSED" for s in st):
-        return 5
-    return 0
+def _exit_code(program: stepdecide.Program, outcomes: Sequence[StepOutcome], record: frozenset[str]) -> int:
+    """The exit code of a run with these outcomes, `record` holding the ids of its record-only steps. A release run
+    compares it with the code that the Lean policy computes from report.json (_release_policy)."""
+    return int(program.ask([stepdecide.Exit([(o.status, o.step in record) for o in outcomes])])[0])
 
 
 def _bottom_line(outcomes: Sequence[StepOutcome], code: int, record: frozenset[str] = frozenset()) -> str:
@@ -1767,78 +1849,115 @@ class ReleaseSignerRefused(RunnerError):
     """A release receipt whose signature is not by the release principal (A4): never written, never accepted."""
 
 
-def release_receipt_problem(path: Path, root: Path) -> str | None:
-    """Why the receipt at `path` is not a release receipt signed by the release key, or None if it is. Checked in
-    order: every line of keys/allowed_signers is in the plain form (release_pin.signer_lines) and the file names the
-    release principal exactly once, allowed the receipt namespace; that line's key has the fingerprint pinned outside
+def _signer_facts(q: stepdecide.Receipt, path: Path, root: Path) -> tuple[stepdecide.Receipt, str]:
+    """`q` with the facts about the signer of the release receipt at `path`, and the words for the first that does not
+    hold. They are established in the order in which the program asks for them: every line of keys/allowed_signers is in
+    the plain form (release_pin.signer_lines) and the file names the release principal exactly once, allowed the receipt namespace; that line's key has the fingerprint pinned outside
     the checkout (release_pin.problem); the signature verifies (custodes.receipt/1); the principal it verifies as is
     the release principal; the key inside the signature is the pinned one (release_pin.signer_key_problem); the
-    receipt's own `signer` field names that same principal. A refusal starts with R_RELEASE_SIGNER, or with the
-    named reason of release_pin (release_pin.REASONS)."""
+    receipt's own `signer` field names that same principal. After one that does not hold the later ones keep their bad
+    defaults, since most cannot be asked without it. The words start with R_RELEASE_SIGNER, or with the named reason of
+    release_pin (release_pin.REASONS)."""
     ns = sign.NAMESPACES["receipt"]
     if not sign.enabled(root):
-        return f"{R_RELEASE_SIGNER}: no {sign.ALLOWED_REL.as_posix()} to verify against"
+        return q, f"{R_RELEASE_SIGNER}: no {sign.ALLOWED_REL.as_posix()} to verify against"
+    q = replace(q, signers_file=True)
     try:
         entries = [e for e in release_pin.signer_lines(root) if e.principal == RELEASE_PRINCIPAL]
     except ValueError as e:
-        return f"{release_pin.R_SIGNERS}: {e}"
+        return q, f"{release_pin.R_SIGNERS}: {e}"
+    q = replace(q, plain_lines=True, release_lines=stepdecide.count_word(len(entries)))
     if len(entries) != 1:
-        return (f"{R_RELEASE_SIGNER}: {sign.ALLOWED_REL.as_posix()} names {RELEASE_PRINCIPAL} on {len(entries)} "
-                "lines; exactly one is required")
+        return q, (f"{R_RELEASE_SIGNER}: {sign.ALLOWED_REL.as_posix()} names {RELEASE_PRINCIPAL} on {len(entries)} "
+                   "lines; exactly one is required")
     if ns not in entries[0].namespaces:
-        return f"{R_RELEASE_SIGNER}: {RELEASE_PRINCIPAL} is not allowed the namespace {ns}"
+        return q, f"{R_RELEASE_SIGNER}: {RELEASE_PRINCIPAL} is not allowed the namespace {ns}"
+    q = replace(q, namespace=True)
     pin = release_pin.problem(root)
     if pin is not None:
-        return f"{pin[0]}: {pin[1]}"
+        return q, f"{pin[0]}: {pin[1]}"
+    q = replace(q, pin=True)
     v = sign.verify(path, root, "receipt")
     if not v.ok:
-        return f"{R_RELEASE_SIGNER}: {v.reason}"
+        return q, f"{R_RELEASE_SIGNER}: {v.reason}"
+    q = replace(q, signature=True)
     if v.principal != RELEASE_PRINCIPAL:
-        return f"{R_RELEASE_SIGNER}: signed by {v.principal}, not {RELEASE_PRINCIPAL}"
+        return q, f"{R_RELEASE_SIGNER}: signed by {v.principal}, not {RELEASE_PRINCIPAL}"
+    q = replace(q, principal=True)
     other = release_pin.signer_key_problem(path)
     if other is not None:
-        return f"{other[0]}: {other[1]}"
+        return q, f"{other[0]}: {other[1]}"
+    q = replace(q, key_in_signature=True)
     try:
         rec: object = receipt.load(path)
     except (OSError, ValueError) as e:
-        return f"{R_RELEASE_SIGNER}: receipt unreadable: {e}"
+        return q, f"{R_RELEASE_SIGNER}: receipt unreadable: {e}"
     named = cast("dict[str, object]", rec).get("signer") if isinstance(rec, dict) else None
     if named != v.principal:
-        return f"{R_RELEASE_SIGNER}: the receipt names signer {named!r}, its signature is by {v.principal}"
-    return None
+        return q, f"{R_RELEASE_SIGNER}: the receipt names signer {named!r}, its signature is by {v.principal}"
+    return replace(q, signer_field=True), ""
 
 
-def accept_receipt(report_dir: Path, root: Path, *, report: bool = True) -> list[str]:
+ACCEPT = "ACCEPT"      # the one answer to `Receipt` that accepts
+
+
+def release_receipt_problem(path: Path, root: Path, program: stepdecide.Program | None = None) -> str | None:
+    """Why the receipt at `path` is not a release receipt signed by the release key, or None if it is. Asked is only
+    about the signer (`_signer_facts`): the other facts have their good values here, and accept_receipt asks for them."""
+    program = program or stepdecide.Program(stepdecide.own_program())
+    q, why = _signer_facts(stepdecide.Receipt(True, report_wanted=False, problems=False, release="true"), path, root)
+    said = program.ask([q])[0]
+    return None if said == ACCEPT else program.missing or why or f"{R_RELEASE_SIGNER}: {said}"
+
+
+def accept_receipt(report_dir: Path, root: Path, *, report: bool = True,
+                   program: stepdecide.Program | None = None) -> list[str]:
     """Whether the runner accepts the receipt of `report_dir` for the checkout at `root`: every problem of
-    receipt.problems, and, for a receipt that says it is a release, release_receipt_problem. Empty: accepted.
+    receipt.problems, and, for a receipt that says it is a release, what speaks against its signer. Empty: accepted.
+    Without a usable program (`program`; None: this installation's or checkout's) nothing is accepted.
     A non-release receipt is checked exactly as before (A4 adds nothing to it). The signed report.json the receipt
     names must be beside it: without the file nobody can compare it, and "accepted" would cover a report that was
     removed. Only a caller that reads the signed receipt alone (.custodiet/receipt.json is kept without its report)
     passes report=False."""
+    program = program or stepdecide.Program(stepdecide.own_program())
     rp, jp = report_dir / "receipt.json", report_dir / "report.json"
-    if not rp.is_file():
-        return [f"signature missing: no receipt.json in {report_dir}"]
-    probs = receipt.problems(rp, root, report_json=jp if report and jp.is_file() else None)
-    if report and not jp.is_file():
-        probs.append(f"report missing: no report.json in {report_dir}, so the receipt's report_sha256 cannot be checked")
-    try:
-        rec: object = receipt.load(rp)
-    except (OSError, ValueError):
-        return probs or ["receipt unreadable"]
-    # a release, or a receipt that does not say
-    if isinstance(rec, dict) and cast("dict[str, object]", rec).get("release") is not False:
-        rel = release_receipt_problem(rp, root)
-        if rel is not None:
-            probs.append(rel)
-    return probs
+    q, probs, signer = stepdecide.Receipt(report_wanted=report), list[str](), ""
+    if rp.is_file():
+        there = jp.is_file()
+        probs = receipt.problems(rp, root, report_json=jp if report and there else None)
+        q = replace(q, found=True, report_there=there, problems=bool(probs))
+        try:
+            rec: object = receipt.load(rp)
+        except (OSError, ValueError):
+            q = replace(q, release="unreadable")
+        else:
+            says = cast("dict[str, object]", rec).get("release") if isinstance(rec, dict) else None
+            q = replace(q, release="not-object" if not isinstance(rec, dict) else
+                        "true" if says is True else "false" if says is False else "unsaid")
+            if q.release in ("true", "unsaid"):      # a release, or a receipt that does not say
+                q, signer = _signer_facts(q, rp, root)
+    said = program.ask([q])[0]
+    if said == ACCEPT:
+        return []
+    if program.problem:
+        return [f"receipt not accepted: {program.missing}", *probs]
+    words = {"no-receipt": f"signature missing: no receipt.json in {report_dir}",
+             "no-report": f"report missing: no report.json in {report_dir}, so the receipt's report_sha256 cannot be "
+                          "checked",
+             "unreadable": "receipt unreadable", "not-object": "the receipt is no JSON object, so it says nothing"}
+    out: list[str] = []
+    for name in said.removeprefix("REFUSE ").split(","):
+        out += probs if name == "problems" else [(signer if name.startswith("release-") else words.get(name)) or name]
+    return out
 
 
-def _write_release_receipt(path: Path, rec: dict[str, object], key: Path, root: Path) -> None:
+def _write_release_receipt(path: Path, rec: dict[str, object], key: Path, root: Path,
+                           program: stepdecide.Program | None = None) -> None:
     """Write and sign a release receipt, then check it as accept_receipt would. A receipt that fails the release
     principal check is deleted with its signature before it is copied to .custodiet/: it is never written."""
     path.write_bytes(canonical(rec).encode())
     sp = sign.sign(path, key, "receipt")
-    problem = release_receipt_problem(path, root)
+    problem = release_receipt_problem(path, root, program)
     if problem is not None:
         path.unlink(missing_ok=True)
         sp.unlink(missing_ok=True)
@@ -1853,7 +1972,8 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
               finished: str, code: int, bottom: str, notes: list[str]) -> tuple[int, str]:
     """Sign report.json and write the signed receipt (custodes.receipt/1). A release run whose tree changed
     while it ran is refused: its verdicts would speak for a tree that no longer exists. Any signing failure
-    makes the run fail (exit 1). Returns the (possibly changed) exit code and bottom line."""
+    makes the run fail (exit 1). Returns the (possibly changed) exit code and bottom line. Not in the decision table:
+    it can only turn a code into 1, after the verdicts are settled."""
     assert ctx.signing_key is not None
     key = ctx.signing_key
 
@@ -1887,7 +2007,7 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
             # Phase 0 item 0.5: a release receipt binds the commit, the policy inputs and the built artifacts,
             # which the publish workflow checks (releasegate.py) before anything is uploaded
             rec.update(releasegate.receipt_fields(ctx.root, _target_rel(ctx.root, ctx.cfg.target), ctx.cfg.dists))
-            _write_release_receipt(ctx.report_dir / "receipt.json", rec, key, ctx.root)
+            _write_release_receipt(ctx.report_dir / "receipt.json", rec, key, ctx.root, ctx.decider)
         else:
             receipt.write_and_sign(ctx.report_dir / "receipt.json", rec, key, ctx.root)
     except ReleaseSignerRefused as e:
@@ -1938,8 +2058,10 @@ def _reuse_notes(ctx: _Ctx, outcomes: list[StepOutcome]) -> dict[str, list[str]]
 
 def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunReport:
     record = frozenset(s.id for s in ctx.reg.steps if s.kind == RECORD)
-    code = _exit_code(outcomes, record)
+    code = _exit_code(ctx.decider, outcomes, record)
     bottom = _bottom_line(outcomes, code, record)
+    if ctx.decider.problem:
+        bottom = f"FAIL: {NO_DECISION}{ctx.decider.missing}. {bottom}"
     ran = {o.step for o in outcomes}
     # the record-only steps a release must have run: all of the registry's (a release selects them all); in any
     # other run, those selected
@@ -2176,7 +2298,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                               what=f"preflight refused the run: {first}"[:600])
         return 2
     for o in rep.outcomes:
-        if o.status in ("FAIL", "ERROR"):
+        if o.status in ("FAIL", "ERROR") or o.fault:
             print(f"\n--- {o.step}: {o.status}, last lines (full log: logs/{o.step}.log)")
             log = rep.report_md.parent / "logs" / f"{o.step}.log"
             tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:] if log.is_file() else []

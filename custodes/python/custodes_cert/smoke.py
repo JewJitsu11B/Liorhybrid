@@ -127,7 +127,8 @@ def schedule_key(step: Any, pos: int) -> tuple[bool, bool, int, int]:
 
 def on_outcome(ctx: Any, step: Any, outcome: Any) -> None:
     """Called by the runner's pool after each step ends. Under fail-fast the first deciding step to end FAIL or
-    ERROR cancels the run: running steps are stopped, pending steps are SKIP, and one line names the step."""
+    ERROR cancels the run: running steps are stopped, pending steps are SKIP, and one line names the step. This choice is
+    not in the decision table (stepdecide.py): it says when to stop, and changes no verdict."""
     if not fail_fast_on(ctx.cfg) or step.kind != DECIDING or outcome.status not in ("FAIL", "ERROR"):
         return
     if ctx.cancel.is_set():

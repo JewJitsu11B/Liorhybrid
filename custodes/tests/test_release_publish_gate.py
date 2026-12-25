@@ -35,6 +35,7 @@ sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import receipt, release_pin, releasegate as rg, runner, sign  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
 from tests import release_checklist_helper as rch  # noqa: E402
+from tests.decisions import exit_code  # noqa: E402
 
 needs_ssh = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="no ssh-keygen")
 TARGET = "targets/t.toml"
@@ -263,7 +264,7 @@ def test_decision_refuse_is_refused(w: World) -> None:
 @needs_ssh
 def test_warm_release_with_a_reused_verdict_passes(w: World) -> None:
     """Owner ruling R001: a release may reuse verified signed receipts. Such a run ends with 5, never with 0."""
-    code = runner._exit_code([_oc("PASS"), _oc("REUSED")])  # pyright: ignore[reportPrivateUsage]
+    code = exit_code([_oc("PASS"), _oc("REUSED")])
     w.write(mode={"cold": False}, exit_code=code)
     assert (code, w.problems()) == (5, [])
 

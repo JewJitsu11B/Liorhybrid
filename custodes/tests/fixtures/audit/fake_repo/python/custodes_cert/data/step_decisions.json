@@ -1,0 +1,3 @@
+{"schema": "custodes.step-decisions/1", "blocks": [
+ {"name": "exit", "answers": ["1", "0", "5"]},
+ {"name": "final", "answers": ["RUN", "REUSED", "ERROR"]}]}

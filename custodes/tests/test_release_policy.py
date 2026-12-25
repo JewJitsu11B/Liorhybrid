@@ -26,7 +26,8 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import runner  # noqa: E402
+from custodes_cert import runner, stepdecide  # noqa: E402
+from tests.decisions import exit_code  # noqa: E402
 
 EXE = REPO / runner.POLICY_EXE
 VERDICTS = ("PASS", "FAIL", "SKIP", "ERROR", "WAIVED")
@@ -55,7 +56,7 @@ def all_pass() -> list[tuple[str, str]]:
 
 
 def test_python_exit_code_order() -> None:
-    code = runner._exit_code  # pyright: ignore[reportPrivateUsage]
+    code = exit_code
     assert code([outcome("a", "PASS")]) == 0
     assert code([outcome("a", "WAIVED")]) == 4
     assert code([outcome("a", "WAIVED"), outcome("b", "SKIP")]) == 4
@@ -71,7 +72,7 @@ def test_exit_code_agrees_with_lean_runCode(tmp_path: Path) -> None:
         for combo in itertools.product(VERDICTS, repeat=k):
             steps = [(f"s{i}", v) for i, v in enumerate(combo)]
             rc, out = policy(report(tmp_path, steps))
-            want = runner._exit_code([outcome(s, v) for s, v in steps])  # pyright: ignore[reportPrivateUsage]
+            want = exit_code([outcome(s, v) for s, v in steps])
             assert rc == 1 and out[0] == f"CODE {want}", (combo, out)   # no gate present: always REFUSE
             n += 1
     assert n == 155
@@ -283,14 +284,14 @@ def test_record_only_exit_code_agrees_with_runCodeK(tmp_path: Path) -> None:
     n = 0
     for dv, rv in itertools.product((*VERDICTS, "REUSED"), repeat=2):
         rc, out = policy(kreport(tmp_path, [("a", "decide", dv), ("r", "record", rv)], ["r"]))
-        want = runner._exit_code([outcome("a", dv), outcome("r", rv)], frozenset({"r"}))  # pyright: ignore[reportPrivateUsage]
+        want = exit_code([outcome("a", dv), outcome("r", rv)], frozenset({"r"}))
         assert rc == 1 and out[0] == f"CODE {want}", (dv, rv, out)
         n += 1
     assert n == 36
 
 
 def test_python_record_only_exit_code() -> None:
-    code = runner._exit_code  # pyright: ignore[reportPrivateUsage]
+    code = exit_code
     rec = frozenset({"r"})
     for v in ("PASS", "FAIL", "ERROR", "WAIVED"):
         assert code([outcome("a", "PASS"), outcome("r", v)], rec) == 0, v   # ran: recorded, not deciding
@@ -420,13 +421,14 @@ def test_sabotage_runner_exit_code_treating_record_only_as_deciding_is_caught(tm
     try:
         src = top / "custodes_cert" / "runner.py"
         text = src.read_text(encoding="utf-8")
-        old = "    if o.step in record and o.status in RECORD_RAN:\n"
+        old = "stepdecide.Exit([(o.status, o.step in record) for o in outcomes])"
         assert text.count(old) == 1
-        src.write_text(text.replace(old, "    if False:   # sabotage: record-only decides\n"), encoding="utf-8")
-        code = ("import sys; sys.path.insert(0, sys.argv[1]); from custodes_cert import runner as r; "
+        src.write_text(text.replace(old, old.replace("o.step in record", "False")), encoding="utf-8")   # all decide
+        code = ("import pathlib, sys; sys.path.insert(0, sys.argv[1]); from custodes_cert import runner as r; "
+                "p = r.stepdecide.Program(pathlib.Path(sys.argv[2])); "
                 "o = lambda s, v: r.StepOutcome(s, v, 0.0, None, '', None, []); "
-                "print(r._exit_code([o('a', 'PASS'), o('r', 'FAIL')], frozenset({'r'})))")
-        out = subprocess.run([sys.executable, "-c", code, str(top)], capture_output=True, text=True, check=True,
+                "print(r._exit_code(p, [o('a', 'PASS'), o('r', 'FAIL')], frozenset({'r'})), p.problem)")
+        out = subprocess.run([sys.executable, "-c", code, str(top), str(stepdecide.own_program())], capture_output=True, text=True, check=True,
                              timeout=120).stdout.strip()
         assert out == "1"   # test_python_record_only_exit_code expects 0: caught
     finally:

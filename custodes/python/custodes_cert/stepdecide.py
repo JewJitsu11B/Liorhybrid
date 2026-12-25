@@ -42,6 +42,8 @@ ASK = "custodes.decide/1"
 ANSWERS = "custodes.decide.answers/1"
 TIMEOUT_S = 60.0        # a batch takes well under a second; this is for a machine under load
 STATUSES = ("PASS", "FAIL", "SKIP", "ERROR", "WAIVED", "REUSED")
+HOW_IN_CHECKOUT = "To get it: `cargo build --locked --release -p custodes-cli` in the folder rust/ of the checkout"
+HOW_INSTALLED = "To get it: `pip install --force-reinstall custodiet-scientiam`, which brings the program with the package"
 MOST_INPUTS = 1_000_000     # of one block of the package data; a damaged number must not fill the memory
 # What a damaged installation, file or reply can raise: a folder that may not be read or is gone, a loop of links
 # (RuntimeError before Python 3.13), text nested too deep, a number that is too large, a Python without its own files.
@@ -318,6 +320,18 @@ def reference(path: Path | None = None) -> Reference:
 
 # ------------------------------------------------------------------------------------------------- the program
 
+def _name() -> str:
+    return "custodiet.exe" if os.name == "nt" else "custodiet"
+
+
+def own_program() -> Path | None:
+    """The program as cargo builds it from the checkout this file lies in, whether it is there or not. None: this is an
+    installation, whose program `find` looks for. It goes by this file and not by the folder that is being checked,
+    because the program has to fit the package data beside this file."""
+    rust = Path(__file__).resolve().parents[2] / "rust"
+    return rust / "target" / "release" / _name() if os.path.isfile(rust / "Cargo.toml") else None
+
+
 def find() -> Path:
     """The program of this installation: $CUSTODIET_EXE if it is set, else `custodiet` in `bin` beside the package (pip
     install --target; first, because no other installation puts one there), beside this Python, or in the folder where
@@ -342,11 +356,10 @@ def _find() -> Path:
         raise DecideError("this Python does not know where it is (sys.executable is empty)")
     folders = [Path(__file__).resolve().parents[1] / "bin", Path(sys.executable).parent, Path(sysconfig.get_path("scripts")),
                Path(sysconfig.get_path("scripts", sysconfig.get_preferred_scheme("user")))]
-    name = "custodiet.exe" if os.name == "nt" else "custodiet"
     for d in folders:
-        if os.path.isfile(d / name):
-            return d / name
-    raise DecideError(f"there is no {name} in " + ", ".join(str(d) for d in dict.fromkeys(folders)))
+        if os.path.isfile(d / _name()):
+            return d / _name()
+    raise DecideError(f"there is no {_name()} in " + ", ".join(str(d) for d in dict.fromkeys(folders)))
 
 
 @dataclass
@@ -355,6 +368,12 @@ class Program:
     exe: Path | None = None
     timeout_s: float = TIMEOUT_S
     problem: str = field(default="", init=False)
+
+    @property
+    def missing(self) -> str:
+        """For the reader: what is missing and how to get it; empty while there is no problem."""
+        how = HOW_INSTALLED if own_program() is None else HOW_IN_CHECKOUT
+        return f"{self.problem}. {how}" if self.problem else ""
 
     def ask(self, questions: Sequence[Question]) -> list[str]:
         """One answer for each question, in order. Never raises for want of a usable program: see `problem`."""
@@ -384,6 +403,8 @@ class Program:
             raise DecideError(f"{exe} cannot be started ({e})") from e
         if r.returncode != 0:
             said = r.stderr.decode("utf-8", "replace").strip()[:300]
+            if said.startswith("usage:"):      # its whole help text would hide the reason
+                said = "it does not know the command `decide`, so it is of an older version"
             raise DecideError(f"{exe} ended with {r.returncode}{f': {said}' if said else ''}")
         try:
             doc: object = loads(r.stdout.decode("utf-8"))
