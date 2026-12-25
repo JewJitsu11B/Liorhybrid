@@ -81,6 +81,7 @@ dependencies = [
  "custodes-check",
  "custodes-core",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

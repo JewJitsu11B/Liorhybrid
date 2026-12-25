@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 PROJECT = ("custodes_cert", "gates")
 CACHED_ROOTS = ("unit_key", "pathb_keys", "check_export", "export_modules", "olean_digests", "check_olean",
-                "digest_binary", "compile_module", "clash_free_batches", "check_pins", "copy_unchanged")
+                "digest_binary", "compile_module", "clash_free_batches", "check_pins", "judge_copy", "judge_kernels", "cached_unit")
 READ_ATTRS = ("read_text", "read_bytes", "glob", "rglob", "iterdir", "open")
 READ_CALLS = ("open", "toml_loads")
 RUNNERS = ("run", "_timed")

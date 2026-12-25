@@ -1,6 +1,7 @@
 """The declaration ledger (custodes.declledger/1), as a gate G0 can test: the code G3 uses
 (python/custodes_cert/declledger.py: append, open_ledger, checkpoints, plan; gates/g3_replay.py: node_deps_of,
-rewrite_export, temp_axioms) on one planted case. No Lean is run.
+rewrite_export, judge_copy) on one planted case. What counts is asked of the program custodes-decide, as in G3; no
+proof is checked.
 
 Usage: python3 gates/declledger_check.py --case CASE/case.toml
 
@@ -243,14 +244,11 @@ def run_axioms_case(c: Table, rep: Report, td: Path) -> None:
     else:
         g3.rewrite_export(EXPORT, rw, {thm})
         hits = set(keys.values()) if how == "certified" else set(keys.values()) - {keys[thm]}
-    ok, found = g3.temp_axioms(EXPORT, rw, facts, keys, hits)
-    for f in found:
-        rep.fail(f)
-    info = g3.scan_export(rw)
-    bad = g3.unpermitted_axioms(info["axioms"], ok)
-    if bad:
-        rep.fail(f"non-standard axioms in the closure: {', '.join(bad)}")
-    rep.note(f"{len(ok)} certified theorem(s) accepted as temporary axioms")
+    intact = "0" * 64
+    plan = [f"F {intact} {intact}", *(f"N {i} 0 0 0" if k in hits else "N - 0 - 0"
+                                      for i, k in enumerate(dict.fromkeys(keys.values()), 1))]
+    done = g3.judge_copy("the copy", rep, g3.scan_export(rw)["axioms"], plan, EXPORT, rw, facts, keys)
+    rep.note(f"{len(done.axioms)} certified theorem(s) accepted as temporary axioms")
 
 
 def equal_verdicts(cold: dict[Name, str], incremental: dict[Name, str]) -> list[str]:

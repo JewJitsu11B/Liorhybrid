@@ -1,6 +1,8 @@
 // `custodiet` command line (alias `custodes`). Exit codes everywhere: 0 accept/pass, 1 reject, 2 error; `run` adds
 // 3 (passed, but something was skipped), 4 (passed only with waivers, never 0) and 5 (passed with a reused verdict).
 // Anything but 0 must block a release; the one exception is 5 in a warm release run whose signed policy decision is RELEASE. `--json` prints one JSON object per command for CI logs.
+mod decide_cmd;
+
 use custodes_cert::Certificate;
 use custodes_check::{leansrc, Candidate, Checker, ExactRecheck, LeanKernel, Recheck, RecheckOutcome};
 use serde_json::json;
@@ -84,7 +86,7 @@ fn setup_answered(text: &str) -> bool {
 /// stdout, never under CI=true or --non-interactive. Python is started only when the question is still open.
 fn maybe_first_run(o: &Opts, a: &[&str]) {
     use std::io::IsTerminal;
-    if o.non_interactive || matches!(a, ["library", ..]) {
+    if o.non_interactive || matches!(a, ["library" | "decide", ..]) {
         return;
     }
     if matches!(std::env::var("CI").map(|v| v.trim().to_lowercase()).as_deref(), Ok("true" | "1" | "yes")) {
@@ -145,6 +147,8 @@ fn main() {
         ["cert", "check", f] => cert_check(&o, f),
         ["gate", g, rest @ ..] => gate(&o, g, rest),
         ["example", "torus"] => example_torus(&o),
+        // for the runner only, so not in USAGE
+        ["decide", rest @ ..] => decide_cmd::main(rest),
         ["selftest", rest @ ..] => py_module(&o, "custodes_cert.selftest", rest, PyArgs::ExeAndRoot, 2),
         ["pyenv", rest @ ..] => py_module(&o, "custodes_cert.pyenv", rest, PyArgs::None, 2),
         ["run", rest @ ..] => py_module(&o, "custodes_cert.runner", rest, PyArgs::Root, 5),

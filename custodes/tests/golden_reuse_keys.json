@@ -2,13 +2,13 @@
  "schema": "custodes.key-golden/1",
  "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
  "keys": {
-  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "c2d69bfaecc8fd12eae8d750fc026fa355f9df646c7c63dd95cd99ba1adcfbff",
-  "g3.pathb.fallback.Top": "9437c492464f08a2e0d9eaf92048f38a727b6f5aa592c9aad2112c32965ca8af",
-  "g3.pathb.library.Lib": "e6bb714fe6018fb048fa540f950431f6fc7b4d1f54821b48a0da106034b2f10d",
-  "g3.pathb.library.Lib.A": "203bac5061ddefad6a9d314bad274135582cf27de9b785c9cd53d9aae1c5f7f9",
-  "g3.unit.cert": "24781d350f02391ed525ec289d590232303811caff2427c7b5b700cf82afde02",
-  "g3.unit.fallback": "521bf9e65f18da015f8fac1b1a1d284eb366b5c63081a7f1443b45078cab112a",
-  "g3.unit.library": "4aaa2f1a0aee5ad0c383184f09245a7e35e74c8fa7deeab25c7b15794fac0d30",
+  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "be5b116c1d8bb77364234bc529ff74a8123e4673e902631b7ee14c76c4d30835",
+  "g3.pathb.fallback.Top": "3067ab3c5083df9d0f7ac401d4a4c490304ef8ffcada008dfa7357246d86e22e",
+  "g3.pathb.library.Lib": "8e40324ba29e3ae4c7899328e3e5273593a5cbf533869f9de9f1f27214a7db7e",
+  "g3.pathb.library.Lib.A": "14c838d9e95b44add0c44d851b6dd8d1dc5802bdd727ee0d159519c5e2e24ab8",
+  "g3.unit.cert": "fb2617092b4e8fc10c528e55f90674525774c938daa36b6570a830f7cdc94a4c",
+  "g3.unit.fallback": "340face7ec417e11ff537787be1788ca31c97804962d8145680d2cfd55c5d1bd",
+  "g3.unit.library": "d00f56b70335c7b8d2c09342d3d90b754d4dc0cc4c083018191dd9f9d9caa59b",
   "selftest.input_names": "fdbb39273c06005ffed12a7947dd83e27e702fe7a63ac2f6ebde1810d5c769cc",
   "selftest.key": "8ddf7827733b274aea11dba66d0e57ced44028332c8f94bfd09839c7e20b1782"
  },
@@ -171,6 +171,54 @@
    ],
    "date": "2026-12-25T00:30:08+00:00",
    "reason": "gates/g3_replay.py reads a certificate through schema.loads, so that a key given twice is refused (the source emitted for a certificate that was accepted is the same), and a comment and a local name of gates/replay/ExportModules.lean lose a word G1 looks for: Lean cannot read this file alone, because the exporter is not in the library's project"
+  },
+  {
+   "kind": "key_break",
+   "previous": "fc8e90668b84ce8892055a99999bf7fd31f4c8310aca366bbc2d4728e0579007",
+   "keys_sha": "1812ca3441cbcc3b3c03d2bee4cf1bff00cc0a1e9bcb525d1e0a21bace7de760",
+   "changed": [
+    "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-25T13:44:59+00:00",
+   "reason": "v0.1.9.1 S2: G3 asks custodes-decide; its sources and decide.py join the checking code"
+  },
+  {
+   "kind": "key_break",
+   "previous": "1812ca3441cbcc3b3c03d2bee4cf1bff00cc0a1e9bcb525d1e0a21bace7de760",
+   "keys_sha": "a7f8ab92db70a4c2656339e77562e4e13cae9496f19fc9ed5e269d4ed0bc1e30",
+   "changed": [
+    "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-25T16:42:52+00:00",
+   "reason": "declledger.look_at_unit: a unit record revoked with an empty reason is a revocation and no longer reported as an altered file (v0.1.9.1, batch S2, repair). declledger.py is in the keys of units and path B; no key of a declaration changes."
+  },
+  {
+   "kind": "key_break",
+   "previous": "a7f8ab92db70a4c2656339e77562e4e13cae9496f19fc9ed5e269d4ed0bc1e30",
+   "keys_sha": "d4ffba1faee25e812c18de04f954df7c3adce836fdaa794b2640f08a283f3f7d",
+   "changed": [
+    "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-25T18:33:49+00:00",
+   "reason": "v0.1.9.1, stage 2: the Lean definition ReleaseReuse.narrow is called withholdCold (lane 48, gate G4: a paper cites another theorem named narrow); in the keyed files g3_replay.py and declledger.py only the name in two docstrings changed; no unit was recorded under the previous keys in a release, and the one full check before 0.1.9.1 follows"
   }
  ]
 }

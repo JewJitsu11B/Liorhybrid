@@ -14,6 +14,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -23,8 +24,9 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import ELAN_BIN, Report  # noqa: E402
-from custodes_cert import declcert, declledger as dl  # noqa: E402
+from custodes_cert import decide, declcert, declledger as dl  # noqa: E402
 from tests.conftest import keep_g3  # noqa: E402
+from tests.test_declseed import mutate  # noqa: E402
 
 needs_lean = pytest.mark.skipif(not (Path(ELAN_BIN) / "lake").exists(), reason="no Lean toolchain (elan)")
 needs_ssh = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="no ssh-keygen")
@@ -86,11 +88,19 @@ def populated(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[dl.Ledger, di
     return lg, nd, p.hits
 
 
+def release_hits(lg: dl.Ledger, nd: dict[str, set[str]]) -> set[str]:
+    """The keys a release uses again, asked as check_export asks."""
+    return dl.plan(lg, nd, True, g3.release_cold()).hits
+
+
+def cold_release() -> bool:
+    return True
+
+
 def assert_release_reuses_verified(lg: dl.Ledger, nd: dict[str, set[str]], hits: set[str]) -> None:
     """The guarded property: a release counts every alive entry of the verified ledger, and nothing else."""
-    assert g3.release_hits(lg, nd, hits) == hits
-    assert all(g3.release_covered(lg, k) for k in nd)
-    assert not g3.release_covered(lg, "0" * 64)
+    assert release_hits(lg, nd) == hits == set(nd)
+    assert release_hits(lg, {**nd, "0" * 64: set()}) == hits
 
 
 @needs_ssh
@@ -102,20 +112,16 @@ def test_release_reuses_every_verified_entry(tmp_path: Path, monkeypatch: pytest
 
 
 @needs_ssh
-def test_sabotage_release_covered_false_fails_the_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sabotage_a_release_that_counts_nothing_fails_the_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Sabotage: the old option (c) (nothing counts) must fail the guard: it redoes validated work."""
     monkeypatch.delenv(g3.RELEASE_COLD_ENV, raising=False)
     lg, nd, hits = populated(tmp_path, monkeypatch)
-
-    def covered(lg: dl.Ledger, key: str) -> bool:
-        return False
-
-    monkeypatch.setattr(g3, "release_covered", covered)
+    monkeypatch.setattr(g3, "release_cold", cold_release)
     with pytest.raises(AssertionError):
         assert_release_reuses_verified(lg, nd, hits)
 
 
-def revoked_case(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[dl.Ledger, dict[str, set[str]], set[str], str]:
+def revoked_case(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[dl.Ledger, dict[str, set[str]], str]:
     """f revoked after certification; g depends on f."""
     w = World(tmp, monkeypatch)
     keys = declcert.compute_keys(closure(), TC, PINS, "p")
@@ -124,13 +130,13 @@ def revoked_case(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[dl.Ledger,
     f = keys[("f",)]
     dl.append(w.store, w.root, w.root, [{"op": "revoke", "key": f, "reason": "test"}], w.key)
     lg = w.open()
-    return lg, nd, set(nd), f
+    return lg, nd, f
 
 
-def assert_revoked_refused(lg: dl.Ledger, nd: dict[str, set[str]], hits: set[str], f: str) -> None:
+def assert_revoked_refused(lg: dl.Ledger, nd: dict[str, set[str]], f: str) -> None:
     g = next(k for k, d in nd.items() if f in d and k != f)
-    assert not g3.release_covered(lg, f)
-    kept = g3.release_hits(lg, nd, hits)
+    assert release_hits(lg, {f: set()}) == set()
+    kept = release_hits(lg, nd)
     assert f not in kept and g not in kept                   # a node over a revoked dependency is re-checked
     assert len(kept) == 1                                    # h, independent, still counts
 
@@ -145,11 +151,7 @@ def test_revoked_entry_and_its_dependents_are_rechecked(tmp_path: Path, monkeypa
 def test_sabotage_ignoring_revocation_is_caught(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(g3.RELEASE_COLD_ENV, raising=False)
     case = revoked_case(tmp_path, monkeypatch)
-
-    def covered(lg: dl.Ledger, key: str) -> bool:
-        return key in lg.certs                                # certified, revocation ignored
-
-    monkeypatch.setattr(g3, "release_covered", covered)
+    mutate(monkeypatch, dl, "key_lines", "decide.flag(k in lg.revoked)", '"0"')      # the fact is not read
     with pytest.raises(AssertionError):
         assert_revoked_refused(*case)
 
@@ -189,36 +191,38 @@ def test_unsigned_or_foreign_head_is_refused_on_opening(tmp_path: Path, monkeypa
 def test_cold_release_by_request_counts_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     lg, nd, hits = populated(tmp_path, monkeypatch)
     monkeypatch.setenv(g3.RELEASE_COLD_ENV, "1")
-    assert g3.release_hits(lg, nd, hits) == set()
-    assert not any(g3.release_covered(lg, k) for k in nd)
+    p = dl.plan(lg, nd, True, g3.release_cold())
+    assert p.hits == set() and p.withheld == len(hits)
 
 
 @needs_ssh
 def test_partial_coverage_fails_closed_through_dependencies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A covered node over an uncovered dependency is not counted either."""
-    lg, nd, hits = populated(tmp_path, monkeypatch)
+    lg, nd, _ = populated(tmp_path, monkeypatch)
     keys = declcert.compute_keys(closure(), TC, PINS, "p")
     f, g, h = keys[("f",)], keys[("g",)], keys[("h",)]
-
-    def covered(lg: dl.Ledger, key: str) -> bool:
-        return key in {g, h}                                  # f, the dependency of g, is not covered
-
-    monkeypatch.setattr(g3, "release_covered", covered)
-    assert g3.release_hits(lg, nd, hits) == {h}
+    del lg.certs[f]                                           # f, the dependency of g, is not covered
+    assert release_hits(lg, nd) == {h}
     assert f in nd[g]
 
 
-def test_gate_wires_release_coverage_everywhere_the_ledger_is_evidence() -> None:
-    """The four places a ledger entry stands in for kernel work each consult release_covered in a release run: node
-    reuse (theorems as axioms), whole-unit reuse, the cached export, and path B. This pins the wiring so a refactor
-    cannot drop one silently."""
+def test_gate_wires_the_release_everywhere_the_ledger_is_evidence() -> None:
+    """Wherever a ledger entry stands in for kernel work, custodes-decide is told whether the run is a release and
+    whether that is a cold one: node reuse (theorems as axioms), the copy and the kernels that rest on it, whole-unit
+    reuse with the cached export, path B, and what may be recorded. This pins the wiring so a refactor cannot drop one
+    silently."""
     src = (REPO / "gates" / "g3_replay.py").read_text(encoding="utf-8")
     ce = src[src.index("def check_export("):src.index("def clash_free_batches(")]
-    assert "if lrun.release:\n            # item 8e" in ce and "hits = release_hits(lrun.lg, nd, pl.hits)" in ce
+    assert "release = lrun is not None and lrun.release" in ce
+    assert "keys_now), release, release_cold())" in ce and "rw, lfacts, keys_now, release)" in ce
+    assert "export, export_sha, release)" in ce
+    for fn, end in (("def judge_copy(", "def node_deps_of("), ("def judge_kernels(", "def unit_reuse_key(")):
+        assert src[src.index(fn):src.index(end)].count("release, release_cold())") == 1
+    assert "look_at_unit(lrun.lg, lrun.store, ukey, modules, lrun.release, release_cold())" in src
     rp = src[src.index("def replay("):]
     assert "rep.note(RELEASE_COLD_NOTE if release_cold() else RELEASE_NOTE)" in rp and "lrun.release = release" in rp
-    assert "if rec is not None and lrun.release and not all(\n                        release_covered(" in rp
-    assert "or (lrun.release and not release_covered(lrun.lg, bkeys[m]))]" in rp
+    assert 'decide.ask("pathb", mfacts, lrun.release, release_cold())' in rp
+    assert 'decide.ask("append", ' in rp and "lrun.release, release_cold())\n                if a.yes(" in rp
 
 
 # ----------------------------------------------------------------------- unit and path B keys: checking code only
@@ -233,7 +237,7 @@ def key_moves(edit: tuple[str, str]) -> bool:
     return g3.code_digest("g3_replay.py", src.replace(*edit), g3.KEY_EXEMPT) != a
 
 
-RELEASE_EDIT = ("    if release_cold():\n        return False\n", "    if release_cold():\n        return bool(0)\n")
+RELEASE_EDIT = ('    return os.environ.get(RELEASE_COLD_ENV) == "1"\n', '    return bool(os.environ.get(RELEASE_COLD_ENV) == "1")\n')
 NOTE_EDIT = ('RELEASE_NOTE = "release: verified', 'RELEASE_NOTE = "release (edited): verified')
 CHECK_EDIT = ("def scan_export(path: Path) -> dict[str, list[Name]]:\n",
               "def scan_export(path: Path) -> dict[str, list[Name]]:\n    _unused = 0\n")
@@ -348,11 +352,13 @@ def test_g3_release_reuses_the_verified_ledger(tmp_path: Path, monkeypatch: pyte
     assert_release_checked_everything(spy, rep)
     monkeypatch.delenv(g3.RELEASE_COLD_ENV)
 
-    # (d) sabotage: the old option (c) (release_covered always False) redoes the work, which the guard catches
-    def covered(lg: dl.Ledger, key: str) -> bool:
-        return False
+    # (d) sabotage: the old option (c) (nothing in the ledger counts in a release) redoes the work, which the guard catches
+    ask = decide.ask
 
-    monkeypatch.setattr(g3, "release_covered", covered)
+    def nothing_counts(question: str, facts: Sequence[str], release: bool = False, cold: bool = False) -> decide.Answer:
+        return ask(question, facts, release, release or cold)
+
+    monkeypatch.setattr(decide, "ask", nothing_counts)
     spy.clear()
     code, rep = run_g3(case, monkeypatch, spy)
     assert code == 0, rep.findings
@@ -375,14 +381,15 @@ def pathb_rechecked(case: Path, w: World, monkeypatch: pytest.MonkeyPatch) -> tu
     dl.append(w.store, w.root, w.root, [{"op": "revoke", "key": bkey, "reason": "F4 test"}], w.key)
     lg = w.open()
     ukey = next(iter(lg.units))
-    assert lg.unit_alive(ukey) is not None                   # the unit record is still alive
-    assert not lg.pathb_alive(bkey)
+    look = dl.look_at_unit(lg, w.store, ukey)
+    assert look is not None and look.whole                   # the unit record is still alive
+    assert not dl.pathb_counts(lg, bkey, mod)
     calls: list[list[str]] = []
     orig = g3.check_olean
 
-    def check(label: str, host: Path, modules: list[str], *a: object) -> None:
+    def check(label: str, host: Path, modules: list[str], *a: object) -> str:
         calls.append(list(modules))
-        orig(label, host, modules, *a)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+        return orig(label, host, modules, *a)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
 
     monkeypatch.setattr(g3, "check_olean", check)
     spy.clear()
@@ -396,7 +403,7 @@ def pathb_rechecked(case: Path, w: World, monkeypatch: pytest.MonkeyPatch) -> tu
 @needs_ssh
 def test_revoked_pathb_key_is_checked_again_under_whole_unit_reuse(tmp_path: Path,
                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
-    """F4 (audit): the whole-unit reuse branch returned before the per-module pathb_alive check, so a revoked path B
+    """F4 (audit): the whole-unit reuse branch returned before the per-module path B question, so a revoked path B
     key was counted reused. Revoking it must send its module to path B again, though every node key is alive."""
     w = World(tmp_path, monkeypatch)
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(w.key))

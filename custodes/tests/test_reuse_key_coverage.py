@@ -28,7 +28,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import ALLOWED_AXIOMS, Report, CUSTODES, ELAN_BIN, GateError  # noqa: E402
-from custodes_cert import declcert, declledger as dl, declseed, sign  # noqa: E402
+from custodes_cert import decide, declcert, declledger as dl, declseed, sign  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
 from tests.test_declledger import PINS, TC, Env, cert_rows, certify_all, closure, deps  # noqa: E402
 from tests.test_declledger_release import World, run_g3  # noqa: E402
@@ -314,8 +314,9 @@ def axiom_export(p: Path, name: tuple[str | int, ...]) -> Path:
 
 @pytest.mark.parametrize("name", IMITATIONS, ids=[".".join(map(str, n)) for n in IMITATIONS])
 def test_an_axiom_that_only_reads_like_a_permitted_one_is_refused(name: tuple[str | int, ...], tmp_path: Path) -> None:
-    got = g3.unpermitted_axioms(g3.scan_export(axiom_export(tmp_path / "x.ndjson", name))["axioms"], set())
-    assert got == [f"«{name[0]}»"]
+    rep = Report("G3")
+    g3.judge_copy("u", rep, g3.scan_export(axiom_export(tmp_path / "x.ndjson", name))["axioms"])
+    assert rep.findings == [f"u: non-standard axioms in the closure: «{name[0]}»"]
 
 
 def test_the_check_program_of_the_planted_cases_compares_names_by_their_parts(
@@ -332,20 +333,28 @@ def test_the_check_program_of_the_planted_cases_compares_names_by_their_parts(
         rep = Report("declledger")
         check.run_axioms_case({}, rep, tmp_path)
         assert [f for f in rep.findings if "non-standard" in f] == (
-            ["non-standard axioms in the closure: «Classical.choice»"] if code else []), rep.findings
+            ["the copy: non-standard axioms in the closure: «Classical.choice»"] if code else []), rep.findings
 
 
 def test_permitted_and_certified_axioms_pass_by_their_parts() -> None:
     good: list[g3.Name] = [tuple(a.split(".")) for a in ALLOWED_AXIOMS]
-    assert g3.unpermitted_axioms(good, set()) == []
-    assert g3.unpermitted_axioms([("A", "b"), ("A.b",), ("A", 1), ("A", "1")], {("A", "b"), ("A", 1)}) == ["A.«1»", "«A.b»"]
+    rep = Report("G3")
+    g3.judge_copy("u", rep, good)
+    assert rep.findings == []
+    certified: list[g3.Name] = [("A", "b"), ("A", 1)]
+    changed = [f"C thm {i} 9 - 0 axiom {i} 9 0 0 thm 0 {decide.name(n)}" for i, n in enumerate(certified, 5)]
+    used = [(0, certified[0]), (0, ("A.b",)), (1, certified[1]), (1, ("A", "1"))]
+    a = decide.ask("copy", [f"F {'0' * 64} {'0' * 64}", "N 1 0 0 0", *g3.POLICY_LINES, *changed,
+                            *(f"A {i} {decide.name(n)}" for i, n in used)])
+    assert a.words["A"] == ["yes", "no", "yes", "no"] and not a.yes("copy")
+    assert [g3.spelled(n) for _, n in used] == ["A.b", "«A.b»", "A.1", "A.«1»"]
 
 
 @pytest.mark.lean_kernel
 @needs_lean
 def test_nanoda_compares_joined_text(tmp_path: Path) -> None:
     """Why G3 has to refuse such a name itself: nanoda's permitted list is a list of texts. If this test fails, nanoda
-    has learned to tell them apart, and only the comment at unpermitted_axioms is out of date."""
+    has learned to tell them apart, and only the comment at judge_copy is out of date."""
     exp = axiom_export(tmp_path / "x.ndjson", IMITATIONS[0])
     cfg = tmp_path / "nanoda.json"
     for permitted, ok in ((["Classical.choice"], True), (["«Classical.choice»"], False), ([], False)):

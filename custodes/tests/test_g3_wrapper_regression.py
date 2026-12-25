@@ -11,14 +11,17 @@ check_export, behavioral: old and new run on the same stored export, roots and l
 .olean cross-check and binary lookups replaced by stubs (those are unchanged code; the stubs record exactly what each
 kernel was given). Findings, the unit cone, the ledger counters, and every byte handed to each kernel must be
 identical, also for three sabotages each version must reject identically: an altered declaration, a dropped
-declaration and a kernel that rejects. A release run of the new code may only narrow reuse (release_hits).
+declaration and a kernel that rejects. A release run of the new code may only narrow reuse.
+The old file decides with the Python of its day (tests/reference_decide.py), today's asks custodes-decide.
 Inputs: the committed fixture export with a throwaway ledger (always), and the stored 18 December exports with the
 real ledger opened read-only (where present: CUSTODES_REGRESS_STORE, default ~/.cache/custodes/alexandria/ledger;
 CUSTODES_REGRESS_ALL=1 for every export, else those up to 110 MB). Nothing is written to the store (snapshot).
 
 replay and finish_ledger, structural: both run Lean and the whole gate, so they are compared by syntax tree with a
-non-release run substituted (release, lrun.release and keep_rec False, constants folded, notes dropped). The only
-difference left must be the path B entries filter `not lrun.lg.pathb_alive(bkeys[m])` over `todo`, which is the
+non-release run substituted (release, lrun.release and keep_rec False, constants folded, notes dropped). Two parts of
+them ask custodes-decide since v0.1.9.1 and are compared by what they do, in tests/test_decide_side_by_side.py: the unit
+function `go` and the last look of finish_ledger. Here the parts of 31fe6529 stand in their place, the last commit
+before. The only difference left must be the path B entries filter `not lrun.lg.pathb_alive(bkeys[m])` over `todo`, which is the
 identity when not in a release: todo is already exactly the modules whose key is not alive, and the ledger is not
 modified before the run's end.
 
@@ -49,7 +52,8 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3new  # noqa: E402
 from gates.common import GateError, Report  # noqa: E402
-from custodes_cert import declcert, declledger as dl, reuse, sign  # noqa: E402
+from custodes_cert import decide, declcert, declledger as dl, reuse, sign  # noqa: E402
+from tests import reference_decide as ref  # noqa: E402
 
 OLD_FILE = REPO / "tests" / "fixtures" / "g3_replay_ae804d5.py"
 OLD_BLOB = "543f0d10d58948f3939dc09cfe34fffc49388402"      # git rev-parse ae804d5:custodes/gates/g3_replay.py
@@ -72,7 +76,7 @@ def load_old() -> ModuleType:
     # v0.1.9.1 (custodes.declfacts/2) changed on purpose what a declaration's hashes and dependencies cover, so every key
     # differs from ae804d5's; tests/test_reuse_key_coverage.py checks that. Given today's two functions, everything else
     # check_export does is still compared with ae804d5.
-    mod.__dict__.update(digest_export=g3new.digest_export, export_deps=g3new.export_deps)
+    mod.__dict__.update(digest_export=g3new.digest_export, export_deps=g3new.export_deps, declledger=ref.DL)
     return mod
 
 
@@ -139,6 +143,16 @@ class Unit:
     roots: Path
 
 
+def entries_of(mod: ModuleType, cone: Any, rep: Report) -> list[dict[str, object]]:
+    """The entries of the declarations that this unit would append if path B passes."""
+    if mod is G3OLD:
+        return list(cone.entries)
+    if not cone.kernels or cone.batch is None:
+        return []
+    a = decide.ask("append", [*cone.facts, f"D {len(rep.findings)}", cone.kernels, "M - 0 X", "B 0 0 1 X", "G 1 0"])
+    return [cone.batch, *({"op": "cert", "key": cone.keys[i], "b": "last"} for i in a.write)] if a.yes("append") else []
+
+
 def outcome(mod: ModuleType, u: Unit, lg: dl.Ledger | None, tmp: Path, mp: pytest.MonkeyPatch,
             kernels: Kernels, release: bool = False) -> dict[str, object]:
     """One check_export of `u` by `mod`, everything that decides or records a verdict."""
@@ -153,7 +167,7 @@ def outcome(mod: ModuleType, u: Unit, lg: dl.Ledger | None, tmp: Path, mp: pytes
     rep = Report("G3")
     lrun = None
     if lg is not None:
-        lrun = mod.LedgerRun(lg=lg, store=STORE, keys_root=REPO, pending=[], lock=threading.Lock(),
+        lrun = mod.LedgerRun(lg=ref.ledger(lg) if mod is G3OLD else lg, store=STORE, keys_root=REPO, pending=[], lock=threading.Lock(),
                              fresh_keys=set())
         if release:
             lrun.release = True
@@ -176,7 +190,7 @@ def outcome(mod: ModuleType, u: Unit, lg: dl.Ledger | None, tmp: Path, mp: pytes
                         cast(dict[str, object], v).pop("date", None)
             h.update(json.dumps(o, sort_keys=True).encode())
         bundle = h.hexdigest()
-    entries = [{**e, "cert": "<bundle>"} if e.get("op") == "batch" else e for e in cone.entries]
+    entries = [{**e, "cert": "<bundle>"} if e.get("op") == "batch" else e for e in entries_of(mod, cone, rep)]
     res: dict[str, object] = {
         "findings": list(rep.findings),
         "cone": sorted((".".join(map(str, n)), k) for n, k in cone.cone.items()),
@@ -504,7 +518,26 @@ K2_NAMES = [
 """)]
 
 
+# v0.1.9.1: the parts that ask custodes-decide, from their first line to the text after them
+ASKING = [("        def go(urep: Report) -> None:\n", "        return go\n"),
+          ("        if not c.node_keys:\n            rep.fail(f\"release: imported", "    rep.note(f\"release: {total - dead} of")]
+
+
+def before_decide(src: str) -> str:
+    """Today's text with the two parts of 31fe6529 in the place of those that ask."""
+    was = (REPO / "tests" / "fixtures" / "g3_replay_31fe6529.py").read_text(encoding="utf-8")
+
+    def part(text: str, first: str, after: str) -> str:
+        assert text.count(first) == 1, first
+        i = text.index(first)
+        return text[i:text.index(after, i)]
+    for first, after in ASKING:
+        src = src.replace(part(src, first, after), part(was, first, after))
+    return src
+
+
 def before_k2(src: str) -> str:
+    src = before_decide(src)
     for now, was in K2_NAMES:
         assert src.count(now) == 1, f"step K2's text changed again: {now[:60]!r}"
         src = src.replace(now, was)
@@ -523,7 +556,7 @@ def normalized(src: str, name: str) -> str:
 
 
 def todo_is_not_alive(src: str) -> bool:
-    """In the normalized new replay, todo is either every module (no ledger: no path B entries are made) or exactly
+    """In the normalized replay of 31fe6529, todo is either every module (no ledger: no path B entries are made) or exactly
     the modules whose path B key is not alive (with a ledger, the only branch that makes entries)."""
     tree = ast.parse(src)
     fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "replay")
@@ -541,7 +574,9 @@ def test_non_release_path_unchanged(name: str) -> None:
 
 
 def test_entries_filter_is_identity_outside_a_release() -> None:
-    assert todo_is_not_alive((REPO / "gates" / "g3_replay.py").read_text(encoding="utf-8"))
+    """The filter is taken out of 31fe6529 before the comparison. Today one word of custodes-decide says both, whether a
+    module is replayed and whether its record is new (tests/test_decide_side_by_side.py)."""
+    assert todo_is_not_alive((REPO / "tests" / "fixtures" / "g3_replay_31fe6529.py").read_text(encoding="utf-8"))
 
 
 def test_ledger_run_fields_only_added() -> None:
@@ -554,8 +589,8 @@ def test_ledger_run_fields_only_added() -> None:
 
 def test_sabotage_a_non_release_change_trips_the_structural_check() -> None:
     new = before_k2((REPO / "gates" / "g3_replay.py").read_text(encoding="utf-8"))
-    anchor = "lrun.pathb_reused += len(mods) - len(todo)"
+    anchor = 'rep.fail("[replay] selects nothing; nothing was replayed")'
     assert new.count(anchor) == 1
-    bad = new.replace(anchor, "lrun.pathb_reused += len(mods)")
+    bad = new.replace(anchor, "pass")
     old = OLD_FILE.read_text(encoding="utf-8")
     assert normalized(bad, "replay") != normalized(old, "replay")

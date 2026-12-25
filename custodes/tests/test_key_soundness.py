@@ -29,6 +29,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import CUSTODES, GATES  # noqa: E402
+from custodes_cert import decide  # noqa: E402
 from tools import key_screen as ks  # noqa: E402
 from tools import selftest_sample as ss  # noqa: E402
 from tests import key_deps as kd  # noqa: E402
@@ -40,7 +41,8 @@ def code_tree(tmp: Path) -> Path:
     """A copy of every file the code input reads, laid out as the checkout lays it out."""
     root = tmp / "cust"
     from custodes_cert import keycompat
-    for p in keycompat.keyed_code_paths(GATES, CUSTODES, g3.LEDGER_CODE):
+    unkeyed = [CUSTODES / "lean" / s for s in decide.SOURCES if s not in decide.KEYED]
+    for p in [*keycompat.keyed_code_paths(GATES, CUSTODES, g3.LEDGER_CODE), *unkeyed]:
         dst = root / p.relative_to(CUSTODES)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(p, dst)
@@ -69,7 +71,7 @@ CODE_CASES = [
     ("C2", G, "# test hook (fixtures only, [replay] path_prepend)",
      "# test hook (fixtures only, [replay] path_prepend; edited)", False),
     ("C4", "gates/common.py", None, "\n# a comment only\n", False),
-    ("C5", G, '"Lean default kernel accepts the solution" not in out', '"Lean default kernel" not in out', True),
+    ("C5", G, '"Lean default kernel accepts the solution" in out', '"Lean default kernel" in out', True),
     ("C6", G, 'mode: str = "default", run_id: str = "",', 'mode: str = "release", run_id: str = "",', True),
     ("C7", G, '"nat_extension": True, "string_extension": True', '"nat_extension": False, "string_extension": True',
      True),
@@ -78,7 +80,14 @@ CODE_CASES = [
     ("C9", "python/custodes_cert/declcert.py", "            if d not in facts:",
      "            if d not in facts and False:", True),
     ("C10", "gates/replay/ExportModules.lean", None, "\n-- comment only\n", True),   # Lean drivers: by bytes (O3)
-    ("C11", G, "release_covered(lg, k) and all(d in kept", "release_covered(lg, k) or all(d in kept", False),
+    ("C11", G, 'return os.environ.get(RELEASE_COLD_ENV) == "1"', "return False", False),
+    # the decisions in Lean, by bytes; ReleaseReuse.lean only takes answers away, in a cold release (see _code_hash)
+    ("C11a", "lean/Custodes/Policy/ReleaseReuse.lean", None, "\n-- edited\n", False),
+    ("C11b", "lean/Custodes/Policy/Reuse.lean", None, "\n-- edited\n", True),
+    ("C11c", "lean/Custodes/Policy/Kernels.lean", None, "\n-- edited\n", True),
+    ("C11d", "lean/CustodesDecide.lean", None, "\n-- edited\n", True),
+    ("C11e", "python/custodes_cert/decide.py", "if r.returncode != 0:", "if r.returncode > 2:", True),
+    ("C11f", "python/custodes_cert/declledger.py", "decide.flag(k in lg.revoked)", "decide.flag(False)", True),
     ("C12", G, 'release = a.release or cfg.get("release") is True', 'release = cfg.get("release") is True', False),
     ("C14", G, "UNIT_JOBS = 3", "UNIT_JOBS = 2", True),                                 # over-invalidation (O2)
 ]
@@ -265,6 +274,8 @@ KEYED = "keyed"
 DEPS: dict[tuple[str, str], tuple[str, str]] = {
     ("module", "custodes_cert.declcert"): (KEYED, "in the code input (_code_hash)"),
     ("module", "custodes_cert.declledger"): (KEYED, "in the code input (_code_hash)"),
+    ("module", "custodes_cert.decide"): (KEYED, "in the code input (_code_hash), with the Lean files the program is built "
+                                                "from; ReleaseReuse.lean is not: it only takes answers away"),
     ("module", "gates.common.CUSTODES"): (KEYED, "gates/common.py is in the code input"),
     ("module", "custodes_cert.certbatch"): ("allow", "key-function input (header parser): a change re-keys once then "
                                             "misses (audit R1, C19); guarded by tests/test_certbatch.py and the R1 "
@@ -320,7 +331,7 @@ DEPS: dict[tuple[str, str], tuple[str, str]] = {
                                              "binaries that check_pins hashes"),
 }
 # exempt (unkeyed) functions the cached region may call: they run live on every run and can only narrow reuse
-LIVE_EXEMPT = {"release_cold", "release_covered", "release_hits", "_code_hash", "code_digest"}
+LIVE_EXEMPT = {"release_cold", "_code_hash", "code_digest"}
 
 
 def sources(g3_text: str | None = None) -> dict[str, str]:
@@ -361,8 +372,9 @@ def test_sabotage_unmapped_file_read_trips_the_audit() -> None:
 
 def test_sabotage_unmapped_executable_and_env_trip_the_audit() -> None:
     text = (REPO / G).read_text(encoding="utf-8")
-    bad = text.replace("def copy_unchanged(copy: Path, sha: str, label: str, rep: Report) -> bool:\n",
-                       "def copy_unchanged(copy: Path, sha: str, label: str, rep: Report) -> bool:\n"
+    anchor = "    out, out_nd = lean.stdout + lean.stderr, nanoda.stdout + nanoda.stderr\n"
+    assert text.count(anchor) == 1                               # the first line of judge_kernels
+    bad = text.replace(anchor, anchor +
                        '    run(["z3", "-version"], copy, 60)\n    os.environ.get("CUSTODES_SECRET_KNOB")\n', 1)
     assert bad != text
     found = unmapped(sources(bad))

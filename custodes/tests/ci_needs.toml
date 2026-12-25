@@ -18,6 +18,11 @@ tests = [
 ]
 
 [[file]]
+path = "test_decide_program.py"
+marker = "lean"
+why = "runs the Lean executable custodes-decide, which it builds itself (lake build): needs the Lean toolchain (elan)"
+
+[[file]]
 path = "test_declcert.py"
 marker = "lean"
 why = "G3 runs on a Lean project: needs the Lean toolchain (elan)"
@@ -30,9 +35,14 @@ tests = [
 [[file]]
 path = "test_declledger.py"
 marker = "lean"
-why = "G3 runs on a Lean project: needs the Lean toolchain (elan)"
+why = "G3 runs on a Lean project: needs the Lean toolchain (elan); the others ask the Lean executable custodes-decide"
 tests = [
   "test_g3_cold_then_unchanged_then_one_line",
+  "test_altered_truncated_foreign_and_cert_hash_are_refused",
+  "test_append_open_and_lookup",
+  "test_dependency_certified_out_of_order",
+  "test_revocation_propagates_to_dependents_only",
+  "test_temp_axioms_refuse_uncertified_and_definitions",
 ]
 
 [[file]]
@@ -91,7 +101,7 @@ tests = [
 [[file]]
 path = "test_lemma_certify.py"
 marker = "lean"
-why = "a toy Lean project read by the real toolchain, and one theorem certified by the real kernels: needs the Lean toolchain (elan)"
+why = "a toy Lean project read by the real toolchain, and one theorem certified by the real kernels: needs the Lean toolchain (elan); the others ask the Lean executable custodes-decide"
 tests = [
   "test_a_project_cannot_change_how_a_statement_reads",
   "test_a_name_cannot_read_like_a_statement",
@@ -99,6 +109,30 @@ tests = [
   "test_a_false_theorem_behind_a_notation_is_refused",
   "test_a_module_of_the_project_cannot_stand_for_the_root",
   "test_a_real_theorem_is_certified",
+  "test_a_certificate_without_the_hash_is_written_again_under_its_key",
+  "test_a_failed_olean_replay_stores_no_certificate_and_a_good_one_stays",
+  "test_a_field_that_stands_twice_does_not_count",
+  "test_a_kernel_that_refuses_stores_no_certificate",
+  "test_a_new_certificate_is_made_and_holds",
+  "test_a_note_is_not_missing_once_the_store_holds_its_certificate",
+  "test_a_note_that_cannot_be_written_is_said_too",
+  "test_a_pass_needs_the_kernels_word_on_this_export",
+  "test_a_pin_changed_during_the_check_is_not_stored",
+  "test_a_refused_theorem_stays_refused_when_the_store_fails",
+  "test_a_statement_with_a_sign_that_nobody_sees_is_refused",
+  "test_a_whole_certificate_that_says_something_else_is_replaced",
+  "test_an_accepted_theorem_that_cannot_be_stored_is_named_until_it_is",
+  "test_an_axiom_that_is_only_written_like_a_permitted_one_is_refused",
+  "test_an_edited_certificate_does_not_count_and_is_made_again",
+  "test_an_edited_certificate_is_not_promoted",
+  "test_an_export_that_is_not_the_olean_is_refused",
+  "test_nothing_is_signed_and_no_bundle_is_left",
+  "test_only_a_theorem_that_its_run_record_names_is_promoted",
+  "test_stored_is_said_only_of_what_can_be_read_back",
+  "test_the_axioms_are_those_of_the_export",
+  "test_the_key_is_what_it_was",
+  "test_the_statement_is_read_without_the_project",
+  "test_the_theorem_itself_must_be_in_the_export",
 ]
 
 [[file]]
@@ -188,6 +222,22 @@ tests = [
   "test_an_open_proof_is_caught",
   "test_the_kernel_decides_every_certificate_and_fault",
   "test_the_whole_kernel_route",
+]
+
+[[file]]
+path = "test_step_status_table.py"
+marker = "lean"
+why = "prints the axioms of the step status theorems with `lake env lean`: needs the Lean toolchain (elan)"
+tests = [
+  "test_theorems_and_their_axioms",
+]
+
+[[file]]
+path = "test_stepdecide.py"
+marker = "lean"
+why = "asks Lake whether custodes-policy is current and prints its table: needs the Lean toolchain (elan)"
+tests = [
+  "test_rust_and_lean_give_the_same_answers",
 ]
 
 [[file]]
@@ -346,4 +396,166 @@ marker = "lean"
 why = "the heartbeat rule of G2 asks Lean where a word stands (gates/lean_text.py); the part without it runs"
 tests = [
   "test_faults_and_sabotage_python_z3_heartbeat_scope[g2]",
+]
+
+[[file]]
+path = "test_declledger_order.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_g3_never_recertifies_a_revoked_key",
+]
+
+[[file]]
+path = "test_declledger_release.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_cold_release_by_request_counts_nothing",
+  "test_partial_coverage_fails_closed_through_dependencies",
+  "test_release_reuses_every_verified_entry",
+  "test_revoked_entry_and_its_dependents_are_rechecked",
+  "test_sabotage_a_release_that_counts_nothing_fails_the_guard",
+  "test_sabotage_ignoring_revocation_is_caught",
+]
+
+[[file]]
+path = "test_declledger_sabotage.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_check_removed_lets_the_fault_through",
+  "test_dependency_change_is_caught_twice",
+]
+
+[[file]]
+path = "test_declseed.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_good_bundle_seeds_todays_keys",
+]
+
+[[file]]
+path = "test_g3_pathb.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_killed_run_is_not_called_a_kernel_verdict",
+  "test_module_not_replayed_is_a_finding",
+  "test_one_call_on_prefixes_and_full_coverage_passes",
+  "test_rejection_is_a_finding",
+]
+
+[[file]]
+path = "test_g3_signals.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_accepting_fake_passes_so_the_test_can_fail",
+  "test_fresh_root_found_for_a_certificate_unit",
+  "test_rejection_keeps_its_wording",
+  "test_sigkill_is_a_finding_worded_as_a_signal",
+]
+
+[[file]]
+path = "test_g3_wrapper_regression.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_fixture_with_ledger",
+  "test_fixture_without_ledger",
+]
+
+[[file]]
+path = "test_hotfix_acceptance.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_forged_head_is_refused",
+  "test_forged_record_is_refused",
+  "test_hotfix_of_a_file_that_decides_no_verdict",
+  "test_hotfix_of_keyed_wrapper_code_with_a_rule",
+  "test_hotfix_of_one_lean_source",
+  "test_hotfix_of_wrapper_code_outside_the_keys",
+  "test_keyed_wrapper_code_without_a_rule_is_recomputed",
+  "test_module_that_no_library_imports_is_refused",
+  "test_record_filed_under_another_trees_key_is_refused",
+  "test_record_of_another_tree_is_refused",
+  "test_rule_admits_exactly_its_code_pair",
+  "test_rule_does_not_admit_an_altered_record",
+  "test_rule_without_a_signed_passing_regression_is_refused",
+  "test_sabotage_commit_in_the_keys",
+  "test_sabotage_every_olean_in_the_keys",
+  "test_sabotage_head_signature_not_checked",
+  "test_sabotage_imports_not_followed",
+  "test_sabotage_key_in_the_record_not_compared",
+  "test_sabotage_nothing_exempt",
+  "test_sabotage_record_hash_not_compared",
+  "test_sabotage_result_not_checked",
+  "test_sabotage_tree_not_in_the_keys",
+  "test_sabotage_unbuilt_import_not_refused",
+  "test_two_rules_do_not_chain",
+  "test_without_a_change_nothing_is_owed",
+]
+
+[[file]]
+path = "test_key_position.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_a_certificate_added_first_is_the_only_one_checked",
+  "test_a_key_given_twice_is_refused",
+  "test_a_standalone_file_added_first_is_the_only_one_checked",
+  "test_a_unit_of_two_files_follows_their_content",
+  "test_one_source_twice_is_checked_once_and_said_so",
+  "test_sabotage_files_in_path_order",
+  "test_sabotage_position_in_the_forecast",
+  "test_sabotage_position_in_the_name",
+  "test_the_forecast_uses_the_names_of_the_run",
+]
+
+[[file]]
+path = "test_keycompat.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_altered_record_is_refused",
+  "test_forecast_and_classification_leave_the_ledger_byte_identical",
+  "test_record_lacking_an_input_is_refused",
+  "test_revoked_node_key_is_refused",
+  "test_revoked_path_b_record_is_refused",
+  "test_revoked_record_is_refused",
+  "test_sabotage_identity_check_off_fails",
+  "test_valid_record_is_reused_and_release_lookup_hits",
+  "test_wrapper_rule_admits_only_its_code_pair_and_never_in_a_cold_release",
+]
+
+[[file]]
+path = "test_reuse_key_coverage.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_a_dependency_must_be_reused_first",
+  "test_an_axiom_that_only_reads_like_a_permitted_one_is_refused",
+  "test_permitted_and_certified_axioms_pass_by_their_parts",
+  "test_the_check_program_of_the_planted_cases_compares_names_by_their_parts",
+]
+
+[[file]]
+path = "test_decide_side_by_side.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+
+[[file]]
+path = "test_decide_wiring.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
+tests = [
+  "test_a_replaced_program_that_changes_nothing_is_heard",
+  "test_each_question_left_open_fails_the_run",
+  "test_facts_of_another_unit_are_noticed",
+  "test_no_answer_from_a_program_that",
+  "test_sabotage_the_line_of_a_hit_not_compared",
+  "test_the_whole_gate_fails_without_it",
 ]

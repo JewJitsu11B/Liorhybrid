@@ -18,3 +18,8 @@ root = "Custodes.Policy.Main"
 [[lean_exe]]
 name = "custodes-budget"
 root = "CustodesBudget"
+
+# The reuse and ledger decisions of G3 as a program (v0.1.9.1): facts on standard input, answers on standard output.
+[[lean_exe]]
+name = "custodes-decide"
+root = "CustodesDecide"

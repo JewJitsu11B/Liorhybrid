@@ -8,6 +8,11 @@ authors.workspace = true
 license-file.workspace = true
 publish.workspace = true
 
+[features]
+# One wrong answer in each block of the step decisions (decide_table.rs), to show that the comparison with Lean sees
+# it. For tests; a release build with it does not compile.
+planted-answers = []
+
 [dependencies]
 num-bigint.workspace = true
 num-rational.workspace = true

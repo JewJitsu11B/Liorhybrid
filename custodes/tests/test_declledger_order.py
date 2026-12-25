@@ -37,7 +37,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3  # noqa: E402
-from custodes_cert import declcert, declledger as dl  # noqa: E402
+from custodes_cert import decide, declcert, declledger as dl  # noqa: E402
 
 pytestmark = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="no ssh-keygen")
 SEED = int(os.environ.get("CUSTODES_S1_SEED", "20261218"))
@@ -234,6 +234,13 @@ def test_sabotage_last_line_wins_is_caught(tmp_path: Path, keypair: tuple[Path, 
 
 
 def test_g3_never_recertifies_a_revoked_key() -> None:
-    """The G3 side of precedence: the entries a unit appends leave out revoked keys (g3_replay.check_export)."""
+    """The G3 side of precedence: of a passing unit with a certified key, a new one and a revoked one, custodes-decide names
+    the new key alone, and G3 records the keys it names and no others."""
+    h = "ab" * 32
+    unit = ["N - 0 - 0", "N - 1 - 0", "N 8 1 0 0", *g3.POLICY_LINES, "D 0", f"K 0 1 0 3 3 {h} {h}", "M - 0 A", "B 0 0 1 A", "G 1 0"]
+    for release in (False, True):
+        a = decide.ask("append", [f"F {h} {h}", *unit], release)
+        assert a.yes("append") and a.write == [0]
+        assert decide.ask("append", [f"F {h} {h}", *(x.replace("N - 1", "N - 0") for x in unit)], release).write == [0, 1]
     src = Path(g3.__file__).read_text(encoding="utf-8")
-    assert "if k not in hits and lrun.lg.revoked_reason(k) is None" in src
+    assert src.count('"op": "cert"') == 1 and '{"op": "cert", "key": c.keys[i], "b": "last"} for i in a.write' in src

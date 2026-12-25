@@ -223,10 +223,16 @@ def test_temp_axioms_refuse_uncertified_and_definitions(tmp_path: Path) -> None:
     df = next(n for n, f in facts.items() if f.kind == "def")
     rw = tmp_path / "rw.ndjson"
     g3.rewrite_export(src, rw, {thm})
-    ok, found = g3.temp_axioms(src, rw, facts, keys, {keys[thm]})
+
+    def judged(hits: set[str]) -> tuple[set[declcert.Name], list[str]]:
+        rep = Report("G3")
+        plan = [f"F {'0' * 64} {'0' * 64}", *(f"N {i} 0 0 0" if k in hits else "N - 0 - 0"
+                                              for i, k in enumerate(dict.fromkeys(keys.values()), 1))]
+        return g3.judge_copy("u", rep, g3.scan_export(rw)["axioms"], plan, src, rw, facts, keys).axioms, rep.findings
+    ok, found = judged({keys[thm]})
     assert ok == {thm} and not found
-    ok, found = g3.temp_axioms(src, rw, facts, keys, set())
-    assert not ok and found[0].startswith("uncertified theorem turned into an axiom")
+    ok, found = judged(set())
+    assert not ok and found[0].startswith("u: uncertified theorem turned into an axiom")
     lines = src.read_text(encoding="utf-8").splitlines(keepends=True)
     tbl: dict[int, declcert.Name] = {0: ()}
     out: list[str] = []
@@ -241,8 +247,8 @@ def test_temp_axioms_refuse_uncertified_and_definitions(tmp_path: Path) -> None:
                                        "isUnsafe": False}}) + "\n"
         out.append(ln)
     rw.write_text("".join(out), encoding="utf-8")
-    ok, found = g3.temp_axioms(src, rw, facts, keys, set(keys.values()))
-    assert not ok and found[0].startswith("definition turned into an axiom")
+    ok, found = judged(set(keys.values()))
+    assert not ok and found[0].startswith("u: definition turned into an axiom")
 
 
 def test_ledger_applies_in_cold_and_self_test_runs(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -258,7 +264,7 @@ def test_ledger_applies_in_cold_and_self_test_runs(monkeypatch: pytest.MonkeyPat
     assert g3.ledger_applies_to(fx, {}, False, None).startswith("G0 fixture target")
     # a ledger hit never puts the unit on rep.reused, so no "REUSED G3" line: run_gates and the runner see PASS
     src = Path(g3.__file__).read_text(encoding="utf-8")
-    assert "rep.reused.append" not in src[src.index("if not dead:"):src.index("REUSED BY KEY (ledger unit")]
+    assert "rep.reused.append" not in src[src.index("if look is not None and look.record is not None and look.whole:"):src.index("REUSED BY KEY (ledger unit")]
 
 
 # ------------------------------------------------------------------------------------------- G3 end to end

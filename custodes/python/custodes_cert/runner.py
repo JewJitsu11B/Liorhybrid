@@ -1415,7 +1415,8 @@ def _builds_needed(root: Path, steps: Sequence[Step]) -> list[tuple[str, list[st
     want = {b for s in steps for b in s.builds}
     lean = root / "lean"
     if "lean" in want and ((lean / "lakefile.lean").is_file() or (lean / "lakefile.toml").is_file()):
-        out.append(("Lean library", ["lake", "build", "Custodes", "custodes-policy", "custodes-budget"], lean))
+        out.append(("Lean library", ["lake", "build", "Custodes", "custodes-policy", "custodes-budget",
+                                     "custodes-decide"], lean))
     rust = root / "rust"
     if "cli" in want and (rust / "Cargo.toml").is_file():
         out.append(("release CLI", ["cargo", "build", "--locked", "--release", "-p", "custodes-cli"], rust))

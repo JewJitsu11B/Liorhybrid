@@ -50,6 +50,10 @@ import Custodes.Algebra.OctHopf
 import Custodes.Policy.Gate
 import Custodes.Policy.Budget
 import Custodes.Policy.StepReuse
+import Custodes.Policy.Reuse
+import Custodes.Policy.ReleaseReuse
+import Custodes.Policy.Kernels
+import Custodes.Policy.StepStatus
 import Custodes.Policy.Main
 import Custodes.Social.Rup
 import Custodes.Social.Voting

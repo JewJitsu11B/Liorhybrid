@@ -171,7 +171,7 @@ def audit(lg: declledger.Ledger, policy: str) -> list[tuple[str, str]]:
     its rows (type and value hashes, dependency keys, toolchain, pins), under the file's own policy or, for a
     pre-ledger bundle, under `policy` (as seeding did), and require every cert entry pointing at that batch to be
     one of them. Returns (key, reason) for every mismatch; no kernel runs. The chain and the signed head were
-    verified when `lg` was opened; a file that no longer hashes to its batch entry is left to Ledger.reuse_problem,
+    verified when `lg` was opened; a file that no longer hashes to its batch entry is left to custodes-decide,
     which refuses its keys wherever one is used."""
     by_batch: dict[int, list[str]] = {}
     for k, (_, b) in lg.certs.items():
