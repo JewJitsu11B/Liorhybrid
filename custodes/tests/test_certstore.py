@@ -1543,8 +1543,16 @@ def test_one_run_examines_a_file_of_the_store_once_and_other_bytes_afresh(module
     """The hook asks once per checkout. What it keeps must not hide a file that was changed between two questions."""
     asked: list[str] = []
     real_m, real_v = cs.module_problems, cs.examine
-    monkeypatch.setattr(cs, "module_problems", lambda h, rows: asked.append("module") or real_m(h, rows))
-    monkeypatch.setattr(cs, "examine", lambda p: asked.append("verdict") or real_v(p))
+
+    def module_problems(h: dict[str, Any], rows: list[dict[str, Any]]) -> list[str]:
+        asked.append("module")
+        return real_m(h, rows)
+
+    def examine(p: Path) -> tuple[list[str], str]:
+        asked.append("verdict")
+        return real_v(p)
+    monkeypatch.setattr(cs, "module_problems", module_problems)
+    monkeypatch.setattr(cs, "examine", examine)
     record = Path(certify(module)["stored"])
     asked.clear()
     seen = cs.Seen()
