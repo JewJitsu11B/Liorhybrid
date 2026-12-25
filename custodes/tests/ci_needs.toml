@@ -80,6 +80,15 @@ tests = [
 ]
 
 [[file]]
+path = "test_lean_text.py"
+marker = "lean"
+why = "builds small Lake projects and asks Lean where a word stands: needs the Lean toolchain (elan)"
+tests = [
+  "test_a_scoped_macro_of_a_package_takes_the_number_away",
+  "test_a_package_is_one_that_the_manifest_fixes",
+]
+
+[[file]]
 path = "test_lemma_certify.py"
 marker = "lean"
 why = "a toy Lean project read by the real toolchain, and one theorem certified by the real kernels: needs the Lean toolchain (elan)"
