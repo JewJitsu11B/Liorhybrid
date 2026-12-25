@@ -64,9 +64,11 @@ tests = [
 [[file]]
 path = "test_heartbeats.py"
 marker = "lean"
-why = "the G2 fixtures run the axiom audit with lake"
+why = "G2 asks Lean where a word stands (gates/lean_text.py), and its fixtures run the axiom audit with lake"
 tests = [
   "test_g2_sabotage_is_caught_by_g0",
+  "test_g2_heartbeat_fixtures_are_current",
+  "test_hb_faults_and_sabotage[g2]",
 ]
 
 [[file]]
@@ -311,4 +313,12 @@ tests = [
   "test_the_lean_module_compiles_with_standard_axioms_only",
   "test_an_open_proof_is_caught",
   "test_a_weakened_statement_that_lean_accepts_is_caught",
+]
+
+[[file]]
+path = "test_sat.py"
+marker = "lean"
+why = "the heartbeat rule of G2 asks Lean where a word stands (gates/lean_text.py); the part without it runs"
+tests = [
+  "test_faults_and_sabotage_python_z3_heartbeat_scope[g2]",
 ]

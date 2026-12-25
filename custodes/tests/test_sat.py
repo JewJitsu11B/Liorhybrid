@@ -63,8 +63,10 @@ def test_recheck_passes_corpus() -> None:
 
 
 @checkout_subprocess
-def test_faults_and_sabotage_python_z3_heartbeat_scope() -> None:
-    r = run("tools/sat_faults.py", "--sabotage")
+@pytest.mark.parametrize("part", ["python", "g2"])
+def test_faults_and_sabotage_python_z3_heartbeat_scope(part: str) -> None:
+    """g2: the heartbeat rule, which asks Lean where each word stands; the CI job has no Lean."""
+    r = run("tools/sat_faults.py", "--part", part, "--sabotage")
     assert r.returncode == 0 and " FAIL=0" in r.stdout, r.stdout[-2000:]
     for d in ("python", "tools", "gates"):
         assert not list((REPO / d).rglob(f"*_{SBT}_sabotage_tmp*"))

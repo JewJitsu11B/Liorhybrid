@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Heartbeat limits of emitted certificates (decision 4; v0.1.8.1 step hb): planted cases and sabotage checks.
 
-    python tools/hb_faults.py [--lean] [--sabotage]
+    python tools/hb_faults.py [--part python|g2] [--lean] [--sabotage]
     python tools/hb_faults.py --g0-fixtures [--check]   (write, or check, the G2 fixtures made from EM_CASES)
 
-Without flags (seconds, no Lean):
+G2 asks Lean where each word of an emitted certificate stands (gates/lean_text.py), so its cases need the Lean
+toolchain. --part g2 runs them alone, --part python all the rest, which needs no Lean; without --part both run.
+
+Without flags (seconds):
   emit       custodes_cert.emit writes no maxHeartbeats option by default, exactly `set_option maxHeartbeats N` for
              a declared N, and refuses 0, a value above the ceiling and a non-integer, each for its named reason.
   sidecar    custodes_cert.heartbeats.declared reads `max_heartbeats` from the sidecar beside a certificate and
@@ -311,7 +314,7 @@ G2_SABOTAGE: list[tuple[str, str, str, str]] = [
 ]
 
 
-def sabotage() -> None:
+def sabotage_g2() -> None:
     want = {n: w for n, _s, _f, w in EM_CASES}
     for label, old, new, case in G2_SABOTAGE:
         def caught(tmp: Path, case: str = case) -> bool:
@@ -319,6 +322,8 @@ def sabotage() -> None:
             return got[case] != want[case]
         sabotage_copy(G2, label, old, new, sbt.outside("g2_axioms"), caught)
 
+
+def sabotage() -> None:
     def run_caught(tmp: Path) -> bool:
         mod = load_module(tmp, "custodes_cert." + sbt.stem("run"), "custodes_cert")
         v = run_with_log(mod, TIMEOUT_LOG, 5000)
@@ -498,12 +503,17 @@ def main(argv: list[str]) -> int:
     os.environ |= {"CUSTODES_COLD": "1", "CUSTODES_RECEIPT_WRITE": "0"}      # as in G0: no planted fault is signed
     if "--g0-fixtures" in argv:
         return g0_fixtures(check="--check" in argv)
-    emit_layer()
-    sidecar_layer()
-    run_layer()
-    g2_layer()
-    if "--sabotage" in argv:
-        sabotage()
+    parts = sbt.parts(argv)
+    if "python" in parts:
+        emit_layer()
+        sidecar_layer()
+        run_layer()
+        if "--sabotage" in argv:
+            sabotage()
+    if "g2" in parts:
+        g2_layer()
+        if "--sabotage" in argv:
+            sabotage_g2()
     if "--lean" in argv:
         lean_layer()
     print(f"PASS={npass} FAIL={nfail}")

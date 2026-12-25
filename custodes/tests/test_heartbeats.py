@@ -24,14 +24,16 @@ sys.path.insert(0, str(REPO))
 from tools import sabotage_tmp as sbt  # noqa: E402
 
 
-def test_hb_faults_and_sabotage() -> None:
+@pytest.mark.parametrize(("part", "passes"), [("python", 32), ("g2", 29)], ids=["python", "g2"])
+def test_hb_faults_and_sabotage(part: str, passes: int) -> None:
+    """g2: the cases of G2's rule, which asks Lean where each word stands; the CI job has no Lean."""
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
-    r = subprocess.run([sys.executable, "tools/hb_faults.py", "--sabotage"], capture_output=True, text=True, env=env,
+    r = subprocess.run([sys.executable, "tools/hb_faults.py", "--part", part, "--sabotage"], capture_output=True, text=True, env=env,
                        cwd=REPO, timeout=600)
     out = r.stdout + r.stderr
     assert r.returncode == 0, out[-3000:]
     assert "FAIL" not in out.replace("FAIL=0", ""), out[-3000:]
-    assert "PASS=61 FAIL=0" in out, out[-500:]
+    assert f"PASS={passes} FAIL=0" in out, out[-500:]
     for d in ("gates", "python", "tools"):
         assert not list((REPO / d).rglob(f"*_{SBT}_sabotage_tmp*"))
 

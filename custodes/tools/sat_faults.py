@@ -2,9 +2,9 @@
 """Run the Boolean-certificate corpus (family F3b, field B), its planted faults, the heartbeat rule of G2 and the
 Arrow scope rule through every layer, and the sabotage checks.
 
-    python tools/sat_faults.py [--lean] [--sabotage]
+    python tools/sat_faults.py [--part python|g2] [--lean] [--sabotage]
 
-Without flags (seconds, no Lean): every corpus certificate decodes and has a sidecar; python/check_sat.py passes the
+Without flags (seconds): every corpus certificate decodes and has a sidecar; python/check_sat.py passes the
 corpus (the satisfiable CNFs must be refused there, and their recorded assignments satisfy them); Z3
 (tools/independent/z3_certs.py --cert) confirms every ACCEPT certificate and refutes every satisfiable one; every
 planted fault in python/faults/sat/faults.toml is refused by each Python layer it names, for its named reason
@@ -15,6 +15,9 @@ value that differs from the declaration, a raise in a module that names no gener
 refused for its named reason, and a declared raise within the ceiling passes. The Arrow scope rule
 (specs_sat.scope_violations) flags a text citing a B.arrow_base certificate as Arrow's theorem without the reduction,
 and passes the permitted citations.
+
+G2 asks Lean where each word of a planted file stands (gates/lean_text.py), so the heartbeat rule needs the Lean
+toolchain. --part g2 runs that rule alone, --part python all the rest, which needs no Lean; without --part both run.
 
 --lean   also runs the Lean kernel (custodes_cert.run): every corpus certificate ACCEPTed, every satisfiable one and
          every fault that names "kernel" REJECTed.
@@ -412,17 +415,22 @@ def sabotage_lean() -> None:
 def main(argv: list[str]) -> int:
     t0 = time.time()
     os.environ |= {"CUSTODES_COLD": "1", "CUSTODES_RECEIPT_WRITE": "0"}      # as in G0: no planted fault is signed
-    python_layers()
-    heartbeat_layer()
-    scope_layer()
+    parts = sbt.parts(argv)
+    if "python" in parts:
+        python_layers()
+        scope_layer()
+    if "g2" in parts:
+        heartbeat_layer()
     if "--lean" in argv:
         lean_layer()
     if "--sabotage" in argv:
-        sabotage_recheck()
-        sabotage_schema()
-        sabotage_z3()
-        sabotage_heartbeats()
-        sabotage_scope()
+        if "python" in parts:
+            sabotage_recheck()
+            sabotage_schema()
+            sabotage_z3()
+            sabotage_scope()
+        if "g2" in parts:
+            sabotage_heartbeats()
         if "--lean" in argv:
             sabotage_lean()
     print(f"PASS={npass} FAIL={nfail}  ({time.time() - t0:.1f} s)")
