@@ -26,8 +26,9 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import runner, stepreuse  # noqa: E402
+from custodes_cert import runner  # noqa: E402
 from custodes_cert import stepdecide as sd  # noqa: E402
+from tests.decisions import exit_code  # noqa: E402
 from tools import decide_match as dm  # noqa: E402
 
 Doc = dict[str, object]
@@ -189,11 +190,6 @@ def test_a_fact_nobody_established_never_helps(table: list[str]) -> None:
     assert rows["receipt"][sd.Receipt(True).text()].startswith("REFUSE problems,")
 
 
-def test_the_reuse_question_has_the_facts_of_stepreuse() -> None:
-    """Batch S4 replaces `stepreuse.Facts` with `Reuse`; until then the two have the same fields and defaults."""
-    assert vars(sd.Reuse()) == vars(stepreuse.Facts())
-
-
 def test_values_become_words() -> None:
     codes: list[int | None] = [0, 1, 2, 137, -9, None]
     assert [sd.exit_word(c) for c in codes] == ["0", "1", "other", "other", "other", "other"]
@@ -209,7 +205,7 @@ def test_the_failing_answers_fail() -> None:
     assert words == [("ERROR", False), ("SKIP", True)]
     for word, record in words:      # with either in a run its exit code is not 0, even if a program answers again
         out = runner.StepOutcome("x", word, 0.0, None, "", None, [])
-        assert runner._exit_code([out], frozenset({"x"} if record else ())) != 0
+        assert exit_code([out], frozenset({"x"} if record else ())) != 0
 
 
 # ------------------------------------------------------------------------------------------ the package data
@@ -335,6 +331,13 @@ def test_lake_is_not_called_when_it_would_download(tmp_path: Path, monkeypatch: 
     says("manifest pins " + "b" * 40)
     (lean / "lake-manifest.json").write_text("{", encoding="utf-8")
     says("cannot be checked")
+    for form in ("[]", "null", "1", '{"packages": null}', '{"packages": 1}', '{"packages": [1]}'):
+        (lean / "lake-manifest.json").write_text(form, encoding="utf-8")
+        # as a program of its own, without beartype (-I), under which the wrong form is another error
+        r = subprocess.run([sys.executable, "-I", "-c", f"import pathlib, sys; sys.path[:0] = {[str(REPO), str(REPO / 'python')]}; "
+                            f"from tools import decide_match as dm; dm.LEAN = pathlib.Path({str(lean)!r}); "
+                            "sys.exit(dm.main(['--exe', sys.executable]))"], capture_output=True, text=True, timeout=60)
+        assert r.returncode == 2 and "Lake was not called" in r.stderr and "Traceback" not in r.stderr, (form, r.stderr)
     manifest(one="a" * 40, two="a" * 40)
     with pytest.raises(dm.SetupError, match="custodes-policy is not current"):      # all there: now Lake is asked
         dm.lean_print()

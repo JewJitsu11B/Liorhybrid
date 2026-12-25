@@ -84,6 +84,8 @@ GATES = [("G1", "g1_tokens.py"), ("G2", "g2_axioms.py"), ("G3", "g3_replay.py"),
 
 
 def run(label: str, cmd: list[str]) -> tuple[str, int, float, str]:
+    # the rows and the exit code of this script are its own: the decision table (custodes_cert/stepdecide.py) covers the
+    # steps of `custodiet run`, for which each gate is one program with an exit code
     t0 = time.time()
     r = subprocess.run(cmd, capture_output=True, text=True)
     out = r.stdout + r.stderr

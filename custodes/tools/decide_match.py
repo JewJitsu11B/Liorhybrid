@@ -205,7 +205,7 @@ def package_problems() -> list[str]:
         return [f"there is no folder {place}"]
     try:
         return check_revs(LEAN, place)
-    except (OSError, ValueError, LookupError) as e:
+    except (OSError, ValueError, LookupError, TypeError, AttributeError) as e:      # the last two: JSON of another form
         return [f"{place} cannot be checked ({type(e).__name__}: {e})"]
 
 

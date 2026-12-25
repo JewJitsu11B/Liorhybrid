@@ -1,17 +1,21 @@
 """The step verdicts, the acceptance of a receipt and the exit code: the Lean of lean/Custodes/Policy/StepStatus.lean
 against the functions of the runner, v0.1.9.1.
 
-`custodes-policy --decision-table` prints the Lean answer for every input of seven decisions. For each of these inputs
-the test arranges the facts and calls the runner's own function: `_run_step`, `_run_pool`, `_run_wave` and `run` for a
-step, `_reuse_step` for a restored certificate, `_run_g8_step`, `accept_receipt`, `_exit_code`, and `decide` and `final`
-of stepreuse.py. What a program prints, what ssh-keygen says and what `receipt.problems` and `release_pin.problem` find
-is put in their place, since these are the facts. In two cases Lean is stricter on purpose: see `stricter`.
+`custodes-policy --decision-table` prints the Lean answer for every input of seven decisions. The runner decides none of
+them: it establishes the facts, asks the custodiet program and carries the answer out. So the test arranges the facts of
+each input and calls the runner's own function: `_run_step`, `_run_pool`, `_run_wave` and `run` for a step, `_reuse_step`
+for a restored certificate, `_run_g8_step`, `accept_receipt`, `_exit_code`. A fact that is established wrongly, or an
+answer that is not carried out, gives another result than the table. What a program prints, what ssh-keygen says and what
+`receipt.problems` and `release_pin.problem` find is put in their place, since these are the facts. The answers come from
+the committed table (`FromTable`), because 20 ms for each input would be too long; some inputs of each block go through
+the real program. That the program gives these answers to all inputs is the test of tools/decide_match.py. For the blocks
+`reuse` and `final` tests/test_stepreuse.py arranges the facts; here only their table is compared.
 
-Faults are planted in the table and must be seen: a changed answer in each block, a missing block, a short table, and
-a list of the allowed differences with one entry more or one fewer."""
+Faults are planted in the table and in the runner and must be seen."""
 # pyright: reportPrivateUsage=false
 from __future__ import annotations
 
+import functools
 import itertools
 import json
 import re
@@ -19,16 +23,18 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from dataclasses import replace
 from pathlib import Path
-from typing import IO, Literal, NamedTuple
+from typing import IO, Any, Literal, NamedTuple
 
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import receipt, release_pin, runner, sign, stepreuse  # noqa: E402
+from custodes_cert import incidents, passledger, receipt, release_pin, runner, sign, stepdecide, stepreuse  # noqa: E402
 from tests import test_runner as tr  # noqa: E402
+from tools import decide_match  # noqa: E402
 
 EXE = REPO / runner.POLICY_EXE
 SOURCE = REPO / "lean" / "Custodes" / "Policy" / "StepStatus.lean"
@@ -41,11 +47,29 @@ RESULTS = ("missing", "unreadable", "not-object", "no-pin", "read")
 CERTS = ("not-built", "not-signed", "written")
 KINDS = ("decide", "record")
 STEP_IDS = {("decide", "0"): "plain", ("decide", "1"): "toy", ("record", "0"): "noted", ("record", "1"): "noted_toy"}
-# a record-only step that is not known to have started: Lean says SKIP, the runner ERROR until batch S4 changes it
+# a record-only step that is not known to have started, where a deciding one is ERROR
 NOT_STARTED = ("record build-failed", "record no-mark", "record no-start", "record crashed")
 G8_RUNS = tuple("".join(b) for b in itertools.product(BITS, repeat=3))      # stopped, exit code 0, a WAIVED line
 WAIVED = "WAIVED G8: [toy] scope_extra data/x: outside | reason: planted | by nobody | expires 2099-01-01"
 Answers = dict[str, dict[str, str]]                                         # block -> input -> answer
+
+
+@functools.cache
+def committed() -> Answers:
+    """The committed table, whose hash the program has to give before an answer of it counts."""
+    asked = decide_match.questions()
+    return {b.name: {q.text(): a for q, a in zip(asked[b.name], b.answers)} for b in stepdecide.reference().blocks}
+
+
+class FromTable(stepdecide.Program):
+    """The program, without starting it."""
+
+    def ask(self, questions: Sequence[stepdecide.Question]) -> list[str]:
+        return [committed()[q.block][q.text()] for q in questions]
+
+
+def real_program() -> stepdecide.Program:
+    return stepdecide.Program(stepdecide.own_program())
 
 
 # ---------------------------------------------------------------------------------------- the runner, with given facts
@@ -53,7 +77,7 @@ Answers = dict[str, dict[str, str]]                                         # bl
 class Ctx(runner._Ctx):
     """The context of a run whose programs are not started: `program` is how the step's own ends, `g8` how the runs of
     G8 end, in their order."""
-    program: runner._Exec | OSError = runner._Exec(None, [], "never set")
+    program: runner._Exec | OSError = runner._Exec(None, [], "never set", False)
     g8: Sequence[str] = ()
 
     def exec(self, step_id: str, argv: list[str], log: IO[str], kind: Literal["line", "g8"],
@@ -67,7 +91,7 @@ class Ctx(runner._Ctx):
 
 
 def ended(stopped: str, exit_code: str, lines: list[str]) -> runner._Exec:
-    return runner._Exec({"0": 0, "1": 1, "other": 2}[exit_code], lines, "timeout after 1 s" if stopped == "1" else None)
+    return runner._Exec({"0": 0, "1": 1, "other": 2}[exit_code], lines, "timeout after 1 s" if stopped == "1" else None, True)
 
 
 def result_file(result: str, cert: str, named: bool = False) -> bytes | None:
@@ -102,7 +126,8 @@ class Lab:
         self.reg = runner.load_registry(self.root)
         cfg = runner.RunConfig(report_dir=self.root / "rep")
         runner._prepare_report_dir(cfg.report_dir)
-        self.ctx = Ctx(self.reg, cfg, self.root, cfg.report_dir, "r" * 32, 1, None, threading.Event())
+        self.ctx = Ctx(self.reg, cfg, self.root, cfg.report_dir, "r" * 32, 1, None, threading.Event(),
+                       decider=FromTable())
         self.result = cfg.report_dir / "results" / "toy.result.json"
 
         def no_signature(path: Path, key: Path, kind: str) -> Path:
@@ -180,7 +205,7 @@ class Lab:
         """The steps that are not known to have started, each through the function that gives the status."""
         plain, out = self.step(STEP_IDS[kind, "0"]), dict[str, str]()
         assert plain.kind == kind
-        self.ctx.program = runner._Exec(0, [], None)
+        self.ctx.program = runner._Exec(0, [], None, True)
         out["no-tool"] = self.alone(f"lacking_{plain.id}").status
         with self.mp.context() as mp:
             def broken(*a: object) -> str:
@@ -247,6 +272,7 @@ class Receipts:
 
     def __init__(self, tmp: Path, mp: pytest.MonkeyPatch) -> None:
         self.tmp, self.now = tmp, Now()
+        self.program: stepdecide.Program = FromTable()
         (tmp / "absent").mkdir()
         for report, (body, doc), named in itertools.product(BITS, self.BODIES.items(), BITS):
             d = self.place(report, body, named)
@@ -290,7 +316,8 @@ class Receipts:
 
     def name_of(self, problem: str) -> str:
         for text, name in (("signature missing: no receipt.json", "no-receipt"), ("planted problem", "problems"),
-                           ("report missing: ", "no-report"), ("receipt unreadable", "unreadable")):
+                           ("report missing: ", "no-report"), ("receipt unreadable", "unreadable"),
+                           ("the receipt is no JSON object", "not-object")):
             if problem.startswith(text):
                 return name
         found = [name for text, name in self.REASONS if text in problem]
@@ -306,24 +333,10 @@ class Receipts:
             self.now = Now(problems == "1", signers == "1", plain == "1", {"0": 0, "1": 1, "2+": 2}[lines],
                            *(x == "1" for x in more))
             place, wanted = self.place(report, body, named), want == "1"
-        return self.shown(runner.accept_receipt(place, self.tmp, report=wanted))
+        return self.shown(runner.accept_receipt(place, self.tmp, report=wanted, program=self.program))
 
     def shown(self, probs: list[str]) -> str:
         return "REFUSE " + ",".join(map(self.name_of, probs)) if probs else "ACCEPT"
-
-
-def stricter(block: str, given: str, python: str) -> str:
-    """What Lean has to say where the runner says `python`. Stricter on purpose, in two cases:
-
-    - A receipt that is no JSON object is refused by Lean itself. The runner does not look at it and relies on
-      receipt.problems, which reports it.
-    - A record-only step that is not known to have started (NOT_STARTED, these inputs and no others) is SKIP in Lean.
-      The runner says ERROR, which counts as a step that ran. Batch S4 changes the runner; then the list has to go."""
-    if block == "step" and given in NOT_STARTED and python == "ERROR":
-        return "SKIP"
-    if block == "receipt" and given.startswith("found ") and given.split(" ")[4] == "not-object":
-        return "REFUSE not-object" if python == "ACCEPT" else f"{python},not-object"
-    return python
 
 
 # ------------------------------------------------------------------------------------------ every input, every answer
@@ -340,22 +353,10 @@ def subsets(items: Sequence[str]) -> list[list[str]]:
     return rest + [[items[0], *s] for s in rest]
 
 
-def verdict_code(words: Sequence[str]) -> str:
+def verdict_code(words: Sequence[str], program: stepdecide.Program) -> str:
     """`_exit_code` for a set of words: `r:` marks a record-only step, `?` is a word that is no verdict."""
     outs = [runner.StepOutcome(w, w.removeprefix("r:").replace("?", "PASSED"), 0.0, None, "", None, []) for w in words]
-    return str(runner._exit_code(outs, frozenset(w for w in words if w.startswith("r:"))))
-
-
-def reuse_answer(given: str) -> str:
-    mode, listed, signer, inputs, entry, signature, names, key, verdict, record_only, evidence, doubt = given.split(" ")
-    return stepreuse.decide(stepreuse.Facts(mode == "warm", listed == "1", signer == "1", inputs == "1", entry,
-                                            signature, names == "1", key == "1", verdict, record_only == "1",
-                                            evidence == "1", doubt == "1"))
-
-
-def final_answer(given: str) -> str:
-    decision, accepts, unchanged = given.rsplit(" ", 2)
-    return stepreuse.final(decision, accepts == "1", unchanged == "1")
+    return str(runner._exit_code(program, outs, frozenset(w for w in words if w.startswith("r:"))))
 
 
 def python_answers(tmp: Path, mp: pytest.MonkeyPatch) -> Answers:
@@ -379,12 +380,8 @@ def python_answers(tmp: Path, mp: pytest.MonkeyPatch) -> Answers:
                                      *[BITS] * 6)]
         out["receipt"] = {x: rec.answer(x.split(" ")) for x in given}
     verdicts = [r + w for r in ("", "r:") for w in ("PASS", "FAIL", "SKIP", "ERROR", "WAIVED", "REUSED", "?")]
-    out["exit"] = {" ".join(s) or "-": verdict_code(s) for s in subsets(verdicts)}
-    out["reuse"] = {x: reuse_answer(x) for x in lines_of(
-        ("cold", "warm"), BITS, BITS, BITS, stepreuse.ENTRY, stepreuse.SIGNATURE, BITS, BITS, stepreuse.VERDICT, *g8)}
-    whys = ("cold", "not-listed", "no-signer", "no-inputs", "no-entry", "signature", "names", "key", "verdict",
-            "record-only", "evidence", "doubt")
-    out["final"] = {x: final_answer(x) for x in lines_of([stepreuse.REUSE, *(f"run {w}" for w in whys)], BITS, BITS)}
+    out["exit"] = {" ".join(s) or "-": verdict_code(s, FromTable()) for s in subsets(verdicts)}
+    out |= {name: committed()[name] for name in ("reuse", "final")}
     return out
 
 
@@ -404,7 +401,7 @@ def table_problems(text: str, python: Answers) -> list[str]:
     for i, end in zip(heads, [*heads[1:], len(body)]):
         name = body[i].split(" ")[1]
         rows = [x.partition(" -> ") for x in body[i + 2:end]]
-        want = {k: stricter(name, k, v) for k, v in python.get(name, {}).items()}
+        want = python.get(name, {})
         if not body[i + 1].startswith("FIELDS ") or [r[0] for r in rows] != list(want):
             out.append(f"{name}: not every input once, in order ({len(rows)} lines)")
         out += [f"{name}: {given}: the table says {said}, the runner {want.get(given)}" for given, _, said in rows
@@ -420,16 +417,25 @@ def python(tmp_path_factory: pytest.TempPathFactory) -> Answers:
 
 @pytest.fixture(scope="module")
 def table() -> str:
+    """The committed table in the form in which Lean prints it, so this file needs no Lean build."""
+    lines = [stepdecide.reference().title]
+    for b in stepdecide.reference().blocks:
+        rows = [f"{given} -> {said}" for given, said in committed()[b.name].items()]
+        lines += [f"BLOCK {b.name} {len(rows)}", f"FIELDS {b.fields}", *rows]
+    return sealed(lines)
+
+
+@needs_exe
+def test_lean_prints_the_committed_table(table: str) -> None:
     r = subprocess.run([str(EXE), "--decision-table"], capture_output=True, timeout=120, check=False)
     assert r.returncode == 0, f"custodes-policy is older than its source: {r.stderr.decode()[:300]}"
-    return r.stdout.decode("utf-8")
+    assert r.stdout.decode("utf-8") == table
 
 
 def test_every_input_is_asked(python: Answers) -> None:
     assert {n: len(a) for n, a in python.items()} == COUNTS
 
 
-@needs_exe
 def test_every_answer_is_that_of_the_runner(table: str, python: Answers) -> None:
     found = table_problems(table, python)
     assert not found, (len(found), found[:5])
@@ -456,7 +462,6 @@ def other_answer(lines: list[str], at: int) -> None:
     lines[at] = f"{given} -> {others.get(said, 'ACCEPT' if said.startswith('REFUSE') else 'PASS')}"
 
 
-@needs_exe
 @pytest.mark.parametrize("name", COUNTS)
 def test_one_fault_in_a_block_is_seen(table: str, python: Answers, name: str) -> None:
     body = table.split("\n")[:-2]
@@ -474,7 +479,6 @@ def test_one_fault_in_a_block_is_seen(table: str, python: Answers, name: str) ->
     assert table_problems(sealed([*body[:end - 1], body[end - 2], *body[end:]]), python)    # one line stands twice
 
 
-@needs_exe
 def test_a_step_that_did_not_start(table: str, python: Answers) -> None:
     """The facts "record-only" and "did not start". Planted: ERROR for a record-only step of NOT_STARTED, SKIP for the
     deciding step in the same place, and a table that forgets which steps are record-only."""
@@ -491,23 +495,6 @@ def test_a_step_that_did_not_start(table: str, python: Answers) -> None:
     assert len(table_problems(sealed(forgotten), python)) == len(NOT_STARTED)
 
 
-@needs_exe
-def test_the_allowed_differences_are_exact(table: str, python: Answers, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The list NOT_STARTED is what differs in the block, no more and no less. With one entry fewer, or one more that
-    the runner answers with ERROR, the comparison fails. One more with any other answer fails the first line here."""
-    step = python["step"]
-    assert [k for k, v in step.items() if stricter("step", k, v) != v] == list(NOT_STARTED)
-    more = [k for k, v in step.items() if v == "ERROR" and k not in NOT_STARTED]
-    assert len([k for k in more if k.startswith("decide ") and " ran " not in k]) == len(NOT_STARTED)
-    lists = [[x for x in NOT_STARTED if x != left_out] for left_out in NOT_STARTED]
-    lists += [[*NOT_STARTED, x] for x in (*more[:5], more[len(more) // 2], more[-1])]
-    for changed in lists:
-        with monkeypatch.context() as mp:
-            mp.setitem(globals(), "NOT_STARTED", tuple(changed))
-            assert len(table_problems(table, python)) == 1, changed
-
-
-@needs_exe
 def test_a_short_table_is_seen(table: str, python: Answers) -> None:
     lines = table.split("\n")
     for text in ("", "\n", TITLE + "\n", table[:-1], table[:len(table) // 2], "\n".join(lines[:-2]) + "\n",
@@ -515,36 +502,66 @@ def test_a_short_table_is_seen(table: str, python: Answers) -> None:
         assert table_problems(text, python)
 
 
-@needs_exe
 def test_the_empty_run_fails(table: str, python: Answers) -> None:
     """A run without a step ends with 1. A table that says 0 is refused, and so is a runner that does."""
     first, _ = block_at(table.split("\n"), "exit")
-    assert table.split("\n")[first + 2] == "- -> 1" and runner._exit_code([]) == 1
+    assert table.split("\n")[first + 2] == "- -> 1" and verdict_code([], real_program()) == "1"
     loose = {**python, "exit": {**python["exit"], "-": "0"}}
     assert table_problems(table, loose) == ["exit: -: the table says 1, the runner 0"]
 
 
 # ------------------------------------------------------------------------------------------ what the table leaves out
 
-def test_the_stricter_receipt(python: Answers) -> None:
-    """Only a refusal more, for a receipt that is no object. In the runner receipt.problems speaks for it, so such a
-    receipt is refused there too."""
-    said = {k: (v, stricter("receipt", k, v)) for k, v in python["receipt"].items()}
-    differ = {k: (v, lean) for k, (v, lean) in said.items() if lean != v}
-    assert len(differ) == 6144 and all(k.split(" ")[4] == "not-object" for k in differ)
-    assert all(lean.startswith("REFUSE ") for _, lean in differ.values())
+def test_a_receipt_that_is_no_object_is_refused_by_itself(python: Answers) -> None:
+    """The decision names it, also where receipt.problems should miss it."""
+    said = {k: v for k, v in python["receipt"].items() if k.startswith("found ") and k.split(" ")[4] == "not-object"}
+    assert len(said) == 6144 and all(v.endswith("not-object") for v in said.values())
     assert receipt.structure_problems([]) == ["receipt is not a JSON object"]
 
 
-def test_the_stricter_step(tmp_path: Path, python: Answers) -> None:
-    """A deciding PASS beside a record-only step whose program cannot be started. The runner of today ends with 0. With
-    SKIP, the word of Lean, the exit code is 3."""
-    root = tr.checkout(tmp_path, tr.step("a", "pass") + tr.step("noted", "pass", extra='kind = "record"').replace(
-        '"{python}"', '"/nonexistent/program"'))
-    rep = runner.run(runner.load_registry(root), runner.RunConfig(report_dir=root / "rep", incidents=False), root)
-    today = {o.step: o.status for o in rep.outcomes}
-    assert today == {"a": "PASS", "noted": python["step"]["record no-start"]} and rep.exit_code == 0
-    assert python["exit"]["PASS r:" + stricter("step", "record no-start", today["noted"])] == "3"
+@pytest.mark.parametrize("how", ["no-start", "crashed", "build-failed"])
+def test_a_record_only_step_that_did_not_start_is_skip_and_its_cause_is_kept(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str) -> None:
+    """Beside a deciding PASS the run ended with 0, because ERROR of a record-only step counts as one that ran. Now it is
+    SKIP and the exit code is 3; the incident log and the pass ledger still get the cause."""
+    noted = tr.step("noted", "pass", extra='kind = "record"')
+    root = tr.checkout(tmp_path, tr.step("a", "pass") + (
+        noted.replace('"{python}"', '"/nonexistent/program"') if how == "no-start" else noted))
+    tr.signing(tmp_path, root, monkeypatch)
+    captured: list[dict[str, object]] = []
+    entries: list[tuple[object, ...]] = []
+
+    def capture(**k: object) -> str:
+        captured.append(k)
+        return "INC-1"
+
+    def record(where: Path, name: str, inputs: object, verdict: str, **k: object) -> tuple[None, str]:
+        entries.append((name, verdict, k.get("record_only")))
+        return None, "planted"
+    monkeypatch.setattr(incidents, "capture", capture)
+    monkeypatch.setattr(passledger, "record", record)
+    if how == "crashed":
+        real = runner._Ctx.exec
+
+        def failing(self: runner._Ctx, step_id: str, *a: Any, **k: Any) -> runner._Exec:
+            if step_id == "noted":
+                raise OSError("planted")
+            return real(self, step_id, *a, **k)
+        monkeypatch.setattr(runner._Ctx, "exec", failing)
+    if how == "build-failed":
+        def broken(*a: object) -> str:
+            return "planted: the build failed"
+        monkeypatch.setattr(runner, "_build", broken)
+    rep = runner.run(runner.load_registry(root), runner.RunConfig(report_dir=root / "rep"), root)
+    got = {o.step: (o.status, o.fault) for o in rep.outcomes}
+    assert got["noted"] == ("SKIP", True)
+    if how == "build-failed":
+        assert got["a"] == ("ERROR", True) and rep.exit_code == 1 and len(captured) == 1
+    else:
+        assert got["a"] == ("PASS", False) and rep.exit_code == 3
+        assert [c["step"] for c in captured] == ["noted"]
+        assert captured[0]["category"] == ("E-LAUNCH" if how == "no-start" else None)
+    assert ("runner:noted", "ERROR", True) in entries
 
 
 def test_other_values_of_the_same_facts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, python: Answers) -> None:
@@ -553,10 +570,10 @@ def test_other_values_of_the_same_facts(tmp_path: Path, monkeypatch: pytest.Monk
     lab = Lab(tmp_path, monkeypatch)
     kind = "decide ran 0 other 0 0 read written 0 1 0"
     for code in (2, 3, 124, 137, -9, -15, None):
-        assert lab.ran(kind, runner._Exec(code, [], None)) == python["step"][kind], code
+        assert lab.ran(kind, runner._Exec(code, [], None, True)) == python["step"][kind], code
     stopped = "record ran 1 other 0 1 read written 0 1 0"
     for why in ("cancelled while running", "timeout after 5 s"):
-        assert lab.ran(stopped, runner._Exec(None, [], why)) == python["step"][stopped], why
+        assert lab.ran(stopped, runner._Exec(None, [], why, True)) == python["step"][stopped], why
     good, waived, refused = "010", "011", "000"
     for runs in ([good] * 3, [waived, good, good], [good, waived, waived], [good, refused, waived, refused]):
         for order in itertools.permutations(runs):
@@ -573,28 +590,75 @@ def test_a_release_field_that_is_no_boolean_is_a_release(tmp_path: Path, monkeyp
 
 
 def test_a_changed_runner_is_seen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, python: Answers) -> None:
-    """The answers come from the runner's own functions: a runner that decides otherwise gives others."""
-    def always_pass(ex: runner._Exec) -> tuple[runner.Status, str]:
-        return "PASS", ""
-
-    def skip_what_did_not_start(ex: runner._Exec) -> tuple[runner.Status, str]:
-        return "SKIP" if ex.problem is not None else "PASS", ex.problem or ""
-
-    def never(*a: object) -> None:
-        return None
-    def seen(name: str, other: Callable[..., object], ask: Callable[[], str], want: str) -> None:
+    """One planted fault for each kind of fact that the runner establishes: its result is another one."""
+    def seen(where: object, name: str, other: object, ask: Callable[[], str], want: str) -> None:
         assert ask() == want
         with monkeypatch.context() as mp:
-            mp.setattr(runner, name, other)
+            mp.setattr(where, name, other)
             assert ask() != want, name
+
+    def no_line(ex: runner._Exec) -> None:
+        return None
+
+    def good_g8(ex: runner._Exec, waivers: object) -> stepdecide.G8Run:
+        return stepdecide.G8Run(False, True, False)
+
+    def good_cert(*a: object, **k: object) -> runner._Certified:
+        return runner._Certified(stepdecide.Cert("read", "written", stepdecide.G8Run(False, True, False)), named=True)
+
+    def no_problems(*a: object, **k: object) -> list[str]:
+        return []
+
+    def good_code(code: int | None) -> str:
+        return "0"
+
+    def good_signer(q: stepdecide.Receipt, path: Path, root: Path) -> tuple[stepdecide.Receipt, str]:
+        return replace(q, signers_file=True, plain_lines=True, release_lines="1", namespace=True, pin=True, signature=True,
+                       principal=True, key_in_signature=True, signer_field=True), ""
     lab = Lab(tmp_path, monkeypatch)
-    given, no_start = "decide ran 0 1 0 0 read written 0 1 0", "decide no-start"
-    seen("_status_of", always_pass, lambda: lab.ran(given), python["step"][given])
-    seen("_status_of", skip_what_did_not_start, lambda: lab.not_started("decide")[no_start], python["step"][no_start])
+
+    def step(name: str, other: object, given: str, where: object = runner) -> None:
+        seen(where, name, other, lambda: lab.ran(given), python["step"][given])
+    step("_reused_line", no_line, "decide ran 0 0 1 0 read written 0 1 0")
+    step("exit_word", good_code, "decide ran 0 1 0 0 read written 0 1 0", stepdecide)
+    step("_g8_run", good_g8, "decide ran 0 0 0 1 read written 0 0 0")
+    step("_g8_run", good_g8, "decide ran 0 0 0 1 read written 0 1 1")
+    step("_certify", good_cert, "decide ran 0 0 0 1 missing not-built 0 1 0")
+    restored = "1 read written 0 1 1"
+    seen(runner, "_g8_run", good_g8, lambda: lab.restored(restored.split(" ")), python["restored"][restored])
+    seen(runner, "_g8_run", good_g8, lambda: lab.g8_step("0", ("010", "000")), python["g8"]["0 000 010"])
     (tmp_path / "receipts").mkdir()
     rec = Receipts(tmp_path / "receipts", monkeypatch)      # from here on signing counts as enabled
     unsigned = "found 1 1 0 true 1 1 1 1 1 0 1 1 1"
-    seen("release_receipt_problem", never, lambda: rec.answer(unsigned.split(" ")), python["receipt"][unsigned])
+    seen(runner, "_signer_facts", good_signer, lambda: rec.answer(unsigned.split(" ")), python["receipt"][unsigned])
+    seen(receipt, "problems", no_problems, lambda: rec.answer("found 1 1 1 false 1 1 1 1 1 1 1 1 1".split(" ")),
+         "REFUSE problems")
+
+
+def test_the_real_program_behind_the_runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, python: Answers) -> None:
+    """Some inputs of each block once more, with the program of this checkout in place of the committed table."""
+    program = real_program()
+    lab = Lab(tmp_path, monkeypatch)
+    lab.ctx.decider = program
+
+    def some(block: str, n: int) -> list[str]:
+        given = [x for x in python[block] if block != "step" or " ran " in x]
+        return given[::len(given) // n]
+    for x in some("step", 40):
+        assert lab.ran(x) == python["step"][x], x
+    for x in some("restored", 15):
+        assert lab.restored(x.split(" ")) == python["restored"][x], x
+    for x in some("g8", 15):
+        canceled, *runs = x.split(" ")
+        assert lab.g8_step(canceled, [r for r in runs if r != "-"]) == python["g8"][x], x
+    for x in some("exit", 40):
+        assert verdict_code([w for w in x.split(" ") if w != "-"], program) == python["exit"][x], x
+    (tmp_path / "receipts").mkdir()
+    rec = Receipts(tmp_path / "receipts", monkeypatch)
+    rec.program = program
+    for x in some("receipt", 40):
+        assert rec.answer(x.split(" ")) == python["receipt"][x], x
+    assert not program.problem
 
 
 # ------------------------------------------------------------------------------------------ the theorems

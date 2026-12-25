@@ -37,7 +37,7 @@
   },
   {
    "kind": "exit code without a GUI bottom line",
-   "item": "runner exit code 5 (`runner._exit_code`) has no entry in `gui.BOTTOM_LINES`"
+   "item": "runner exit code 5 (`data/step_decisions.json`) has no entry in `gui.BOTTOM_LINES`"
   },
   {
    "kind": "gate without a fixture folder",

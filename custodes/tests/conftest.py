@@ -21,6 +21,7 @@ import atexit
 import importlib.util
 import os
 import shutil
+import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -135,6 +136,24 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         marker, why, only = e
         if not only or item.name in only or getattr(item, "originalname", item.name) in only:
             item.add_marker(getattr(pytest.mark, marker)(reason=why))
+
+
+@pytest.fixture(scope="session", autouse=True)
+def step_decisions() -> None:
+    """The runner asks the custodiet program of this checkout for every step decision. It is built here if it is not
+    there or is an older one. Where that is not possible, each test that needs it fails with the runner's own sentence:
+    a skip would hide that nothing was decided. A test's own copy of the package, without rust/, counts as an
+    installation; $CUSTODIET_EXE gives it this program and not the one that is installed beside this Python."""
+    from custodes_cert import runner, stepdecide
+    exe = stepdecide.own_program()
+    program = stepdecide.Program(exe)
+    program.ask([stepdecide.Exit()])
+    if exe is not None and program.problem:
+        env = {**os.environ, "PATH": runner.with_user_tool_dirs(os.environ.get("PATH", ""), Path.home())}
+        subprocess.run([shutil.which("cargo", path=env["PATH"]) or "cargo", *runner.CLI_BUILD[1:]], cwd=exe.parents[2],
+                       env=env, check=False, timeout=runner.BUILD_TIMEOUT_S)
+    if exe is not None:
+        os.environ.setdefault("CUSTODIET_EXE", str(exe))
 
 
 def copy_python(work: Path, src: Path = PY_SRC) -> Path:

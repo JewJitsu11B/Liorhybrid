@@ -619,17 +619,13 @@ def sec_gates(f: Facts) -> Section:
                     "folder (helper folders starting with `_` excluded), split by the first line of `expect`.", t])
 
 
-def _func_returns(path: Path, fn: str) -> list[int]:
+def _exit_codes(table: Path) -> list[int]:
+    """Every exit code the decision table gives a run (block `exit` of data/step_decisions.json)."""
     try:
-        tree = ast.parse(text_of(path))
-    except SyntaxError:
+        blocks = [as_dict(b) for b in as_list(as_dict(json.loads(text_of(table))).get("blocks"))]
+        return sorted({int(str(a)) for b in blocks if b.get("name") == "exit" for a in as_list(b.get("answers"))})
+    except ValueError:
         return []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and node.name == fn:
-            return sorted({int(n.value.value) for n in ast.walk(node)
-                           if isinstance(n, ast.Return) and isinstance(n.value, ast.Constant)
-                           and isinstance(n.value.value, int)})
-    return []
 
 
 def sec_runner(f: Facts) -> Section:
@@ -654,12 +650,12 @@ def sec_runner(f: Facts) -> Section:
     tools = Table(["tool", "pin"], [[k, str(as_dict(v).get("pin", ""))] for k, v in sorted(as_dict(data.get("tool")).items())])
 
     codes = Table(["source", "code", "meaning"])
-    runner_codes = _func_returns(pkg / "runner.py", "_exit_code")
+    runner_codes = _exit_codes(pkg / "data" / "step_decisions.json")
     bottom = as_dict(literal(pkg / "gui.py", "BOTTOM_LINES"))
     for c in sorted(set(runner_codes) | {int(k) for k in bottom}):
-        codes.rows.append(["runner (`_exit_code`, GUI bottom line)", str(c), str(bottom.get(str(c), "(no GUI bottom line)"))])
+        codes.rows.append(["runner (decision table, GUI bottom line)", str(c), str(bottom.get(str(c), "(no GUI bottom line)"))])
         if c in runner_codes and str(c) not in bottom:
-            f.gap(K_EXIT_GUI, f"runner exit code {c} (`runner._exit_code`) has no entry in `gui.BOTTOM_LINES`")
+            f.gap(K_EXIT_GUI, f"runner exit code {c} (`data/step_decisions.json`) has no entry in `gui.BOTTOM_LINES`")
     for src, name in (("api.py", "EXIT"), ("run.py", "EXIT")):
         d = as_dict(literal(pkg / src, name))
         for verdict, c in sorted(d.items(), key=lambda kv: (int(kv[1]), kv[0])):

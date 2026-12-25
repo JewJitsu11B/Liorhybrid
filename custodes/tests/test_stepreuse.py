@@ -1,13 +1,12 @@
 """Reuse of whole steps (custodes_cert/stepreuse.py and its place in the runner), v0.1.9.1 item U.
 
-Three layers. The decision: the Python against the table the Lean program prints, all 36,864 combinations of facts.
+Three layers. The decision: which facts give a reuse, read from the committed table of the step decisions.
 The key and the ledger: a toy step with throwaway keys and its own small Python environment; one change of one byte
 in each kind of input, and each kind of bad entry, must force a run, while the unchanged setup reuses (the control).
 The runner: the same toy step through real runs with the real G8, where a counter outside the checkout shows whether
 the step ran."""
 from __future__ import annotations
 
-import itertools
 import json
 import os
 import shutil
@@ -23,45 +22,39 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import passledger, runner, sign, stepreuse  # noqa: E402
+from custodes_cert import passledger, runner, sign, stepdecide, stepreuse  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
 from tests import test_runner as tr  # noqa: E402
+from tools import decide_match  # noqa: E402
 
 EXE = REPO / runner.POLICY_EXE
 OLEAN = REPO / "lean" / ".lake" / "build" / "lib" / "lean" / "Custodes" / "Policy" / "StepReuse.olean"
-GOOD = stepreuse.Facts(True, True, True, True, "read", "valid", True, True, "PASS", False, True, False)
 CONFIG = {"id": "toy", "timeout_s": 60}
+
+
+def program() -> stepdecide.Program:
+    return stepdecide.Program(stepdecide.own_program())
 
 
 # ---------------------------------------------------------------------------------------------- the decision
 
-def all_facts() -> list[stepreuse.Facts]:
-    """Every combination, in the order of `allFacts` in StepReuse.lean (the first fact changes slowest)."""
-    b = (False, True)
-    return [stepreuse.Facts(m, li, s, i, e, g, n, k, v, r, ev, d)
-            for m, li, s, i in itertools.product(b, b, b, b)
-            for e, g in itertools.product(stepreuse.ENTRY, stepreuse.SIGNATURE)
-            for n, k in itertools.product(b, b) for v in stepreuse.VERDICT for r, ev, d in itertools.product(b, b, b)]
+def test_only_the_good_facts_reuse() -> None:
+    """The same statement as `decideReuse_reuse_iff`, on the committed table, so it is also tested where Lean is missing.
+    That the program gives these answers, and Lean too, is compared by tools/decide_match.py."""
+    good = stepdecide.Reuse(True, True, True, True, "read", "valid", True, True, "PASS", False, True, False)
+    asked = decide_match.questions()
+    answers = {b.name: b.answers for b in stepdecide.reference().blocks}
+    assert [q for q, a in zip(asked["reuse"], answers["reuse"], strict=True) if a == stepreuse.REUSE] == [good]
+    assert dict(zip(asked["reuse"], answers["reuse"]))[stepdecide.Reuse()] == "run cold"      # the defaults never help
+    assert set(answers["final"]) == {"RUN", "ERROR", "REUSED"}                                # never PASS
 
 
 @pytest.mark.skipif(not EXE.is_file(), reason="custodes-policy is not built (lake build custodes-policy)")
-def test_every_case_is_decided_as_in_lean() -> None:
+def test_the_older_print_of_the_reuse_table_is_the_same() -> None:
     r = subprocess.run([str(EXE), "--step-reuse-table"], capture_output=True, text=True, timeout=120, check=True)
+    answers = {b.name: b.answers for b in stepdecide.reference().blocks}
     lean = r.stdout.splitlines()
-    cases = all_facts()
-    assert len(cases) == 36864 and len(lean) == 36864 + 8
-    wrong = [(f, a) for f, a in zip(cases, lean) if stepreuse.decide(f) != a]
-    assert not wrong, wrong[:3]
-    after = [f"FINAL {stepreuse.final(d, g, u)}" for d in ("reuse", "run key") for g in (False, True) for u in (False, True)]
-    assert after == lean[36864:]
-
-
-def test_only_the_good_facts_reuse() -> None:
-    """The same statement as `decideReuse_reuse_iff`, by running, so it is also tested where Lean is missing."""
-    assert [f for f in all_facts() if stepreuse.decide(f) == stepreuse.REUSE] == [GOOD]
-    assert stepreuse.decide(stepreuse.Facts()) == "run cold"      # the defaults never help
-    assert {stepreuse.final(d, g, u) for d in ("reuse", "run key") for g in (False, True) for u in (False, True)} \
-        == {"RUN", "ERROR", "REUSED"}                              # never PASS
+    assert len(lean) == 36864 + 8 and tuple(lean[:36864]) == answers["reuse"]
 
 
 @pytest.mark.lean_kernel
@@ -103,6 +96,7 @@ def test_the_reuse_code_is_in_the_key() -> None:
                        env={**os.environ, "PYTHONPATH": str(REPO / "python")}, timeout=60)
     listed = {p.stem for p in stepreuse.reuse_code()}
     assert set(r.stdout.split()) <= listed and {"sign", "schema", "treehash", "runner", "receipt", "toolcert"} <= listed
+    assert stepdecide.REFERENCE in stepreuse.reuse_code()       # the table that the program has to have
 
 
 def crosshair_result() -> dict[str, object]:
@@ -253,7 +247,7 @@ class Lab:
         return p
 
     def ask(self, config: object = CONFIG) -> stepreuse.Answer:
-        return stepreuse.look(self.prepare(config), cold=False, decides=True)
+        return stepreuse.look(self.prepare(config), cold=False, decides=True, program=program())
 
     def entry(self) -> Path:
         return next(self.ledger.glob("stepreuse_toy-*.json"))
@@ -428,7 +422,7 @@ def test_an_import_hook_that_hides_folders_is_an_error(lab: Lab) -> None:
     (lab.site / "__editable___x_finder.py").write_text("", encoding="utf-8")
     p = lab.prepare()
     assert p.inputs is None and "module path" in p.problem
-    a = stepreuse.look(p, cold=False, decides=True)
+    a = stepreuse.look(p, cold=False, decides=True, program=program())
     assert a.decision == "run no-inputs" and "module path" in a.text
 
 
@@ -691,10 +685,10 @@ def test_a_bad_entry_is_no_source(lab: Lab, what: str) -> None:
 def test_cold_and_unlisted_and_record_only_steps_run(lab: Lab) -> None:
     lab.store()
     p = lab.prepare()
-    assert stepreuse.look(p, cold=True, decides=True).decision == "run cold"
-    assert stepreuse.look(p, cold=False, decides=False).decision == "run not-listed"
+    assert stepreuse.look(p, cold=True, decides=True, program=program()).decision == "run cold"
+    assert stepreuse.look(p, cold=False, decides=False, program=program()).decision == "run not-listed"
     lab.mp.setattr(stepreuse, "SPECS", {})
-    assert stepreuse.look(p, cold=False, decides=True).decision == "run not-listed"
+    assert stepreuse.look(p, cold=False, decides=True, program=program()).decision == "run not-listed"
 
 
 def test_a_certificate_must_name_its_source() -> None:

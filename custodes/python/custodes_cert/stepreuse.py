@@ -10,7 +10,8 @@ The key (`collect`), one ledger input per line:
 
     file:<path>          every file of the copy: content and executable bit. A file nobody named is absent in the
                          copy, so the step cannot read it there; a step that needs it fails until it is named
-    code:<module>        this module, all of the package it imports, and runner, receipt and toolcert
+    code:<module>        this module, all of the package it imports, and runner, receipt and toolcert; with them the
+                         table of the step decisions, which stands for the program that makes them
     config:step          the registry entry, the command with its arguments, the tool pin, the time limit
     config:environment   every variable the step gets (`step_env`), nothing is inherited; the hash seed is fixed
     config:checkout      the absolute path of the checkout
@@ -21,9 +22,10 @@ The key (`collect`), one ledger input per line:
 
 Compiled Python files are not in the key: PYTHONPYCACHEPREFIX names an empty folder, so none is read.
 
-The decision is `decide` on twelve facts, then `final` when G8 has judged the restored certificate and the inputs
-were taken again at the end of the run. Both are stated and proved in lean/Custodes/Policy/StepReuse.lean and
-compared with it on all 36,864 combinations of facts (tests/test_stepreuse.py). Any error on the way means: run.
+`look` establishes twelve facts; what follows from them the custodiet program decides (stepdecide.py: `Reuse`, then
+`Final` when G8 has judged the restored certificate and the inputs were taken again at the end of the run). Both are
+stated and proved in lean/Custodes/Policy/StepReuse.lean, and tools/decide_match.py compares the program with it on all
+combinations of facts. Any error on the way, and a missing program, means: run.
 
 The signature counts only if it verifies twice: against keys/allowed_signers like every other, and against the one
 key in ~/.config/custodes/keys/battery.pub, because whoever can write to the checkout can add a line of their own to
@@ -74,7 +76,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import cast
 
-from . import passledger, sign
+from . import passledger, sign, stepdecide
 from .schema import canonical, is_list, is_obj
 
 PREFIX = "stepreuse:"                    # pass ledger step names; the runner's own record keeps `runner:`
@@ -92,46 +94,8 @@ class ReuseError(RuntimeError):
     """The copy, the environment or an input could not be made: the step runs and nothing is reused."""
 
 
-# ------------------------------------------------------------------------- the decision (StepReuse.lean)
-
-ENTRY = ("absent", "unreadable", "read")
-SIGNATURE = ("valid", "missing", "invalid", "not-allowed")
-VERDICT = ("PASS", "FAIL", "ERROR", "TIMEOUT", "REUSED", "other")
-REUSE = "reuse"
-
-
-@dataclass(frozen=True)
-class Facts:
-    """The twelve facts of `Facts` in StepReuse.lean, in the same order. The defaults are the bad values: a fact
-    nobody established never helps a reuse."""
-    warm: bool = False
-    listed: bool = False
-    signer: bool = False
-    inputs: bool = False
-    entry: str = "absent"
-    signature: str = "missing"
-    names: bool = False
-    key: bool = False
-    verdict: str = "other"
-    record_only: bool = True
-    evidence: bool = False
-    doubt: bool = True
-
-
-def decide(f: Facts) -> str:
-    """`decideReuse`: "reuse", or "run <reason>" for the first fact that is not good."""
-    checks = ((f.warm, "cold"), (f.listed, "not-listed"), (f.signer, "no-signer"), (f.inputs, "no-inputs"),
-              (f.entry == "read", "no-entry"), (f.signature == "valid", "signature"), (f.names, "names"),
-              (f.key, "key"), (f.verdict == "PASS", "verdict"), (not f.record_only, "record-only"),
-              (f.evidence, "evidence"), (not f.doubt, "doubt"))
-    return next((f"run {why}" for ok, why in checks if not ok), REUSE)
-
-
-def final(decision: str, g8_accepts: bool, unchanged: bool) -> str:
-    """`finalStatus`: the status of a step that did not run, or RUN when it has to."""
-    if decision != REUSE or not g8_accepts:
-        return "RUN"
-    return "REUSED" if unchanged else "ERROR"
+VERDICT = ("PASS", "FAIL", "ERROR", "TIMEOUT", "REUSED")   # the words of the ledger; any other is the fact "other"
+REUSE = "reuse"                          # the one answer of the decision `Reuse` that lets a step take over a verdict
 
 
 # ------------------------------------------------------------------------------------- the reusable steps
@@ -217,7 +181,8 @@ def folder_digest(top: Path) -> str:
 
 def reuse_code() -> list[Path]:
     """This module and every module of the package it imports, directly or not, with the three that shape what is
-    stored and shown (runner, receipt, toolcert: these themselves, not all they import)."""
+    stored and shown (runner, receipt, toolcert: these themselves, not all they import), and the decision table: no
+    other program answers than one with this table."""
     pkg = Path(__file__).resolve().parent
     found: set[str] = set()
     todo = [Path(__file__).stem]
@@ -233,7 +198,7 @@ def reuse_code() -> list[Path]:
                     todo += [mod.split(".")[0]] if mod else [a.name for a in node.names]
             elif isinstance(node, ast.Import):
                 todo += [a.name.split(".")[1] for a in node.names if a.name.startswith("custodes_cert.")]
-    return [pkg / f"{n}.py" for n in sorted(found | {"__init__", "runner", "receipt", "toolcert"})]
+    return [*(pkg / f"{n}.py" for n in sorted(found | {"__init__", "runner", "receipt", "toolcert"})), stepdecide.REFERENCE]
 
 
 # What stands before the first import of the probe is what every program of this interpreter starts with. `foreign`: what
@@ -476,7 +441,7 @@ def changed(p: Prepared, files_from: Path) -> list[str]:
 
 @dataclass(frozen=True)
 class Answer:
-    decision: str                # of `decide`
+    decision: str                # the answer to `Reuse`
     text: str                    # for the reader: where the verdict comes from, or why the step runs
     result: bytes = b""          # the stored result file, only with "reuse"
     source: dict[str, str] = field(default_factory=dict[str, str])
@@ -535,16 +500,17 @@ def _age(date: str) -> str:
     return f"{s // 3600:02d}:{s // 60 % 60:02d}:{s % 60:02d}"
 
 
-def look(p: Prepared, *, cold: bool, decides: bool) -> Answer:
-    """Establish the facts for `p` and decide. Never raises: an error leaves the bad value of the fact standing."""
+def look(p: Prepared, *, cold: bool, decides: bool, program: stepdecide.Program) -> Answer:
+    """Establish the facts for `p` and ask what follows. Never raises: an error leaves the bad value of the fact
+    standing."""
     problem = ""
-    facts = Facts(warm=not cold, listed=decides and SPECS.get(p.step) is p.spec)
+    facts = stepdecide.Reuse(warm=not cold, listed=decides and SPECS.get(p.step) is p.spec)
     entry: dict[str, object] = {}
     result = b""
     who = age = key = waits = ""
     try:
         if cold:
-            return Answer(decide(facts), WHY["cold"])
+            return Answer(program.ask([facts])[0], WHY["cold"])
         problem = signer_problem(p.root) or ""
         facts = replace(facts, signer=not problem, inputs=p.inputs is not None)
         if p.inputs is not None and not problem:
@@ -587,7 +553,8 @@ def look(p: Prepared, *, cold: bool, decides: bool) -> Answer:
             problem = problem or f"the inputs could not be taken: {p.problem or 'not asked for'}"
     except Exception as e:   # noqa: BLE001  (any error while reading an entry: the step runs)
         problem = f"{type(e).__name__}: {e}"
-    d = decide(facts)
+    d = program.ask([facts])[0]
+    problem = program.missing or problem
     if d != REUSE:
         why = waits if waits and d == "run doubt" else WHY[d.removeprefix("run ")]
         return Answer(d, f"{why}{f' ({problem})' if problem else ''}")
@@ -601,7 +568,8 @@ WHY = {"cold": "a cold run reuses nothing", "not-listed": "this step is not reus
        "no-entry": "no usable entry for these inputs", "signature": "the entry's signature does not count",
        "names": "the entry is of another step or form", "key": "the entry is of other inputs",
        "verdict": "the entry is not a PASS", "record-only": "the entry never decides",
-       "evidence": "the stored result is too weak", "doubt": "the mark was not lifted"}
+       "evidence": "the stored result is too weak", "doubt": "the mark was not lifted",
+       "no-decision": "nobody could decide on a reuse"}
 
 
 def with_source(result: bytes, source: Mapping[str, str]) -> bytes:

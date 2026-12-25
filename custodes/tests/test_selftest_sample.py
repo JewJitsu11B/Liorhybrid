@@ -27,7 +27,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import passledger, runner  # noqa: E402
+from custodes_cert import passledger, runner, stepdecide  # noqa: E402
 from tools import selftest_advanced as sa  # noqa: E402
 from tools import selftest_sample as ss  # noqa: E402
 
@@ -436,8 +436,10 @@ def run_selftest(root: Path, out: Path, capsys: pytest.CaptureFixture[str], *arg
 
 
 def runner_status(code: int, lines: list[str]) -> str:
-    st, _ = runner._status_of(runner._Exec(code, lines, None))  # pyright: ignore[reportPrivateUsage]
-    return st
+    """The verdict of its step, which is record-only and no tool step."""
+    reused = runner._reused_line(runner._Exec(code, lines, None, True)) is not None  # pyright: ignore[reportPrivateUsage]
+    program = stepdecide.Program(stepdecide.own_program())
+    return program.ask([stepdecide.Step(True, "ran", False, stepdecide.exit_word(code), reused, tool=False)])[0]
 
 
 def test_end_to_end_full_then_sampled_never_reused_or_skip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
