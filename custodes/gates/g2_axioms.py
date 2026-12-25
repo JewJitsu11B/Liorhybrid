@@ -12,10 +12,11 @@ Heartbeats (decision 4, v0.1.8.1 step 14): a `set_option maxHeartbeats N` is all
 certificate module whose sidecar `<Module>.meta.toml` names its generator and declares `max_heartbeats = N`,
 with N at most the ceiling of gates/heartbeat_policy.toml. Each refusal names its rule: heartbeats-undeclared,
 heartbeats-not-generated, heartbeats-mismatch, heartbeats-above-ceiling, heartbeats-bad-sidecar. Declared raises
-are noted in the report (the value belongs in the signed receipt). The scan reads the code only (gates/lean_text.py);
-a source that cannot be read for certain is refused (heartbeats-unreadable). The word maxHeartbeats is a limit wherever it
-stands in the code, in every option name (`synthInstance.maxHeartbeats`): where no number can be read after it, its value
-is given as `?`, which no sidecar can declare.
+are noted in the report (the value belongs in the signed receipt). The unchanged text is searched for the words maxHeartbeats and unlock_limits, and Lean
+says of a file that has one where it stands (gates/lean_text.py); a file that Lean cannot read is refused
+(heartbeats-unreadable). The word maxHeartbeats is a limit wherever it stands in the code, in every option name
+(`synthInstance.maxHeartbeats`): where `set_option` gives it no number, its value is given as `?`, which no sidecar can
+declare. A limit that a program of the file sets under no such word is not seen, by this gate or by any other.
 
 Emitted certificates (v0.1.8.1 step hb): when the target is the custodes checkout, every certificate JSON matched by
 `[emitted] cert_globs` of the policy is emitted through custodes_cert.emit with the limit its sidecar
@@ -27,7 +28,6 @@ the ceiling (heartbeats-above-ceiling) are refused. A certificate that does not 
 """
 from __future__ import annotations
 
-import json
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -35,10 +35,10 @@ from pathlib import Path
 from typing import Any, Callable, Optional, Tuple, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
-from gates.common import (ALLOWED_AXIOMS, GateError, Report, Table, all_lean_files,  # noqa: E402
+from gates.common import (ALLOWED_AXIOMS, CUSTODES, GateError, Report, Table, all_lean_files,  # noqa: E402
                           glob_files, lib_modules, load_target, main_wrapper, run_audit,
                           run_audit_file, target_arg, toml_loads, TOMLDecodeError)
-from gates.lean_text import host_of, read_all, read_text, refusal  # noqa: E402
+from gates.lean_text import Found, Lean, by_lean, host_of, read_all, refusal, source  # noqa: E402
 
 
 def check_decls(rep: Report, decls: list[Table], where: str) -> None:
@@ -67,16 +67,13 @@ def audit_ok(rep: Report, res: Table, where: str) -> bool:
 # ---------------------------------------------------------------- heartbeats (decision 4)
 
 HEARTBEAT_POLICY = Path(__file__).resolve().parent / "heartbeat_policy.toml"
-# Lean's tree gives a name whole and then part by part, so the parts may stand between the name and its value
-_HB = re.compile(r"(?P<set>\bset_option\s+)?(?:[\w.]+\.\s*)?\bmaxHeartbeats\b(?:\s+(?:\w+\s+)?maxHeartbeats\b)?(?:\s+(?P<value>[0-9]+)(?![\w.]))?"
-                 r"|\b(?P<all>unlock_limits)\b")
+LIMITS = ("maxHeartbeats", "unlock_limits")
 
 
-def limits_set(code: str) -> list[str]:
-    """Every heartbeat limit a code sets (`code` as gates/lean_text.py gives it), `?` where the word stands without a
-    `set_option` before it or a number after it. The command `unlock_limits` sets the limit to 0, among others."""
-    return ["0" if m.group("all") else m.group("value") if m.group("set") and m.group("value") else "?"
-            for m in _HB.finditer(code)]
+def limits_set(found: list[Found]) -> list[str]:
+    """Every heartbeat limit among the words that are code, `?` where `set_option` does not give a plain number. The
+    command `unlock_limits` sets the limit to 0, among others."""
+    return ["0" if f.word == "unlock_limits" else f.value if re.fullmatch("[0-9]+", f.value) else "?" for f in found]
 
 
 def load_heartbeat_policy(path: Path = HEARTBEAT_POLICY) -> int:
@@ -91,24 +88,25 @@ def load_heartbeat_policy(path: Path = HEARTBEAT_POLICY) -> int:
     return c
 
 
-def heartbeat_findings(files: list[Path], root: Path, ceiling: int, host: Path | None = None) -> tuple[list[str], list[str]]:
+def heartbeat_findings(files: list[Path], root: Path, ceiling: int, host: Path | None = None,
+                       lean: Lean = by_lean) -> tuple[list[str], list[str]]:
     """(failures, notes) for the heartbeat rule over these Lean files. A failure starts with its rule name. `host`: the
-    Lake project in which Lean reads a file that is not plain; without one such a file is refused."""
+    Lake project in which Lean reads a file that has one of the words; without one such a file is refused."""
     fails: list[str] = []
     texts: dict[Path, str] = {}
     notes: list[str] = []
     for p in files:
         try:
-            texts[p] = p.read_text(encoding="utf-8")
+            texts[p] = source(p)
         except (OSError, UnicodeDecodeError) as e:
             fails.append(f"heartbeats-bad-sidecar: {p}: unreadable ({e})")
-    for p, read in read_all(texts, host).items():
+    for p, read in read_all(texts, LIMITS, host, lean).items():
         before = len(fails)
         where = str(p.relative_to(root)) if p.is_relative_to(root) else str(p)
         if read.refused:
             fails.append(f"heartbeats-unreadable: {refusal(where, read)}")
             continue
-        used = limits_set(read.code)
+        used = limits_set(read.found)
         side = p.with_name(p.stem + ".meta.toml")
         declared: int | None = None
         gen: object = None
@@ -165,15 +163,22 @@ def load_cert_globs(path: Path = HEARTBEAT_POLICY) -> list[str]:
     return [str(g) for g in items]
 
 
+def emitted_host(root: Path) -> Path:
+    """The Lake project an emitted source is read in: the checkout's own, or this one's for a folder without a project."""
+    return root / "lean" if (root / "lean" / "lakefile.toml").is_file() else CUSTODES / "lean"
+
+
 EmitFn = Callable[[object, Optional[int], str, Optional[int]], Tuple[str, str]]
 
 
 def emitted_heartbeat_findings(certs: list[Path], root: Path, ceiling: int, emit_fn: EmitFn,
-                               band_fn: Callable[[Any], Optional[int]]) -> tuple[list[str], list[str]]:
+                               band_fn: Callable[[Any], Optional[int]], lean: Lean = by_lean) -> tuple[list[str], list[str]]:
     """(failures, notes) for the heartbeat rule over the source `emit_fn` writes for each certificate, judged
     against the certificate's own sidecar. A failure starts with its rule name."""
+    from custodes_cert import schema          # after `checkout_emitter`: a fixture puts a package of its own first
     bad: list[str] = []
     seen: list[str] = []
+    sources: dict[Path, tuple[str, int | None]] = {}
     for p in certs:
         where = str(p.relative_to(root)) if p.is_relative_to(root) else str(p)
         side = p.with_name(p.name[: -len(".json")] + ".meta.toml") if p.name.endswith(".json") else \
@@ -198,16 +203,22 @@ def emitted_heartbeat_findings(certs: list[Path], root: Path, ceiling: int, emit
                     continue
                 declared = d
         try:
-            cert: Any = json.loads(p.read_text(encoding="utf-8"))
+            cert: Any = schema.loads(p.read_text(encoding="utf-8"))
             src, _ = emit_fn(cert, band_fn(cert), "auto", declared)
         except Exception as e:   # anything the emitter refuses leaves no source to judge
             bad.append(f"heartbeats-unemittable: {where}: {type(e).__name__}: {e}")
             continue
-        read = read_text(src, root / "lean")
+        sources[p] = src, declared
+    # all at once, so that Lean reads several of them at a time
+    reads = read_all({p: src for p, (src, _) in sources.items()}, LIMITS, emitted_host(root), lean)
+    for p, (_, declared) in sources.items():
+        read = reads[p]
+        where = str(p.relative_to(root)) if p.is_relative_to(root) else str(p)
+        side = p.with_name(p.stem + ".meta.toml")
         if read.refused:
             bad.append(f"heartbeats-unreadable: {refusal(where, read)}")
             continue
-        used = limits_set(read.code)
+        used = limits_set(read.found)
         for v in used:
             if declared is None:
                 bad.append(f"heartbeats-undeclared: {where}: the emitted source sets maxHeartbeats {v}; the "

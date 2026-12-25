@@ -492,6 +492,7 @@ def lean_layer() -> None:
 def main(argv: list[str]) -> int:
     if "--g0-fixtures" in argv:
         return g0_fixtures(check="--check" in argv)
+    os.environ |= {"CUSTODES_COLD": "1", "CUSTODES_RECEIPT_WRITE": "0"}      # as in G0: no planted fault is signed
     emit_layer()
     sidecar_layer()
     run_layer()

@@ -2356,7 +2356,7 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
 
         if cfg.get("certs"):
             sys.path.insert(0, str(CUSTODES / "python"))
-            from custodes_cert import emit, heartbeats
+            from custodes_cert import emit, heartbeats, schema
             files = sorted(q for d in t.cfg.get("certs", {}).get("dirs", []) for q in (t.root / d).glob("*.json"))
             if not files:
                 rep.fail("replay.certs: no certificates found")
@@ -2369,7 +2369,12 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                 except heartbeats.HeartbeatError as hb_err:
                     rep.fail(f"cert {p.name}: {hb_err}")
                     continue
-                src, _ = emit.emit(json.loads(p.read_text()), max_heartbeats=declared)
+                try:
+                    cert: object = schema.loads(p.read_text(encoding="utf-8"))
+                except ValueError as unread:      # not JSON, or a key given twice, of which json.loads keeps the last
+                    rep.fail(f"cert {p.name}: {unread}")
+                    continue
+                src, _ = emit.emit(cert, max_heartbeats=declared)
                 mod = content_module("G3Cert", src)
                 if mod in seen:
                     rep.note(f"cert {p.name}: the same source as cert {seen[mod]}, checked once")

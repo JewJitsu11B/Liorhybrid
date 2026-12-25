@@ -89,6 +89,20 @@ def test_a_certificate_added_first_is_the_only_one_checked(certified: Certified)
     assert (r.code, r.recomputed) == (0, NOTHING), r
 
 
+@pytest.mark.parametrize("old_reader", [False, True], ids=["", "sabotage"])
+def test_a_key_given_twice_is_refused(old_reader: bool, certified: Certified) -> None:
+    """The last of the two is the right one, so a reader that keeps it (json.loads) checks the certificate and passes."""
+    if old_reader:
+        mutate(certified.w.mp, g3, "replay", 'schema.loads(p.read_text(encoding="utf-8"))', "json.loads(p.read_text())")
+    p = certified.dir / f"{CERTS[0]}.json"
+    text = p.read_text(encoding="utf-8")
+    p.write_text(text.replace("{", '{"field": "another", ', 1), encoding="utf-8")
+    assert '"field"' in text
+    r = certified.w.release()
+    said = f"cert {CERTS[0]}.json: " in r.findings and "key 'field' is written twice" in r.findings
+    assert (r.code, said) == ((0, False) if old_reader else (1, True)), r
+
+
 def test_sabotage_position_in_the_name(certified: Certified) -> None:
     mutate(certified.w.mp, g3, "replay", 'content_module("G3Cert", src)', 'f"G3Cert{len(seen)}"')
     r = certified.w.release()

@@ -217,7 +217,7 @@ def heartbeat_run(mod: ModuleType) -> dict[str, list[str]]:
             f.write_text(text)
             if side is not None:
                 (d / f"{name}.meta.toml").write_text(side)
-            fails, _notes = mod.heartbeat_findings([f], d, ceiling)
+            fails, _notes = mod.heartbeat_findings([f], d, ceiling, ROOT / "lean")
             out[name] = list(fails)
     return out
 
@@ -411,6 +411,7 @@ def sabotage_lean() -> None:
 
 def main(argv: list[str]) -> int:
     t0 = time.time()
+    os.environ |= {"CUSTODES_COLD": "1", "CUSTODES_RECEIPT_WRITE": "0"}      # as in G0: no planted fault is signed
     python_layers()
     heartbeat_layer()
     scope_layer()

@@ -2,13 +2,13 @@
  "schema": "custodes.key-golden/1",
  "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
  "keys": {
-  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "0e63f4c63edb9fb27b21f167723205d4d44860ca69c43e6cd945508fa77a820a",
-  "g3.pathb.fallback.Top": "6b67919a25b0c4938f65cae99e03b96202f00871752fb1010b642054d3213ed0",
-  "g3.pathb.library.Lib": "1c1ca783856130b8c2b6bc43146b552c02c58ab059513c1fe8fae474d11374cc",
-  "g3.pathb.library.Lib.A": "751d91812b0bd28bc9a99959e8f6646480bcbc0084b6eaf8799c073d0ed0a5d4",
-  "g3.unit.cert": "8afe06f3ed3264847984b7fb12c48cc274f4727a444112abd2be585ea52b583b",
-  "g3.unit.fallback": "b3a77258d2ad0627704b00637df17a438405191d6f3699d9525994ca1e1a7921",
-  "g3.unit.library": "649ca8b002f995fae173e43d075cd8597a101eb4946f143e955c71b53fad9a92",
+  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "c2d69bfaecc8fd12eae8d750fc026fa355f9df646c7c63dd95cd99ba1adcfbff",
+  "g3.pathb.fallback.Top": "9437c492464f08a2e0d9eaf92048f38a727b6f5aa592c9aad2112c32965ca8af",
+  "g3.pathb.library.Lib": "e6bb714fe6018fb048fa540f950431f6fc7b4d1f54821b48a0da106034b2f10d",
+  "g3.pathb.library.Lib.A": "203bac5061ddefad6a9d314bad274135582cf27de9b785c9cd53d9aae1c5f7f9",
+  "g3.unit.cert": "24781d350f02391ed525ec289d590232303811caff2427c7b5b700cf82afde02",
+  "g3.unit.fallback": "521bf9e65f18da015f8fac1b1a1d284eb366b5c63081a7f1443b45078cab112a",
+  "g3.unit.library": "4aaa2f1a0aee5ad0c383184f09245a7e35e74c8fa7deeab25c7b15794fac0d30",
   "selftest.input_names": "fdbb39273c06005ffed12a7947dd83e27e702fe7a63ac2f6ebde1810d5c769cc",
   "selftest.key": "8ddf7827733b274aea11dba66d0e57ced44028332c8f94bfd09839c7e20b1782"
  },
@@ -155,6 +155,22 @@
    ],
    "date": "2026-12-24T23:21:51+00:00",
    "reason": "one line of gates/replay/OleanDigest.lean is written without a word G1 forbids in code; its output is the same. It lands with the other key changes of v0.1.9.1, before the owner's one full check of every declaration"
+  },
+  {
+   "kind": "key_break",
+   "previous": "f7eff3e44b047b497b32a4adc058c957c479501ebfa785d81cb1888d5b06e424",
+   "keys_sha": "fc8e90668b84ce8892055a99999bf7fd31f4c8310aca366bbc2d4728e0579007",
+   "changed": [
+    "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-25T00:30:08+00:00",
+   "reason": "gates/g3_replay.py reads a certificate through schema.loads, so that a key given twice is refused (the source emitted for a certificate that was accepted is the same), and a comment and a local name of gates/replay/ExportModules.lean lose a word G1 looks for: Lean cannot read this file alone, because the exporter is not in the library's project"
   }
  ]
 }

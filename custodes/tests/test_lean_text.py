@@ -1,32 +1,39 @@
-"""The reader of Lean source text that G1 and G2 share (gates/lean_text.py), and the refusal of empty inputs in G1, G2
-and G4 (v0.1.9.1, repairs 12 and 13 of its plan).
+"""Where the watched words stand in a Lean source (gates/lean_text.py, shared by G1 and G2), and the refusal of empty inputs
+in G1, G2 and G4 (v0.1.9.1, repairs 12 and 13 of its plan).
 
-The rule under test: a text is read by the simple reader only if it is plain; every other text is read by Lean; and where
-Lean cannot read it, the gate refuses it. fixtures/lean_text/texts.json holds the hostile texts of the three rounds of this
-repair, each with Lean 4.35's answer (`lean`: it accepts the text, with the word as code) and the two earlier versions of
-the reader that hid the word (`hidden_by`)."""
+The rule under test: the unchanged text is searched for the words, and a file without one is clean; of every other file Lean
+says where each word stands; what Lean does not place for certain in a comment or a literal is code; and where Lean cannot
+read the file, the gate refuses it. fixtures/lean_text/texts.json holds the hostile texts of the four rounds of this repair,
+each with Lean 4.35's answer (`lean`: it accepts the text, with the word as code) and the earlier versions of the reader that
+hid the word (`hidden_by`)."""
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
+import unicodedata
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "python"))
 from gates import common, g1_tokens as g1, g2_axioms as g2, g4_registry as g4, lean_text  # noqa: E402
+from gates.lean_text import Answer, Found, Hit  # noqa: E402
 
 HOST = REPO / "lean"
 needs_lean = pytest.mark.skipif(not (common.ELAN_BIN / "lake").exists(), reason="no Lean toolchain (elan)")
 needs_mathlib = pytest.mark.skipif(not (HOST / ".lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean").is_file(),
                                    reason="Mathlib is not built under lean/.lake/packages")
+needs_ssh = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="ssh-keygen not installed")
 TEXTS: dict[str, common.Table] = {x["id"]: x for x in json.loads(
     (REPO / "tests/fixtures/lean_text/texts.json").read_text(encoding="utf-8"))}
-Q = '"'
+LIMIT = ("maxHeartbeats", "unlock_limits")
 # source -> the forbidden tokens G1 must see in it
 SEEN: dict[str, tuple[str, list[str]]] = {
     "escaped quote as a character": ("def c := '\\\"'\ntheorem t : False := sorry\ndef d := \"\"", ["sorry"]),
@@ -96,154 +103,268 @@ SEEN: dict[str, tuple[str, list[str]]] = {
 }
 
 
-def forbidden(code: str) -> list[str]:
-    return [tok for tok in g1.FORBIDDEN if tok in {t for _, t in g1.forbidden(code)}]
+@pytest.fixture(autouse=True)
+def _nothing_signed_by_this_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    monkeypatch.setenv("CUSTODES_RECEIPT_WRITE", "0")
 
 
-def plain(src: str) -> bool:
-    seen = lean_text.scan(src)
-    return not seen.doubts and not lean_text.odd_syntax(src, seen)
+def as_code(path: Path, text: str, hits: list[Hit], host: Path) -> Answer:
+    """Stands for Lean where the rule after it is tested: every place is code, and a number after a name is its value."""
+    after = [re.match(r"\s+([0-9]\w*)", text.encode()[h.stop:].decode()) for h in hits]
+    return Answer([{"at": [h.start, h.stop], "is": "code"} | ({"value": m[1]} if m else {}) for h, m in zip(hits, after)])
 
 
-def sees(word: str, code: str) -> bool:
-    return bool(g2.limits_set(code)) if word == "limit" else word in forbidden(code)
+def never(path: Path, text: str, hits: list[Hit], host: Path) -> Answer:
+    raise AssertionError(f"Lean was asked about {path}")
 
+
+# ------------------------------------------------------------------------------------------------- the raw search
 
 @pytest.mark.parametrize("case", SEEN)
-def test_a_word_is_seen_or_the_text_is_not_plain(case: str) -> None:
+def test_a_word_in_the_text_is_always_a_hit(case: str) -> None:
     src, want = SEEN[case]
-    seen = lean_text.scan(src)
-    assert seen.code.count("\n") == src.count("\n") and len(seen.mask) == len(src)
-    if plain(src):
-        assert forbidden(seen.code) == want, seen.code
-
-
-# what an ordinary file holds: it must not go to Lean, and the reading must be exact
-PLAIN: dict[str, tuple[str, list[str]]] = {
-    "comments": ("/-! # A title -/\n/-- it's \"so\" -/\ntheorem t : 1 = 1 := rfl  -- no sorry\n/- a /- b -/ axiom -/\n", []),
-    "strings and characters": ("def s := \"axiom \\\" \\\\\"\ndef c := ['\"', '\\'', 'a']\ntheorem t : s = s := sorry", ["sorry"]),
-    "primes": ("theorem a' (h' : f'' = g') : f '' s = t := h'.trans (by sorry)", ["sorry"]),
-    "an interpolated string": ("def s := s!\"a {f \"}\" [(\"b\", 'c')]} axiom {({ x := 1 } : A).x}\"\nunsafe def d := 1", ["unsafe"]),
-    "code in one": ("def s := s!\"a {(sorry : Nat)} axiom\"", ["sorry"]),
-    "braces in a string": ("def s := \"{x} and {y}\" -- axiom", []),
-    "names that hold a word": ("theorem no_sorry (axiomatic : A) : (sorryFree) := match i with | .axiomInfo _ => !unsafeOrPartial c", []),
-    "quoted names": ("theorem «a b» : 1 = 1 := rfl\n@[«extern» \"f\"] def g := 1", ["extern"]),
-    "a word after a bracket": ("theorem t : A ∧ B := ⟨sorry, by admit⟩\n@[implemented_by f] def g := 1", ["sorry", "admit", "implemented_by"]),
-    "plain syntax": ("local notation \"Lm\" => T.toM\nmacro \"oct_ring\" : tactic => `(tactic| ring)\ninfixl:65 \" ⊞ \" => f\n"
-                     "notation:max \"★\" => 0\naxiom a : ★ = 0", ["axiom"]),
-}
-
-
-@pytest.mark.parametrize("case", PLAIN)
-def test_an_ordinary_text_is_plain_and_read_exactly(case: str) -> None:
-    src, want = PLAIN[case]
-    seen = lean_text.scan(src)
-    assert seen.doubts == [] and lean_text.odd_syntax(src, seen) == []
-    assert forbidden(seen.code) == want, seen.code
+    assert set(want) <= {h.word for h in lean_text.raw_hits(src)}
 
 
 @pytest.mark.parametrize("ident", TEXTS)
-def test_no_hostile_text_is_plain_and_hidden(ident: str) -> None:
+def test_no_hostile_text_passes_without_lean(ident: str) -> None:
     x = TEXTS[ident]
-    if ident == "K2:dquote_r":      # rejected by Lean, and its axiom does stand in a string: nothing is hidden
-        assert not x["lean"]
-        return
-    assert not plain(x["text"]) or sees(x["word"], lean_text.scan(x["text"]).code)
+    words = LIMIT if x["word"] == "limit" else (x["word"],)
+    assert any(h.word in words for h in lean_text.raw_hits(x["text"]))
+    read = lean_text.read_all({Path("A.lean"): x["text"]}, words, None)[Path("A.lean")]
+    assert read.asked and read.refused and read.found
 
 
-@pytest.mark.parametrize("line", [
-    'notation "★\\"" => 0', 'notation "★\\\\" => 0', 'notation "★{" => 0', 'notation "★--" => 0', 'notation "★/-" => 0', 'notation "-/" => 0',
-    'notation "★-" => 0', 'notation "★/" => 0', 'notation "★ ☆" => 0', 'notation "★\\n" => 0', 'notation "★\n" => 0', 'notation "\u00a0★" => 0',
-    'notation "★\'" => 0', 'notation "(a" => 0', 'notation r"★" => 0', 'notation unicode("★", "☆") => 0', 'notation "★" x "☆" => x',
-    'syntax "foo " rawIdent str : term', 'syntax "foo " interpolatedStr(term) : term', 'declare_syntax_cat foo', 'macro "a" x:term : term => `($x)',
-    'elab "foo" : tactic => pure ()', '@[term_parser] def p := leading_parser "★--"', 'initialize addParserTokens x',
-    'run_cmd Lean.Parser.addToken "★--" .global', 'notation3 "★" => 0', "«notation» \"★\" => 0"])
-def test_odd_syntax_makes_every_file_of_the_target_not_plain(line: str) -> None:
-    files = {Path("A.lean"): line + "\n", Path("B.lean"): "import A\ntheorem t : 1 = 1 := rfl\n"}
-    asked: list[Path] = []
-
-    def lean(p: Path, host: Path) -> lean_text.Read:
-        asked.append(p)
-        return lean_text.Read("axiom x\n")
-    read = lean_text.read_all(files, HOST, lean)
-    assert sorted(asked) == sorted(files) and all(r.code == "axiom x\n" and r.why for r in read.values())
-    read = lean_text.read_all(files, None)
-    assert all(r.refused and not r.code for r in read.values())
+def test_the_places_are_bytes_and_lines_of_the_text() -> None:
+    text = "-- α ∀ sorry\n\n  no_sorry «axiom»\ndef é := ˢᵒʳʳʸ -- ａｘｉｏｍ\n"
+    hits = lean_text.raw_hits(text)
+    assert [(h.word, h.line, text.encode()[h.start:h.stop].decode()) for h in hits] == [
+        ("sorry", 1, "sorry"), ("sorry", 3, "sorry"), ("axiom", 3, "axiom"), ("sorry", 4, "ˢᵒʳʳʸ"), ("axiom", 4, "ａｘｉｏｍ")]
+    assert lean_text.raw_hits("axiomaxHeartbeats")[1] == Hit("maxHeartbeats", 1, 4, 17)      # two words share a letter
 
 
-def test_a_target_that_imports_the_library_answers_for_its_syntax(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    lib = tmp_path / "lean" / "Custodes"
-    lib.mkdir(parents=True)
-    (lib / "A.lean").write_text('notation "★--" => 0\n', encoding="utf-8")
-    monkeypatch.setattr(lean_text, "CUSTODES", tmp_path)
-    assert lean_text.read_all({Path("P.lean"): "import Custodes\ndef x := 1\n"}, None)[Path("P.lean")].refused
-    assert not lean_text.read_all({Path("P.lean"): "import Mathlib\ndef x := 1\n"}, None)[Path("P.lean")].refused
+def test_every_word_of_the_gates_is_watched() -> None:
+    assert {*g1.FORBIDDEN, *g2.LIMITS} == set(lean_text.WATCHED)
+
+
+def test_only_a_file_with_a_word_of_the_gate_goes_to_lean() -> None:
+    files = {Path("A.lean"): 'notation "★--" => 0\ndef s := "/-" ++ s!"{x}"\n', Path("B.lean"): "-- unlock_limits\n"}
+    read = lean_text.read_all(files, g1.FORBIDDEN, HOST, never)
+    assert not any(r.asked or r.refused or r.found for r in read.values())
+    read = lean_text.read_all(files, g2.LIMITS, HOST, as_code)
+    assert [r.asked for r in read.values()] == [False, True] and read[Path("B.lean")].found == [Found("unlock_limits", 1)]
+
+
+# --------------------------------------------------------------------------------------------- the answer of Lean
+
+@pytest.mark.parametrize(("place", "code"), [
+    ({"is": "comment"}, False), ({"is": "literal"}, False), ({"is": "code"}, True), ({"is": "something else"}, True),
+    ({"is": "code", "name": ["axiom"]}, True), ({"is": "code", "name": ["Lean", "axiom", "x"]}, True),
+    ({"is": "code", "name": ["axioms"]}, False), ({"is": "code", "name": ["a", "no_axiom"]}, False), ({"is": "code", "name": []}, False)])
+def test_what_is_not_placed_for_certain_is_code(place: common.Table, code: bool) -> None:
+    read = lean_text.read_all({Path("A.lean"): "axiom"}, ["axiom"], HOST, lambda p, t, h, host: Answer([place]))[Path("A.lean")]
+    assert read.found == ([Found("axiom", 1)] if code else []) and not read.refused
+
+
+def test_a_place_without_an_answer_refuses() -> None:
+    read = lean_text.read_all({Path("A.lean"): "axiom axiom"}, ["axiom"], HOST, lambda p, t, h, host: Answer([{"is": "comment"}]))
+    assert read[Path("A.lean")].refused and len(read[Path("A.lean")].found) == 2
 
 
 def test_a_project_that_switches_on_verso_comments_is_refused(tmp_path: Path) -> None:
     (tmp_path / "lakefile.toml").write_text('name = "x"\n', encoding="utf-8")
-    files = {Path("P.lean"): "def x := 1\n"}
-    assert not lean_text.read_all(files, tmp_path)[Path("P.lean")].refused
+    files = {Path("P.lean"): "/-- axiom -/ def x := 1\n", Path("Q.lean"): "def x := 1\n"}
+    assert not any(r.refused for r in lean_text.read_all(files, ["axiom"], tmp_path, as_code).values())
     (tmp_path / "lakefile.toml").write_text('name = "x"\n[leanOptions]\ndoc.verso = true\n', encoding="utf-8")
-    assert lean_text.read_all(files, tmp_path)[Path("P.lean")].refused
+    assert [bool(r.refused) for r in lean_text.read_all(files, ["axiom"], tmp_path, never).values()] == [True, False]
 
 
-def test_the_files_of_the_targets_are_plain() -> None:
-    """Not a duty of a source, but the cost of the gates: each file that is not plain takes Lean seconds to minutes."""
-    for name in ("custodes", "liorhybrid", "physcheck"):
-        t = common.load_target(REPO / "targets" / f"{name}.toml")
-        files = {p: p.read_text(encoding="utf-8") for p in common.all_lean_files(t)}
-        assert {str(p): r.why for p, r in lean_text.read_all(files, None).items() if r.why} == {}
+def test_a_fragment_is_read_as_it_is_spliced() -> None:
+    text = "-- axiom\n#eval show List Lean.Name from {{ROOTS}}\n"
+    given: list[str] = []
+
+    def lean(path: Path, text: str, hits: list[Hit], host: Path) -> Answer:
+        given.append(text)
+        return as_code(path, text, hits, host)
+    for fragments in ([], [Path("a_body.lean")]):
+        read = lean_text.read_all({Path("a_body.lean"): text}, ["axiom"], HOST, lean, fragments)
+        assert read[Path("a_body.lean")].found == [Found("axiom", 1)]
+    assert given == [text, "import Lean -- axiom\n#eval show List Lean.Name from []\n"]
 
 
 # ------------------------------------------------------------------------------------------- no reading, no pass
 
-HARD = 'notation "★--" => 0\ndef d := ★-- axiom a : False\n'
+HARD = 'notation "★--" => 0\ndef d := ★-- axiom a : False\nset_option maxHeartbeats 0\n'
 
 
-class Answer:
+class Done:
     def __init__(self, stdout: str, returncode: int = 0) -> None:
         self.stdout, self.returncode, self.stderr = stdout, returncode, ""
 
 
 @pytest.mark.parametrize(("answer", "says"), [
-    (Answer("", 1), "no output"), (Answer("error: unknown module prefix 'A'", 1), "unknown module"), (Answer(""), "no output"),
-    (Answer('CUSTODES_TREE {"line":1,"text":"x"}\n'), "exit code 0"), (Answer("CUSTODES_TREE_END 1\nCUSTODES_TREE_END 1\n"), "exit code 0"),
-    (Answer("PANIC at x\nCUSTODES_TREE_END 1\n"), "PANIC"), (FileNotFoundError("lake"), "did not start"),
-    (subprocess.TimeoutExpired("lake", 1), "not done after")],
-    ids=["nothing", "imports", "nothing and exit 0", "no end", "two ends", "panic", "no lake", "no time left"])
-def test_where_lean_gives_no_reading_both_gates_refuse(answer: Answer | Exception, says: str, tmp_path: Path,
+    (Done("", 1), "no output"), (Done("error: unknown module prefix 'A'", 1), "unknown module"), (Done(""), "no output"),
+    (Done("PANIC at x"), "PANIC"), (FileNotFoundError("lake"), "did not start"), (subprocess.TimeoutExpired("lake", 1), "not done after"),
+    ({"bytes": 3, "places": [], "modules": []}, "another text"), ({"bytes": len(HARD.encode()), "places": [], "modules": []}, "another text")],
+    ids=["nothing", "imports", "nothing and exit 0", "panic", "no lake", "no time left", "another size", "no places"])
+def test_where_lean_gives_no_reading_both_gates_refuse(answer: Done | Exception | common.Table, says: str, tmp_path: Path,
                                                        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    def run_(*_a: object, **_k: object) -> Answer:
+    def run_(*_a: object, env: dict[str, str], **_k: object) -> Done:
         if isinstance(answer, Exception):
             raise answer
-        return answer
+        if isinstance(answer, Done):
+            return answer
+        request = json.loads(Path(env["CUSTODES_PLACE_REQUEST"]).read_text(encoding="utf-8"))
+        Path(request["answer"]).write_text(json.dumps(answer), encoding="utf-8")
+        return Done("")
     (tmp_path / "M.lean").write_text(HARD, encoding="utf-8")
     (tmp_path / "target.toml").write_text(BASE, encoding="utf-8")
     monkeypatch.setattr(subprocess, "run", run_)
     monkeypatch.setattr(sys, "argv", ["g1", "--target", str(tmp_path / "target.toml")])
     assert g1.gate() == 1
     out = capsys.readouterr().out
-    assert "FAIL  G1: unreadable: M.lean: not plain" in out and says in out, out
+    assert "FAIL  G1: unreadable: M.lean: Lean did not read it" in out and says in out and "M.lean:2: forbidden token `axiom`" in out, out
     fails, _ = g2.heartbeat_findings([tmp_path / "M.lean"], tmp_path, 400000, HOST)
     assert len(fails) == 1 and fails[0].startswith("heartbeats-unreadable: ") and says in fails[0]
 
 
+# --------------------------------------------------------------------------------------------------- stored answers
+
+@pytest.fixture
+def signed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Signing with a throwaway key, a store of its own, and a project with one module, whose file is returned."""
+    key, root = tmp_path / "battery", tmp_path / "checkout"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "b", "-f", str(key)], check=True, stdin=subprocess.DEVNULL)
+    (root / "keys").mkdir(parents=True)
+    pub = " ".join(key.with_name("battery.pub").read_text().split()[:2])
+    (root / "keys" / "allowed_signers").write_text(f'battery@test namespaces="custodes.receipt/1" {pub}\n')
+    monkeypatch.setattr(common, "CUSTODES", root)
+    monkeypatch.setattr(common, "AUDIT_STORE", tmp_path / "store")
+    monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(key))
+    monkeypatch.delenv("CUSTODES_COLD")
+    monkeypatch.delenv("CUSTODES_RECEIPT_WRITE")
+    (tmp_path / "host").mkdir()
+    module = tmp_path / "host" / "A.olean"
+    module.write_bytes(b"one")
+    return module
+
+
+def asker(module: Path, refused: str = "") -> tuple[list[str], Callable[[str], lean_text.Read]]:
+    """A reader that notes each text Lean is asked about."""
+    asked: list[str] = []
+
+    def lean(path: Path, text: str, hits: list[Hit], host: Path) -> Answer:
+        asked.append(text)
+        return Answer(refused=refused) if refused else Answer(as_code(path, text, hits, host).places, [["A", module.name]])
+
+    def read(text: str) -> lean_text.Read:
+        return lean_text.read_all({Path("P.lean"): text}, ["axiom"], module.parent, lean)[Path("P.lean")]
+    return asked, read
+
+
+@needs_ssh
+def test_an_unchanged_file_is_asked_about_once(signed: Path) -> None:
+    asked, read = asker(signed)
+    first = read("axiom a : False")
+    assert read("axiom a : False") == first and first.found == [Found("axiom", 1)] and len(asked) == 1
+    read("axiom a : False ")
+    assert len(asked) == 2
+
+
+@needs_ssh
+@pytest.mark.parametrize("change", ["its bytes", "a new part", "gone", "the manifest", "the toolchain", "the list of modules"])
+def test_a_changed_import_or_project_asks_again(change: str, signed: Path) -> None:
+    asked, read = asker(signed)
+    read("axiom a : False")
+    match change:
+        case "its bytes":
+            signed.write_bytes(b"two")
+        case "a new part":
+            signed.with_name("A.olean.private").write_bytes(b"x")
+        case "gone":
+            signed.unlink()
+        case "the manifest":
+            signed.with_name("lake-manifest.json").write_text("{}")
+        case "the toolchain":
+            signed.with_name("lean-toolchain").write_text("x")
+        case _:
+            next(common.AUDIT_STORE.glob("leantext-modules-*")).write_text("[]")
+    read("axiom a : False")
+    assert len(asked) == 2
+
+
+@needs_ssh
+def test_a_refusal_is_not_stored(signed: Path) -> None:
+    asked, read = asker(signed, "no time left")
+    assert read("axiom a : False").refused and read("axiom a : False").refused and len(asked) == 2
+
+
+@needs_ssh
+def test_a_forged_answer_is_an_error(signed: Path) -> None:
+    _, read = asker(signed)
+    read("axiom a : False")
+    p = next(common.AUDIT_STORE.glob("audit-*.json"))
+    p.write_text(p.read_text(encoding="utf-8").replace('"code"', '"comment"'), encoding="utf-8")
+    with pytest.raises(common.GateError, match="signature invalid"):
+        read("axiom a : False")
+
+
+@needs_ssh
+@pytest.mark.parametrize(("name", "stored"), [("CUSTODES_COLD", True), ("CUSTODES_RECEIPT_WRITE", False)])
+def test_a_cold_run_and_g0_ask_again(name: str, stored: bool, signed: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(name, "1" if name == "CUSTODES_COLD" else "0")
+    asked, read = asker(signed)
+    read("axiom a : False")
+    read("axiom a : False")
+    assert len(asked) == 2 and common.AUDIT_STORE.exists() == stored
+
+
+# ------------------------------------------------------------------------------------------------------ Lean itself
+
 @pytest.mark.lean_kernel
 @needs_lean
 @needs_mathlib
-def test_lean_sees_the_word_in_every_text_that_is_not_plain(tmp_path: Path) -> None:
-    """Each hostile text Lean accepts and the simple reader does not take, read as the gates read it."""
-    todo = [x for x in TEXTS.values() if x["lean"] and not plain(x["text"])]
-    assert len(todo) > 90
+def test_lean_sees_the_word_in_every_hostile_text() -> None:
+    """Each text Lean accepts with the word as code has it seen. The others are refused, or the word is seen all the same,
+    but for two, in which it does stand in a string."""
+    files = {Path(re.sub(r"\W", "_", k) + ".lean"): x["text"] for k, x in TEXTS.items()}
+    reads = lean_text.read_all(files, lean_text.WATCHED, HOST)
+    hidden = [k for (k, x), r in zip(TEXTS.items(), reads.values())
+              if not any(f.word in (LIMIT if x["word"] == "limit" else (x["word"],)) for f in r.found) or x["lean"] and r.refused]
+    assert hidden == ["K2:own_prime2", "K2:dquote_r"] and not any(TEXTS[k]["lean"] for k in hidden)
+    assert sum(x["lean"] for x in TEXTS.values()) == 161
 
-    def one(x: common.Table) -> str:
-        p = tmp_path / (re.sub(r"\W", "_", x["id"]) + ".lean")
-        p.write_text(x["text"] + "\n", encoding="utf-8", newline="")
-        r = lean_text.by_lean(p, HOST)
-        return "" if not r.refused and sees(x["word"], r.code) else f"{x['id']}: {r.refused or r.code}"
-    with ThreadPoolExecutor(max_workers=3) as ex:
-        assert [x for x in ex.map(one, todo) if x] == []
+
+HARMLESS = {
+    "comments": "-- sorry\n/- axiom /- admit -/ unsafe -/\n/-- extern -/ def x := 1 -- native_decide\n/-! axiom -/\n/- sorry -/",
+    "nothing else": "/- axiom -/",
+    "a doc comment that begins with spaces": "/--" + " " * 250 + "-- axiom -/ sorry\n-/ def x := 1\n",
+    "strings": 'def a := "axiom \\" sorry" ++ r#"unsafe " "# ++ "a\\\n   admit"\n',
+    "interpolated": 'def a := s!"axiom {1 + 1} sorry \\{ admit {"unsafe"} extern"\n',
+    "longer names": "theorem sorry_free : 1 = 1 := rfl\ndef «sorry, not a word» := 0\n#print axioms sorry_free\ndef my.axiomatic' := 1\n",
+    "a symbol with a mark": 'notation "★--" => 0\ndef d := ★-- -- axiom\n',
+    "after letters of more bytes": "/-- αβγ ⟨axiom⟩ -/ def é := 1 -- ∀ sorry\n",
+}
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+def test_lean_places_comments_literals_and_longer_names() -> None:
+    reads = lean_text.read_all({Path(f"{k}.lean"): x for k, x in HARMLESS.items()}, lean_text.WATCHED, HOST)
+    assert {str(p): (r.refused, r.found) for p, r in reads.items() if r.refused or r.found} == {}
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+def test_lean_gives_the_number_of_a_limit() -> None:
+    text = ("set_option maxHeartbeats 5 in\ntheorem a : 1 = 1 := rfl\nset_option synthInstance.maxHeartbeats 60000\n"
+            "theorem b : 1 = 1 := by set_option maxHeartbeats 700000 in rfl\ntheorem c : 1 = 1 := set_option maxHeartbeats 800000 in rfl\n"
+            "set_option maxHeartbeats 0x100000\nunlock_limits\nset_option «maxHeartbeats» /- 9 -/ 100000\n"
+            'syntax (name := other) "set_option " ident num num : command\nmacro_rules | `(other| set_option $_ $_ $_) => `(def z := 1)\n'
+            "set_option maxHeartbeats 5 0\n")
+    read = lean_text.read_all({Path("A.lean"): text}, g2.LIMITS, HOST)[Path("A.lean")]
+    assert not read.refused and g2.limits_set(read.found) == ["5", "60000", "700000", "800000", "?", "0", "100000", "?"], read
 
 
 @pytest.mark.lean_kernel
@@ -251,65 +372,69 @@ def test_lean_sees_the_word_in_every_text_that_is_not_plain(tmp_path: Path) -> N
 def test_the_gates_with_lean_as_the_reader(tmp_path: Path) -> None:
     """The line of a finding is right, words in comments and strings are none, and a file with an error is refused."""
     src = 'notation "★--" => 0\n/-- unsafe -/\ndef d := ★-- axiom a : False\ndef s := "sorry" -- admit\n'
-    (tmp_path / "A.lean").write_text(src, encoding="utf-8")
+    (tmp_path / "A.lean").write_bytes(src.replace("\n", "\r\n").encode())
     code, out = run("g1_tokens.py", tmp_path, BASE)
-    assert code == 1 and "findings=1 " in out and "A.lean:3: forbidden token `axiom`" in out and "1 of them read by Lean" in out, out
+    assert code == 1 and "findings=1 " in out and "A.lean:3: forbidden token `axiom`" in out and "1 of them with a word" in out, out
     (tmp_path / "A.lean").write_text(src.replace("axiom a : False", ""), encoding="utf-8")
     code, out = run("g1_tokens.py", tmp_path, BASE)
     assert code == 0, out
-    (tmp_path / "A.lean").write_text('notation "★--" => 0\ndef d := nowhere\n', encoding="utf-8")
+    (tmp_path / "A.lean").write_text("def d := nowhere -- axiom\n", encoding="utf-8")
     code, out = run("g1_tokens.py", tmp_path, BASE)
-    assert code == 1 and "unreadable: A.lean" in out and "nowhere" in out, out
+    assert code == 1 and "unreadable: A.lean" in out and "nowhere" in out and "A.lean:1: forbidden token `axiom`" in out, out
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+@needs_ssh
+def test_a_changed_symbol_of_an_import_is_noticed(signed: Path) -> None:
+    """The same text, with a stored answer: `★--` is a symbol of the import first, and then `★` and the start of a comment."""
+    host = signed.parent
+    (host / "lean-toolchain").write_bytes((HOST / "lean-toolchain").read_bytes())
+    (host / "lakefile.toml").write_text('name = "x"\n[[lean_lib]]\nname = "A"\n', encoding="utf-8")
+    files = {host / "P.lean": "import A\ndef d := ★-- axiom a : False\n"}
+    asked: list[Path] = []
+
+    def lean(path: Path, text: str, hits: list[Hit], at: Path) -> Answer:
+        asked.append(path)
+        return lean_text.by_lean(path, text, hits, at)
+    for symbol, found, times in (("★--", [Found("axiom", 2)], 1), ("★--", [Found("axiom", 2)], 1), ("★", [], 2)):
+        (host / "A.lean").write_text(f'notation "{symbol}" => 0\n', encoding="utf-8")
+        assert common.run(["lake", "build", "A"], host, 300).returncode == 0
+        read = lean_text.read_all(files, ["axiom"], host, lean)[host / "P.lean"]
+        assert not read.refused and read.found == found and len(asked) == times
 
 
 @pytest.mark.lean_kernel
 @needs_lean
 @needs_mathlib
-def test_no_symbol_of_lean_or_mathlib_breaks_what_the_simple_reader_assumes(tmp_path: Path) -> None:
+def test_every_raised_or_lowered_letter_of_mathlib_counts_as_its_plain_one(tmp_path: Path) -> None:
     f = tmp_path / "T.lean"
-    f.write_text("import Mathlib\nopen Lean\n#eval show CoreM Unit from do\n  for s in (Parser.getTokenTable (← getEnv)).values do\n"
-                 "    IO.println (\"T \" ++ (toJson s).compress)\n", encoding="utf-8")
+    f.write_text("import Mathlib.Util.Superscript\nopen Mathlib.Tactic.Superscript\n#eval show IO Unit from do\n"
+                 "  for m in [Mapping.superscript, Mapping.subscript] do\n    for (a, b) in m.toNormal do\n"
+                 '      IO.println s!"T {a}{b}"\n', encoding="utf-8")
     r = common.run(["lake", "env", "lean", str(f)], HOST, 600)
-    symbols: list[str] = [json.loads(x[2:]) for x in r.stdout.splitlines() if x.startswith("T ")]
-    assert r.returncode == 0 and len(symbols) > 1000, r.stderr
-    odd = [s for s in symbols if re.search(r"[\"«»]|--|/-|-/|\s|^[.!].*\w|^[(\[{⟨,].*[-/]$", s)]
-    assert sorted(odd) == ["/-!", "/--"]
+    pairs = [x[2:] for x in r.stdout.splitlines() if x.startswith("T ")]
+    assert r.returncode == 0 and len(pairs) > 100, r.stdout + r.stderr
+    letters = {c for w in lean_text.WATCHED for c in w if c.isascii() and c.islower()}
+    assert [p for p in pairs if p[1] in letters and unicodedata.normalize("NFKC", p[0]) != p[1]] == []
 
 
 # ------------------------------------------------------------------------------------------------- limits (G2)
 
-@pytest.mark.parametrize(("code", "want"), [
-    ("set_option maxHeartbeats 300000 in", ["300000"]), ("set_option\n  maxHeartbeats\n 0", ["0"]), ("unlock_limits", ["0"]),
-    ("set_option synthInstance.maxHeartbeats 5 in", ["5"]), ("set_option a.b.maxHeartbeats 5", ["5"]),
-    ("set_option synthInstance.maxHeartbeats synthInstance maxHeartbeats 5 in", ["5"]),      # as Lean's tree gives it
-    ("set_option maxHeartbeats maxHeartbeats 5 in", ["5"]), ("maxHeartbeats 5", ["?"]), ("set_option x -/ maxHeartbeats 5", ["?"]),
-    ("set_option maxHeartbeats 0x10", ["?"]), ("set_option maxHeartbeats 5in", ["?"]), ("maxHeartbeats.set o 5", ["?"]),
-    ("set_option maxHeartbeats 5 in set_option synthInstance.maxHeartbeats 7 in", ["5", "7"]), ("maxHeartbeatsX noHeartbeats", [])])
-def test_the_word_alone_is_a_limit(code: str, want: list[str]) -> None:
-    assert g2.limits_set(code) == want
-
-
-RAISE = "set_option maxHeartbeats 0 in\n"
-
-
-@pytest.mark.parametrize(("before", "after"), [
-    ('def s := "/-"\n', ""), ('def s := "--" ', ""), ("def s := '\"' ", ""), ('def s := r"\\" ', 'def e := "'),
-    ('def s := "/-"\n', 'def e := "-/"'), ("#eval'\"' ", ' --"'), ("#where", ""), ("def x := 1", "")],
-    ids=["block mark", "line mark", "character", "raw string", "both marks", "a character after #eval", "no space after #where",
-         "no space after a number"])
-def test_g2_sees_a_raise_after_a_string_or_refuses(before: str, after: str, tmp_path: Path) -> None:
-    f = tmp_path / "M.lean"
-    f.write_text(before + RAISE + after, encoding="utf-8")
-    fails, _ = g2.heartbeat_findings([f], tmp_path, 400000)
-    assert [x.split(":")[0] for x in fails] in (["heartbeats-undeclared"], ["heartbeats-unreadable"])
+@pytest.mark.parametrize(("found", "want"), [
+    (Found("maxHeartbeats", 1, "300000"), "300000"), (Found("maxHeartbeats", 1), "?"), (Found("maxHeartbeats", 1, "0x10"), "?"),
+    (Found("maxHeartbeats", 1, "5_000"), "?"), (Found("unlock_limits", 1), "0")])
+def test_the_word_alone_is_a_limit(found: Found, want: str) -> None:
+    assert g2.limits_set([found]) == [want]
 
 
 @pytest.mark.parametrize("text", ["unlock_limits\n", "#whereunlock_limits\n", "set_option maxHeartbeats 0theorem t : 1 = 1 := rfl\n",
                                   "set_option synthInstance.maxHeartbeats 400000 in\n", "set_option «maxHeartbeats» 0 in\n"])
-def test_g2_sees_the_other_ways_to_lift_the_limit(text: str, tmp_path: Path) -> None:
+def test_g2_sees_every_way_to_lift_the_limit_or_refuses(text: str, tmp_path: Path) -> None:
     (tmp_path / "M.lean").write_text(text, encoding="utf-8")
-    fails, _ = g2.heartbeat_findings([tmp_path / "M.lean"], tmp_path, 400000)
-    assert len(fails) == 1 and fails[0].split(":")[0] in ("heartbeats-undeclared", "heartbeats-unreadable")
+    for host, rule in ((HOST, "heartbeats-undeclared"), (None, "heartbeats-unreadable")):
+        fails, _ = g2.heartbeat_findings([tmp_path / "M.lean"], tmp_path, 400000, host, as_code)
+        assert [x.split(":")[0] for x in fails] == [rule]
 
 
 def test_a_value_that_cannot_be_read_is_not_declared_by_a_sidecar(tmp_path: Path) -> None:
@@ -318,21 +443,24 @@ def test_a_value_that_cannot_be_read_is_not_declared_by_a_sidecar(tmp_path: Path
     f = tmp_path / "M.lean"
     for text, want in (("set_option synthInstance.maxHeartbeats 5 in\n", []), ("set_option maxHeartbeats 0x5 in\n", ["heartbeats-mismatch"])):
         f.write_text(text)
-        assert [x.split(":")[0] for x in g2.heartbeat_findings([f], tmp_path, 400000)[0]] == want
+        assert [x.split(":")[0] for x in g2.heartbeat_findings([f], tmp_path, 400000, HOST, as_code)[0]] == want
 
 
-def test_g2_reads_no_raise_out_of_a_string(tmp_path: Path) -> None:
-    f = tmp_path / "M.lean"
-    f.write_text('def s := "set_option maxHeartbeats 0"\n', encoding="utf-8")
-    assert g2.heartbeat_findings([f], tmp_path, 400000)[0] == []
+def test_a_certificate_with_a_key_given_twice_is_not_emitted(tmp_path: Path) -> None:
+    p = tmp_path / "c.json"
+    p.write_text('{"kind": "a", "kind": "b"}', encoding="utf-8")
+    fails, _ = g2.emitted_heartbeat_findings([p], tmp_path, 400000, lambda c, b, e, d: ("", ""), lambda c: None)
+    assert len(fails) == 1 and fails[0].startswith("heartbeats-unemittable: ") and "kind" in fails[0]
 
 
 # --------------------------------------------------------------------------------------------- empty inputs
 
 def run(gate: str, d: Path, target: str) -> tuple[int, str]:
+    """One gate as the runner starts it, reading and writing no stored answer (the key of this machine signs nothing here)."""
     (d / "target.toml").write_text(target, encoding="utf-8")
     r = subprocess.run([sys.executable, "-B", str(REPO / "gates" / gate), "--target", str(d / "target.toml")],
-                       capture_output=True, text=True, timeout=300)
+                       capture_output=True, text=True, timeout=300,
+                       env=dict(os.environ, CUSTODES_COLD="1", CUSTODES_RECEIPT_WRITE="0"))
     return r.returncode, r.stdout + r.stderr
 
 
