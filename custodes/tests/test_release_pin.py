@@ -10,7 +10,8 @@ pins, a pin writable by group or others (file or folder), a pin inside the check
 pin spellings), which is accepted. Each refusal names its reason. Through the runner: a release run without a pin
 or with the attacker swap is refused before any step; `--accept-receipt` refuses a release receipt once the pin
 no longer matches; a non-release run is unaffected. The preflight runs the same check for release runs only.
-A sabotage that skips the fingerprint comparison lets the attacker swap through, and that is caught here."""
+A sabotage that skips the fingerprint comparison is caught here: the swap is then refused only by the later check of
+the key inside the signature."""
 from __future__ import annotations
 
 import json
@@ -344,8 +345,9 @@ def test_sabotage_skipping_the_fingerprint_comparison_is_caught(tmp_path: Path) 
                        encoding="utf-8")
         got = run_cases(top, tmp_path / "sabotaged")
         assert not refused_as_expected(got)                       # the planted-case test would fail: caught
-        assert got["attacker_key_on_release_line"] is None        # the attacker's release receipt let through
-        assert got["pin_for_another_key"] is None
+        # the key inside the signature is compared with the pin too, so the second check still refuses both
+        for case in ("attacker_key_on_release_line", "pin_for_another_key"):
+            assert str(got[case]).startswith(release_pin.R_OTHER_KEY + ": "), got[case]
     finally:
         shutil.rmtree(top)
     assert not top.exists()

@@ -25,13 +25,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests.test_release_publish_gate import (  # noqa: E402  (puts python/ on the path too)
     REPO, WARM, World, git, needs_ssh,
     w)  # noqa: F401  # pyright: ignore[reportUnusedImport]  (the fixture)
-from custodes_cert import releasegate as rg  # noqa: E402
+from custodes_cert import release_pin, releasegate as rg  # noqa: E402
 
 YML = (REPO / ".github" / "workflows" / "pypi.yml").read_text(encoding="utf-8")
 PROGRAMS_YML = (REPO / ".github" / "workflows" / "custodes-release.yml").read_text(encoding="utf-8")
 JOBS = ("release-decision", "publish")      # each checks alone: the upload does not rely on what the first job saw
 UPLOAD = "pypa/gh-action-pypi-publish@"
 TAG = "v0.1.8.2"
+PIN_LINE = "RELEASE_KEY_PIN: ${{ vars.RELEASE_KEY_PIN }}"     # a setting of the repository, not a file of it
 GH = """import fnmatch, os, shutil, sys
 a, rel = sys.argv[1:], os.environ["ASSETS"]
 names = sorted(os.listdir(rel))
@@ -103,9 +104,11 @@ class Release:
             shutil.copy(p, self.assets)
         return {p.name: p.read_bytes() for p in dists}
 
-    def run(self, name: str, tag: str = TAG) -> tuple[int, dict[str, bytes] | None, list[str]]:
+    def run(self, name: str, tag: str = TAG, *,
+            pin: str | None = None) -> tuple[int, dict[str, bytes] | None, list[str]]:
         """(status, the files in dist/, the calls of gh and python3) of one job. As on GitHub, each `run:` is a
-        `bash -e` of its own and the first one that fails ends the job."""
+        `bash -e` of its own and the first one that fails ends the job. `pin`: the value of
+        the repository variable, by default the fingerprint of the toy release key. The machine holds no pin file."""
         here = self.tmp / f"job-{name}"
         shutil.rmtree(here, ignore_errors=True)
         (here / "tmp").mkdir(parents=True)
@@ -113,9 +116,11 @@ class Release:
         env = {"PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "HOME": str(here / "tmp"), "TAG": tag,
                "RUNNER_TEMP": str(here / "tmp"), "ASSETS": str(self.assets), "CALLS": str(here / "calls"),
                "GITHUB_EVENT_NAME": "release", "GITHUB_OUTPUT": str(here / "output"), "PYTHONDONTWRITEBYTECODE": "1"}
+        value = release_pin.read_pin(Path(os.environ[release_pin.PIN_ENV])) if pin is None else pin
         status = 0
-        for text in [s["run"] for s in steps(name) if "run" in s]:
-            status = subprocess.run(["bash", "-e", "-c", text], cwd=here / "co", env=env, check=False,
+        for s in [s for s in steps(name) if "run" in s]:
+            given = {"RELEASE_KEY_PIN": value} if PIN_LINE in s.get("env", "").splitlines() else {}
+            status = subprocess.run(["bash", "-e", "-c", s["run"]], cwd=here / "co", env=env | given, check=False,
                                     capture_output=True, stdin=subprocess.DEVNULL).returncode
             if status:
                 break
@@ -152,7 +157,8 @@ def test_no_step_can_pass_over_a_refusal() -> None:
             assert list(upload) == ["uses"] and upload["uses"].startswith(UPLOAD), upload
         for s in rest:
             assert set(s) == {"name", "env", "run"} and "TAG: " in s["env"], s
-            assert {ln.strip() for ln in s["env"].splitlines()} <= env, s
+            own = {PIN_LINE} if s["name"].startswith("verify ") else set[str]()
+            assert own <= {ln.strip() for ln in s["env"].splitlines()} <= env | own, s
 
 
 @needs_ssh
@@ -166,6 +172,23 @@ def test_release_reaches_the_upload_as_it_was_checked(r: Release, code: int) -> 
         # fetched by the beginning of the name that the check goes by, and nothing is fetched after the check
         assert calls[-2].endswith(f"/rel/dists -p {rg.UPLOAD_PREFIX}*"), calls
         assert calls[-1].startswith("python3 -m custodes_cert.releasegate verify "), calls
+
+
+@needs_ssh
+@pytest.mark.parametrize("pin", ["", " ", "SHA256:" + "A" * 43, "not a fingerprint", "two", "$(touch ran)"])
+def test_signed_release_is_refused_without_the_right_pin(r: Release, pin: str) -> None:
+    """The variable unset (GitHub hands on an empty text), another key's, unreadable, or two at once: both jobs refuse
+    a signed release that is in order. The text is data to the shell. No fingerprint stands in the file itself."""
+    assert "SHA256:" + "A" * 43 not in YML and not re.search(r"SHA256:[A-Za-z0-9+/]{43}", YML)
+    if pin == "two":
+        good = release_pin.read_pin(Path(os.environ[release_pin.PIN_ENV]))
+        pin = f"{good}\n{good}"
+    r.w.write()             # the receipt of the tagged commit; the one that the fixture made is of an older commit
+    r.attach(*r.w.rel.iterdir())
+    for name in JOBS:
+        assert r.run(name)[0] == 0          # the control: with the right pin nothing refuses this release
+        assert r.run(name, pin=pin)[:2] == (2, None)
+        assert not (r.tmp / f"job-{name}" / "co" / "ran").exists()
 
 
 @needs_ssh
@@ -200,8 +223,8 @@ def test_both_jobs_in_the_sign_off_mode(r: Release, case: str) -> None:
     if case == "another ending":
         (r.assets / f"custodiet_scientiam-{TAG[1:]}.zip").write_bytes(b"in no list")
     status, uploaded = (0, dists) if case == "good" else (2, None)
-    assert r.run("release-decision")[0] == status
-    assert r.run("publish")[:2] == (status, uploaded)
+    assert r.run("release-decision", pin="")[0] == status       # this mode reads no signature and no pin
+    assert r.run("publish", pin="")[:2] == (status, uploaded)
 
 
 @needs_ssh
