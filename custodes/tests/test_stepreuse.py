@@ -214,6 +214,8 @@ class Lab:
         self.key = tmp / "outside" / "battery"
         self.key.parent.mkdir()
         self.pub = keypair(self.key)
+        self.key.parent.chmod(0o700)             # not left to the umask: a systemd unit has 0002, a shell 0022
+        self.key.with_name("battery.pub").chmod(0o644)
         (self.root / "keys").mkdir()
         self.signers = self.root / "keys" / "allowed_signers"
         self.signers.write_text(self.line(self.pub), encoding="utf-8")
@@ -662,6 +664,7 @@ ENTRIES: dict[str, tuple[Callable[[Lab], object], str]] = {
     "another verifying program": (lambda b: b.mp.setenv(sign.SSH_KEYGEN_ENV, "/usr/bin/true"), "run no-signer"),
     "no public key outside": (lambda b: b.key.with_name("battery.pub").unlink(), "run no-signer"),
     "public key others can write": (lambda b: b.key.with_name("battery.pub").chmod(0o666), "run no-signer"),
+    "public key in a folder others can write": (lambda b: b.key.parent.chmod(0o770), "run no-signer"),
     "two public keys": (two_keys, "run no-signer"),
     "public key inside the checkout": (lambda b: (shutil.copy(b.key.with_name("battery.pub"), b.root / "keys" / "b.pub"),
                                                   b.mp.setattr(stepreuse, "BATTERY_PUB", b.root / "keys" / "b.pub")),
