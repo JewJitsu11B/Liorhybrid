@@ -1,6 +1,7 @@
 {
  "schema": "custodes.runreport/1",
  "planted": "fail_gate_listed_twice",
+ "record_required": [],
  "steps": [
   {
    "step": "g0",

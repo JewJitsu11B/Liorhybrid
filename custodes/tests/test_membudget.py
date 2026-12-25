@@ -16,7 +16,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import membudget, timings  # noqa: E402
+from custodes_cert import membudget, runner, timings  # noqa: E402
 from custodes_cert.membudget import Entry  # noqa: E402
 
 EXE_CANDIDATES = [os.environ.get("CUSTODES_BUDGET_EXE", ""),
@@ -27,6 +27,11 @@ def lean_exe() -> str:
     for c in EXE_CANDIDATES:
         if c and Path(c).is_file():
             return c
+    # Until v0.1.9.1 no step built this program, so the comparison was skipped in every release and the suite passed.
+    # The runner builds it with custodes-policy now: where that one exists, this one is missing by mistake.
+    if (REPO / runner.POLICY_EXE).is_file():
+        pytest.fail("custodes-policy is built and custodes-budget is not: the comparison with Lean cannot run "
+                    "(lake build custodes-budget in lean/)")
     pytest.skip("custodes-budget is not built (lake build custodes-budget)")
 
 

@@ -3,6 +3,7 @@
  "planted": "pass_warm_reused_g3",
  "release": true,
  "cold": false,
+ "record_required": [],
  "steps": [
   {
    "step": "g0",

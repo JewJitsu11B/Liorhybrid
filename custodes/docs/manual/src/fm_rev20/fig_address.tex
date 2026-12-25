@@ -1,0 +1,26 @@
+% Rev. 19, second draft: phase-line addressing (PLAN, nothing built).
+% Source: ~/v018-briefs/v02/ALEXANDRIA_ADDRESSING_PLAN.md, sections 2 and 3 (revised 18 December 2026).
+% The derived path follows the plan's own example for the left Kan extension; declaration names are elided there.
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
+  nd/.style={draw,rounded corners=2pt,fill=black!4,draw=black!50,inner sep=3pt,minimum width=1.3cm,align=center},
+  leaf/.style={nd,fill=black!4,draw=black!50,thick},
+  der/.style={draw,rounded corners=2pt,fill=black!4,draw=black!50,dashed,align=left,inner sep=3pt,text width=6.4cm,font=\scriptsize\ttfamily},
+  hd/.style={font=\small\bfseries,anchor=south}]
+\node[hd] at (1.6,1.0) {Phase-line namespace (planned)};
+\node[nd] (cert) at (1.6,0.3) {\texttt{cert}\\[-1pt]{\scriptsize certificates}};
+\node[nd] (cat) at (1.6,-0.9) {\texttt{cat}\\[-1pt]{\scriptsize category theory}};
+\node[nd] (kan) at (1.6,-2.1) {\texttt{kan}\\[-1pt]{\scriptsize Kan extensions}};
+\node[leaf] (l) at (0,-3.4) {\texttt{left}};
+\node[leaf] (r) at (1.6,-3.4) {\texttt{right}};
+\node[leaf] (e) at (3.2,-3.4) {\texttt{enriched}};
+\draw[->] (cert) -- (cat); \draw[->] (cat) -- (kan);
+\draw[->] (kan) -- (l); \draw[->] (kan) -- (r); \draw[->] (kan) -- (e);
+\node[font=\scriptsize\ttfamily,anchor=west] at (-0.6,-4.75) {address: cert.cat.kan.left};
+% ---- derived side
+\node[hd] at (8.6,1.0) {Derived canonical address (planned)};
+\node[der] (lv) at (8.6,-0.15) {alx:/<pinset>/<package>/<module>/<kind>/<name>};
+\node[der] (ex) at (8.6,-1.75) {alx:/L4.35.0-M56a0058/mathlib/\\\ \ Mathlib/CategoryTheory/Functor/\\\ \ KanExtension/Basic/thm/\\\ \ CategoryTheory.Functor.leftKanExtension\ldots};
+\node[align=left,text width=6.4cm,font=\scriptsize] at (8.6,-3.35) {pinset: toolchain, library commits, checker binaries; package; module, one level per component; kind (thm, def, ind, ctor, rec, ax, opaque, quot); full Lean name. Derived from Lean, no judgment. A set of such addresses sits under one concept leaf.};
+\draw[->,thick,black!60] (l.south) -- (0,-4.0) -- node[below,font=\scriptsize,text=black,pos=0.6] {resolves by prefix (vocabulary table)} (4.9,-4.0) |- (ex.west);
+\node[align=left,font=\scriptsize\itshape,text width=10cm] at (4.6,-5.4) {Imported mathematics: the namespace resolves to derived addresses (D1, recommended). The project's own certificates: the namespace is the real name, e.g.\ \texttt{cert.cat.kan.left.bound}.};
+\end{tikzpicture}

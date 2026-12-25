@@ -35,7 +35,7 @@ def load(path: Path, name: str) -> ModuleType:
 def setup(tmp: Path, mp: pytest.MonkeyPatch, probs: list[str], target: str = "targets/custodes.toml") -> Path:
     root = tmp / "co"
     (root / ".custodiet").mkdir(parents=True)
-    rec: dict[str, Any] = {"run_id": "r1", "tree_hash": "ab" * 32, "target": target,
+    rec: dict[str, Any] = {"run_id": "r1", "tree_hash": "ab" * 32, "target": target, "release": False,
                            "steps": [{"step": "g0", "status": "PASS"}, {"step": "g2", "status": "PASS"},
                                      {"step": "g4", "status": "PASS"}, {"step": "g6", "status": "FAIL"}]}
     (root / ".custodiet" / "receipt.json").write_text(json.dumps(rec), encoding="utf-8")

@@ -66,7 +66,7 @@ CEILING: dict[str, frozenset[str]] = {
     "check": frozenset({"kernel", "validated", "unchecked"}),
 }
 EXIT = {"PASS": 0, "FOUND": 0, "REUSED": 0, "REJECT": 1, "NOT_FOUND": 1, "STALE": 1, "ERROR": 2}
-ENVELOPE = ("schema", "spec_id", "field", "data", "sha256")
+ENVELOPE = schema.ENVELOPE
 CHECK_RECORD = "custodes.alexcheck/1"
 WINDOWS = os.name == "nt"
 
@@ -377,17 +377,10 @@ def schema_of(spec_id: str) -> Response:
 
 
 def _keys(spec_id: str) -> tuple[set[str], set[str]]:
-    """(required, allowed) data keys of a spec, from its bundled examples: required = in every example,
-    allowed = in any (Q.det's optional `swaps` appears only in det_pivot.json)."""
-    exs = _examples().get(spec_id, [])
-    if not exs:
-        return set(), set()
-    sets: list[set[str]] = [{str(k) for k in e["data"]} for e in exs]
-    req, allowed = set(sets[0]), set(sets[0])
-    for s in sets[1:]:
-        req &= s
-        allowed |= s
-    return req, allowed
+    """(required, allowed) data keys of a spec, from the table the renderer uses (specs.DATA_KEYS). Until v0.1.9.1 they
+    were read from the bundled examples, which called a legitimate optional key unknown when no example used it."""
+    req, opt = specs.DATA_KEYS.get(spec_id, ((), ()))
+    return set(req), {*req, *opt}
 
 
 FIELDS = ("Q", "QI", "Fin", "B")
@@ -558,7 +551,12 @@ def locate(cert: object) -> list[ErrorItem]:
     return errs
 
 
+UNREADABLE = "__unreadable__"   # the one key of what `_load` returns for a file it could not read
+
+
 def _validate(cert: object) -> tuple[bool, list[ErrorItem]]:
+    if schema.is_obj(cert) and list(cert) == [UNREADABLE]:
+        return False, [_err(str(cert[UNREADABLE]), "$")]
     errs = locate(cert)
     if errs:
         return False, errs
@@ -807,10 +805,11 @@ def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | 
 # ------------------------------------------------------------------ command line
 
 def _load(path: str) -> object:
+    """The file's content, or why it cannot be read, which `_validate` reports as its one error."""
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        return schema.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as ex:
-        return {"__unreadable__": f"{type(ex).__name__}: {ex}"}
+        return {UNREADABLE: f"{type(ex).__name__}: {ex}"}
 
 
 def dispatch(argv: list[str]) -> Response:

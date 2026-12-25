@@ -22,6 +22,8 @@ _RAT = re.compile(r"^-?(0|[1-9][0-9]*)(/[1-9][0-9]*)?$")
 
 T = TypeVar("T")
 
+ENVELOPE = ("schema", "spec_id", "field", "data", "sha256")   # the keys of a certificate, all required, no other
+
 # A certificate as read from JSON. `json.loads` returns Any (the stdlib boundary): nothing about its
 # shape is known until `validate` and the spec decoders have checked it.
 Cert: TypeAlias = dict[str, Any]
@@ -40,6 +42,21 @@ def is_obj(v: object) -> TypeGuard[dict[Any, Any]]:
     """`isinstance(v, dict)` for a parsed JSON value. Keys and values stay unchecked (Any, as json.loads
     gives them; JSON object keys are strings, but a caller may hand over any dict)."""
     return isinstance(v, dict)
+
+
+def _once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise SchemaError(f"key {k!r} is written twice in one object")
+        out[k] = v
+    return out
+
+
+def loads(text: str | bytes) -> Any:
+    """json.loads for a certificate file. Of two values under one key json.loads keeps the last and says nothing: the
+    seal holds, and a person who reads the file sees the first."""
+    return json.loads(text, object_pairs_hook=_once)
 
 
 def is_rows(v: object) -> TypeGuard[list[list[object]]]:
@@ -87,14 +104,19 @@ def checked(cert: object) -> Cert:
     """`validate`, returning the certificate (now known to be an object with the envelope keys)."""
     if not is_obj(cert):
         raise SchemaError("certificate is not an object")
-    for k in ("schema", "spec_id", "field", "data", "sha256"):
+    for k in ENVELOPE:
         if k not in cert:
             raise SchemaError(f"missing key {k!r}")
+    for k in cert:
+        if k not in ENVELOPE:   # the hash does not cover it, so anyone could add it to a sealed certificate
+            raise SchemaError(f"unknown key {k!r} (the envelope is {', '.join(ENVELOPE)})")
     c = cert
     if c["schema"] != SCHEMA:
         raise SchemaError(f"unknown schema {c['schema']!r}")
     if c["field"] not in ("Q", "QI", "Fin", "B"):
         raise SchemaError(f"unknown field {c['field']!r}")
+    if not is_obj(c["data"]):
+        raise SchemaError("data is not an object")
     if digest(c) != c["sha256"]:
         raise SchemaError("sha256 does not match the canonical content")
     return c

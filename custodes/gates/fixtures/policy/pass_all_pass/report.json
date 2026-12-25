@@ -1,6 +1,7 @@
 {
  "schema": "custodes.runreport/1",
  "planted": "pass_all_pass",
+ "record_required": [],
  "steps": [
   {
    "step": "g0",

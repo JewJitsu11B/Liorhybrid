@@ -5,8 +5,8 @@ import Custodes.Policy.Gate
 # `custodes-policy`: the release decision as a program
 
 Reads a run report (`report.json`, schema `custodes.runreport/1`; only `steps[].step`, `steps[].status`,
-the optional `steps[].kind`, the optional top-level `record_required` and the optional top-level `cold` are
-used) and prints two lines:
+the optional `steps[].kind`, the top-level `record_required` and the optional top-level `cold` are used) and
+prints two lines:
 
     CODE <n>                  `runCodeK` of the step verdicts (0, 1, 3, 4 or 5)
     RELEASE                   or   REFUSE <step> <verdict or absent>
@@ -22,7 +22,8 @@ says 5.
 Record-only steps (A2): a step with `"kind": "record"` is kept apart from the deciding steps (`"kind":
 "decide"`, the default) and decided by `judgeK`: its verdict never refuses or releases, but a step named in
 `record_required` that is absent, SKIP or REUSED refuses as `REFUSE <step> absent (record-only step did not
-run)` (or SKIP, REUSED). Any other `kind` is not a report the runner writes.
+run)` (or SKIP, REUSED). Any other `kind` is not a report the runner writes, nor is a report without
+`record_required` (a list, empty when nothing is required): it does not say which steps had to run (exit 2).
 
 Exit status: 0 RELEASE, 1 REFUSE, 2 the report could not be read (no decision; the runner refuses).
 -/
@@ -59,7 +60,7 @@ def parseReport (j : Json) : Except String (Mode × Steps × Steps × List Strin
   let all ← arr.toList.mapM parseStep
   let required ← match j.getObjVal? "record_required" with
     | .ok v => v.getArr? >>= fun a => a.toList.mapM (fun x => x.getStr?)
-    | .error _ => pure []
+    | .error _ => throw "record_required is absent: the report does not say which record-only steps had to run"
   let ds := all.filterMap fun (n, rec, s) => if rec then none else some (n, s)
   let rs := all.filterMap fun (n, rec, s) => if rec then some (n, s) else none
   pure (mode, ds, rs, required)

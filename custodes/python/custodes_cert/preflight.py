@@ -16,7 +16,8 @@ General, every run:
               every namespace the run signs under probed by a sign-and-verify of a scratch message; a release
               run is signed by the release key (principal release@author, A4)
   tree        the tree hash is computable; no generated file (the documents doc_stats.py rewrites) is dirty;
-              no other battery holds this checkout's lock (.custodiet/battery.lock)
+              no other battery holds this checkout's lock (.custodiet/battery.lock); no report folder of an
+              earlier run (custodiet-report/, smoke-report/) lies in the checkout, where the tree hash would count it
   disk        hold for disk (owner, 19 Dec 2026: an infrastructure problem holds the run, it never fails a
               step): every filesystem holding the checkout, the report folder or the cache folder
               (~/.cache/custodes) has free at least the run's declared need plus a reserve. The need is the sum
@@ -40,6 +41,8 @@ General, every run:
               fingerprint pinned outside every checkout (~/.config/custodes/release.fpr, or
               $CUSTODES_RELEASE_FPR for tests); the pin exists, is one well-formed line, is writable only by
               its owner and lies outside the checkout (module release_pin)
+  documents   a release run only: no document states a stale count of the self-test or names another version than
+              pyproject.toml's as the current one (tools/doc_stats.py --static)
 G3 specifically:
   build       `lake build --no-build` of the target's libraries succeeds (no stale .olean)
   export      the export folder is writable with room; the exporter's format version starts with 3
@@ -65,6 +68,7 @@ import datetime as _dt
 import fcntl
 import hashlib
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -93,6 +97,7 @@ R_NAMESPACE = "preflight: namespace probe failed"
 R_RELEASE_SIGNER = "preflight: release signer is not the release key"
 R_TREE_HASH = "preflight: tree hash not computable"
 R_GENERATED = "preflight: generated file dirty"
+R_REPORT_LEFT = "preflight: report folder of an earlier run in the tree"
 R_LOCKED = "preflight: checkout locked by another battery"
 R_DISK = "preflight: disk short"
 R_HOLD = "HOLD: insufficient disk"   # a hold, not a failure: the machine lacks room, the run is not at fault
@@ -101,6 +106,7 @@ R_TIMEOUT = "preflight: no declared timeout"
 R_SETUP = "preflight: setup missing"
 R_FLAG = "preflight: forbidden flag"
 R_SCOPE_SENTENCE = "preflight: sidecar without its scope sentence"
+R_DOCS = "preflight: a document is out of date"
 R_NOT_COLD = "preflight: cold release not cold"   # --release --cold without CUSTODES_COLD=1 (A30 as amended)
 R_PIN_MISSING = "preflight: " + release_pin.R_MISSING
 R_PIN_MALFORMED = "preflight: " + release_pin.R_MALFORMED
@@ -138,6 +144,7 @@ def signing_kinds(g3: bool, release: bool, env: Mapping[str, str]) -> tuple[str,
     return RUN_KINDS + (G3_KINDS if g3 else ()) + (LEDGER_KINDS if ledger else ())
 LOCK_REL = Path(".custodiet") / "battery.lock"
 DISK_MARGIN = 1.5
+DOCS_TIMEOUT_S = 60             # tools/doc_stats.py --static takes under a second
 REPORT_NEED_GB = 1.0            # declared, not measured: report, logs and tool certificates of one run
 EXPORT_NEED_GB = 8.0            # declared, not measured: G3's export folder for the largest unit
 DISK_RESERVE_GB = 50.0          # free space kept on every filesystem a run writes to, beyond its declared need
@@ -446,6 +453,24 @@ def check_keys(c: Check, root: Path, key: Path, kinds: Sequence[str], release: b
                + ", ".join(sign.NAMESPACES[k] for k in kinds))
 
 
+def check_docs(c: Check, root: Path) -> None:
+    """A release says what it is: no document states a stale count of the self-test or names an older version as the
+    current one (tools/doc_stats.py --static, under a second). The step `docstats` finds a stale count after the
+    self-test, an hour into the run; the version was found by nobody (v0.1.8.3 stood as the current one in 0.1.9)."""
+    tool = root / "tools" / "doc_stats.py"
+    if not tool.is_file():
+        c.fail(R_DOCS, f"no {tool}: the counts and the version in the documents cannot be checked")
+        return
+    r = subprocess.run([sys.executable, "-B", str(tool), "--static"], cwd=root, capture_output=True, text=True,
+                       timeout=DOCS_TIMEOUT_S, stdin=subprocess.DEVNULL, check=False)
+    lines = [x for x in (r.stdout + r.stderr).splitlines() if x.strip()]
+    if r.returncode != 0:
+        said = [x for x in lines if x.startswith("STALE ")] or lines[-3:] or ["it said nothing"]
+        c.fail(R_DOCS, f"doc_stats.py --static exits {r.returncode}: " + "; ".join(x[:300] for x in said[:8]))
+        return
+    c.note(lines[-1][:200] if lines else "documents current")
+
+
 def check_release_pin(c: Check, root: Path, env: Mapping[str, str]) -> None:
     """A release run: the release line of keys/allowed_signers is trusted only if its key's fingerprint equals
     the pin outside the checkout (release_pin.problem, the same function the runner calls)."""
@@ -506,6 +531,9 @@ def check_tree(c: Check, root: Path, exclude: tuple[str, ...], lock_held: bool,
     try:
         h = treehash.tree_hash(root, exclude)
         c.note(f"tree hash {h[:12]}")
+        for d in receipt.left_reports(root, exclude):
+            c.fail(R_REPORT_LEFT, f"{d}/ is not this run's report folder, so the tree hash counts it and would match no "
+                                  f"clean checkout; move it out of {root} or delete it")
     except (treehash.TreeHashError, OSError) as e:
         c.fail(R_TREE_HASH, str(e))
     gen = list(generated) if generated is not None else generated_files(root)
@@ -567,6 +595,10 @@ def _existing(p: Path) -> Path:
 def check_disk_hold(c: Check, paths: Sequence[tuple[Path, str]], need_gb: float, reserve_gb: float) -> None:
     """Each filesystem holding one of `paths` (folder, what) has free at least need_gb + reserve_gb; a shortfall is
     a hold (R_HOLD), named by the path, its free GB and the GB needed. One finding per filesystem."""
+    for name, gb in (("declared need", need_gb), ("reserve", reserve_gb)):
+        if not (math.isfinite(gb) and gb >= 0):   # a negative need lowers the bar, and nan compares as "enough"
+            c.fail(R_HOLD, f"the {name} of {gb} GB is no amount of room: give a non-negative number of GB")
+            return
     want = need_gb + reserve_gb
     seen: set[int] = set()
     for folder, what in paths:
@@ -1027,12 +1059,24 @@ def general_checks(p: RunPlan) -> list[Check]:
     out.append(timed("git maintenance", lambda c: check_git_maint(c, p.root, env)))
     if p.release:
         out.append(timed("release pin", lambda c: check_release_pin(c, p.root, env)))
+        out.append(timed("documents", lambda c: check_docs(c, p.root)))
     return out
 
 
 def run_variant(release: bool, jobs: int) -> str:
     """The timing-ledger variant the runner records a step under (runner._record_timings)."""
     return ",".join((["release"] if release else []) + ([f"jobs={jobs}"] if jobs > 1 else []))
+
+
+def gb_arg(text: str) -> float:
+    """A command line amount of GB: a finite number, zero or more."""
+    try:
+        v = float(text)
+    except ValueError:
+        v = math.nan
+    if not (math.isfinite(v) and v >= 0):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a non-negative number of GB")
+    return v
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1045,7 +1089,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--g3", action="store_true", help="also the G3 checks")
     ap.add_argument("--target", default="targets/custodes.toml")
     ap.add_argument("--budget-gb", type=int, default=None)
-    ap.add_argument("--disk-gb", type=float, default=None,
+    ap.add_argument("--disk-gb", type=gb_arg, default=None,
                     help="the job's declared disk need in GB (default: the sum of every step's disk_gb)")
     ap.add_argument("--timeout-s", type=int, default=None, help="the run's (or the job's) time limit")
     ap.add_argument("--jobs", type=int, default=4)

@@ -28,7 +28,7 @@ from typing import TypedDict
 from . import evolution, games
 from . import specs as _specs
 from .schema import QMat, SchemaError, dec_mat, dec_q, dec_vec, is_list
-from .specs import Data, G, Produced, Spec, TypedSpec, lq, lvec, mtype
+from .specs import Data, G, Produced, Spec, TypedSpec, check_data_keys, lq, lvec, mtype
 # the form of a finite game and its Lean text, shared with the other game kinds
 from .specs import _enc_game, _enc_vec, _game_core, _game_defs  # pyright: ignore[reportPrivateUsage]
 from .specs import _llist, _nat, _prof_def, _profile  # pyright: ignore[reportPrivateUsage]
@@ -36,11 +36,6 @@ from .specs import _llist, _nat, _prof_def, _profile  # pyright: ignore[reportPr
 MAX_STRATEGIES = 16
 REAL_X = "(fun a => (x a : ℝ))"
 ESS = f"{G}IsESS (A.map (Rat.cast : ℚ → ℝ)) {REAL_X}"
-
-
-def _keys(data: Data, *keys: str) -> None:
-    if set(data) != set(keys):
-        raise SchemaError(f"the data keys must be exactly {', '.join(keys)}")
 
 
 def _vec(data: Data, key: str, n: int) -> list[F]:
@@ -95,7 +90,7 @@ class QGameEss(TypedSpec[EssD]):
     statement = ESS
 
     def decode(self, data: Data) -> EssD:
-        _keys(data, "A", "x", "B", "L", "dv")
+        check_data_keys(self.spec_id, data)
         n, A, x = _symmetric(data)
         raw = data["B"]
         if not is_list(raw) or not raw:
@@ -137,7 +132,7 @@ class QGameNotEss(TypedSpec[NotEssD]):
     statement = f"{G}IsDist {REAL_X} ∧ ¬ {ESS}"
 
     def decode(self, data: Data) -> NotEssD:
-        _keys(data, "A", "x", "y")
+        check_data_keys(self.spec_id, data)
         n, A, x = _symmetric(data)
         return {"A": A, "x": x, "y": _vec(data, "y", n)}
 
@@ -192,7 +187,7 @@ class QGamePotential(TypedSpec[PotD]):
     statement = f"{G}IsExactPotential u pot ∧ (∀ q, pot q ≤ pot p) ∧ {G}IsPureNash u p"
 
     def decode(self, data: Data) -> PotD:
-        _keys(data, "s", "u", "pot", "p")
+        check_data_keys(self.spec_id, data)
         s, u, _, cells = _game_core(data)
         return {"s": s, "u": u, "pot": _vec(data, "pot", cells), "p": _profile(data["p"], s, "p")}
 
@@ -230,7 +225,7 @@ class QGameNoPotential(TypedSpec[NoPotD]):
     statement = f"¬ ∃ P : {G}Profile {{N}} s → ℝ, {G}IsExactPotential ({G}ru u) P"
 
     def decode(self, data: Data) -> NoPotD:
-        _keys(data, "s", "u", "p", "i", "a", "j", "b")
+        check_data_keys(self.spec_id, data)
         s, u, n, _ = _game_core(data)
         i, j = _nat(data["i"], "i", 0, n), _nat(data["j"], "j", 0, n)
         return {"s": s, "u": u, "p": _profile(data["p"], s, "p"), "i": i,

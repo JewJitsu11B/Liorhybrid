@@ -1,0 +1,3 @@
+[case]
+check = "docs"
+tool = "import sys; print('docstats: current'); sys.exit(sys.argv[1:] != ['--static'])"

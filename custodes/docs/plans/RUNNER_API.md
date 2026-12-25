@@ -82,8 +82,9 @@ Rules:
   0). Precedence 1, then 4, then 3, then 5. In a release run the decision is made by the
   compiled Lean program `custodes-policy` (lean/Custodes/Policy/Gate.lean): the runner refuses unless it prints
   RELEASE and its exit code agrees with the runner's; report.json gains a `policy` object.
-- `--release` (command line only): the run refuses to start (exit 2) unless every gate g0 to g8 is selected,
-  and implies `--no-waivers` and strict typing; report.json records `"release": true`. A selected gate that is
+- `--release` (command line only): the run refuses to start (exit 2) unless every gate g0 to g8 is selected and
+  a smoke lane passed on exactly this tree (`--smoke-receipt FILE`, else `$CUSTODES_SMOKE_RECEIPT`, else
+  `.custodiet/smoke-report/smoke.receipt.json`), and implies `--no-waivers` and strict typing; report.json records `"release": true`. A selected gate that is
   SKIP still exits 3, so a release exits 0 only if all nine gates and every other selected step pass. A warm release
   (the default; `--release --cold` is the cold one) that reused a verdict exits 5, and its decision is still RELEASE.
 - A run without G0 says in the report that the gates themselves were not tested.
@@ -91,5 +92,5 @@ Rules:
   top next to the bottom line, strict or default typing mode stated.
 
 CLI: `python -m custodes_cert.runner --ci [--config custodiet.toml] [--steps a,b] [--jobs N] [--no-strict]
-[--no-waivers] [--report-dir DIR] [--list]`; Rust: `custodiet run ...` and `custodiet gui` forward to
+[--no-waivers] [--release [--cold] [--checklist FILE] [--smoke-receipt FILE]] [--report-dir DIR] [--list]`; Rust: `custodiet run ...` and `custodiet gui` forward to
 `custodes_cert.runner` and `custodes_cert.gui`.

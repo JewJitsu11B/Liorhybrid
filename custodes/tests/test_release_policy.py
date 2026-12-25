@@ -36,8 +36,8 @@ needs_exe = pytest.mark.skipif(not EXE.is_file(), reason="custodes-policy is not
 
 def report(tmp: Path, steps: list[tuple[str, str]], name: str = "report.json") -> Path:
     p = tmp / name
-    p.write_text(json.dumps({"schema": runner.REPORT_SCHEMA, "steps": [{"step": n, "status": s} for n, s in steps]}),
-                 encoding="utf-8")
+    p.write_text(json.dumps({"schema": runner.REPORT_SCHEMA, "record_required": [],
+                             "steps": [{"step": n, "status": s} for n, s in steps]}), encoding="utf-8")
     return p
 
 
@@ -114,6 +114,19 @@ def test_unreadable_report_is_no_decision(tmp_path: Path) -> None:
     assert policy(bad)[0] == 2
     assert policy(report(tmp_path, [("g0", "PASSED")]))[0] == 2      # not a verdict the runner writes
     assert policy(tmp_path / "missing.json")[0] == 2
+
+
+@needs_exe
+def test_a_report_that_does_not_say_what_had_to_run_is_no_decision(tmp_path: Path) -> None:
+    """Until v0.1.9.1 an absent `record_required` read as "nothing required": a report without the field was released
+    whether its record-only steps ran or not. The runner always writes it."""
+    p = report(tmp_path, all_pass())
+    assert policy(p)[0] == 0
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    for bad in ({k: v for k, v in doc.items() if k != "record_required"}, {**doc, "record_required": None},
+                {**doc, "record_required": "papers"}, {**doc, "record_required": [1]}):
+        p.write_text(json.dumps(bad), encoding="utf-8")
+        assert policy(p) == (2, []), bad.get("record_required")
 
 
 def lean_run_code(statuses: list[str]) -> int:
@@ -407,7 +420,7 @@ def test_sabotage_runner_exit_code_treating_record_only_as_deciding_is_caught(tm
     try:
         src = top / "custodes_cert" / "runner.py"
         text = src.read_text(encoding="utf-8")
-        old = "    if o.step in record and o.status not in RECORD_NOT_RUN:\n"
+        old = "    if o.step in record and o.status in RECORD_RAN:\n"
         assert text.count(old) == 1
         src.write_text(text.replace(old, "    if False:   # sabotage: record-only decides\n"), encoding="utf-8")
         code = ("import sys; sys.path.insert(0, sys.argv[1]); from custodes_cert import runner as r; "
@@ -425,7 +438,8 @@ def test_sabotage_runner_exit_code_treating_record_only_as_deciding_is_caught(tm
 
 def mreport(tmp: Path, steps: list[tuple[str, str]], cold: object, name: str = "mreport.json") -> Path:
     """A report with the run mode: `cold` is the value of the "cold" field, or the string "absent" for none."""
-    doc: dict[str, object] = {"schema": runner.REPORT_SCHEMA, "steps": [{"step": n, "status": s} for n, s in steps]}
+    doc: dict[str, object] = {"schema": runner.REPORT_SCHEMA, "record_required": [],
+                             "steps": [{"step": n, "status": s} for n, s in steps]}
     if cold != "absent":
         doc["cold"] = cold
     p = tmp / name

@@ -248,12 +248,20 @@ def witness(s: str, d: dict[str, Any], tag: str) -> None:
         ok(f"{tag}: witness: k + r = n", k + r == n)
 
 
+def once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """For json.loads, which keeps the last of two values under one key and says nothing."""
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("a key is written twice in one object")
+    return out
+
+
 def check(path: str) -> None:
     tag = Path(path).stem
     try:
-        c = json.loads(Path(path).read_text())
+        c = json.loads(Path(path).read_text(), object_pairs_hook=once)
     except (OSError, ValueError) as err:
-        ok(f"{tag}: malformed: unreadable certificate ({type(err).__name__})", False)
+        ok(f"{tag}: malformed: unreadable certificate ({type(err).__name__}: {err})", False)
         return
     obj = cast(dict[str, Any], c) if isinstance(c, dict) else {}
     if not isinstance(obj.get("spec_id"), str) or not isinstance(obj.get("data"), dict):

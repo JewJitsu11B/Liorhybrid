@@ -67,6 +67,8 @@ def _nonneg(v: F, what: str) -> F:
 def _stratum(v: object, n: int, what: str) -> StratumD:
     if not is_obj(v):
         raise SchemaError(f"{what} must be an object with d, pts, vals")
+    if set(v) != {"d", "pts", "vals"}:   # an unknown key is a value nobody checks (specs.DATA_KEYS says why)
+        raise SchemaError(f"{what}: the keys must be exactly d, pts, vals; got {', '.join(sorted(map(str, v)))}")
     d_raw = v.get("d")
     if not (is_list(d_raw) and len(d_raw) == n):
         raise SchemaError(f"{what}.d must be an {n} x {n} table")

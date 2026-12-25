@@ -301,7 +301,7 @@ def test_non_release_run_needs_no_pin(tmp_path: Path, monkeypatch: pytest.Monkey
 def test_preflight_runs_the_pin_check_for_release_runs_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     w = World(tmp_path)
     for name in ("check_toolchain", "check_binaries", "check_keys", "check_tree", "check_resources",
-                 "check_timeouts", "check_flags", "check_git_maint"):
+                 "check_timeouts", "check_flags", "check_git_maint", "check_docs"):
         monkeypatch.setattr(pf, name, _skip)
     env = {PIN_ENV: str(w.pin), "PATH": os.environ.get("PATH", "")}
     names = [c.name for c in pf.general_checks(pf.RunPlan(root=w.root, release=False, env=env))]

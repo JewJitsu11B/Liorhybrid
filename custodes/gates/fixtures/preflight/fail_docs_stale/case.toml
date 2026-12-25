@@ -1,0 +1,7 @@
+[case]
+check = "docs"
+# tools/doc_stats.py of the planted checkout: a stale count and an older version named as the current one
+tool = """
+print("STALE README.md:212 names 0.1.8.3 as the current version; pyproject.toml has 0.1.9")
+raise SystemExit(1)
+"""

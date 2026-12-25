@@ -192,7 +192,7 @@ GRID_KEY_TEXT = "the data keys must be exactly W, H, x0, x1, y0, y1, lw, lh, fx,
 
 
 REFUSED_CHAINS: list[tuple[dict[str, object], str]] = [
-    ({"note": 1}, STACK_KEY_TEXT),
+    ({"note": 1}, f"Q.img_stack: unknown data key 'note'; {STACK_KEY_TEXT}"),
     ({"n": 0}, "n must be an integer in [1, 64], got 0"),
     ({"n": 65}, "n must be an integer in [1, 64], got 65"),
     ({"n": "3"}, "n must be an integer in [1, 64], got '3'"),
@@ -228,7 +228,7 @@ def test_the_words_of_a_refused_chain(change: dict[str, object], said: str) -> N
 
 
 REFUSED_GRIDS: list[tuple[dict[str, object], str]] = [
-    ({"note": 1}, GRID_KEY_TEXT),
+    ({"note": 1}, f"Q.img_grid: unknown data key 'note'; {GRID_KEY_TEXT}"),
     ({"W": 0}, f"W must be an integer in [1, {BIG}], got 0"),
     ({"W": BIG + 1}, f"W must be an integer in [1, {BIG}], got {BIG + 1}"),
     ({"H": 0}, f"H must be an integer in [1, {BIG}], got 0"),
@@ -259,12 +259,12 @@ def test_the_words_of_a_refused_grid(change: dict[str, object], said: str) -> No
 
 @pytest.mark.parametrize("key", STACK)
 def test_a_chain_needs_every_key(key: str) -> None:
-    assert refusal("Q.img_stack", {k: v for k, v in STACK.items() if k != key}) == STACK_KEY_TEXT
+    assert refusal("Q.img_stack", {k: v for k, v in STACK.items() if k != key}) == f"Q.img_stack: missing data key {key!r}; {STACK_KEY_TEXT}"
 
 
 @pytest.mark.parametrize("key", GRID)
 def test_a_grid_needs_every_key(key: str) -> None:
-    assert refusal("Q.img_grid", {k: v for k, v in GRID.items() if k != key}) == GRID_KEY_TEXT
+    assert refusal("Q.img_grid", {k: v for k, v in GRID.items() if k != key}) == f"Q.img_grid: missing data key {key!r}; {GRID_KEY_TEXT}"
 
 
 @pytest.mark.parametrize("spec_id,data", [

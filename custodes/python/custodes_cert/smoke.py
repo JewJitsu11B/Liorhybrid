@@ -59,13 +59,15 @@ from typing import Any, cast
 
 from . import receipt as _receipt
 from . import treehash
-from .schema import canonical
+from .schema import canonical, loads
 
 # The runner's Step, StepOutcome and context are passed as Any: this module is imported by the runner, so it cannot
 # import them, and beartype.claw (the test suite) cannot resolve a name that exists only under TYPE_CHECKING.
 
 SCHEMA = "custodes.smoke/1"
 RECEIPT_NAME = "smoke.receipt.json"
+RECEIPT_ENV = "CUSTODES_SMOKE_RECEIPT"       # names the receipt a release launch reads, as --smoke-receipt does
+R_SMOKE = "preflight: smoke receipt refused"
 CHEAP_LIMIT_S = 600          # a step estimated at or under this is cheap: it runs before any longer one
 MUTATION_GLOB = "gates.g8_scope.x_match__mutmut_*"   # equals tools/mutmut_step.py PLANT_GLOB (tests check)
 BUDGET_S = 15 * 60           # the lane's wall-time promise
@@ -548,6 +550,11 @@ def _check(cid: str, kind: str, verdict: str, elapsed: float, detail: str, limit
     return {"id": cid, "kind": kind, "verdict": verdict, "elapsed_s": round(elapsed, 1), "detail": detail[:limit]}
 
 
+def default_report_dir(root: Path) -> Path:
+    """Below .custodiet, which every tree hash leaves out: a receipt kept here does not change the tree it speaks for."""
+    return root / ".custodiet" / "smoke-report"
+
+
 def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
              log: Callable[[str], None] = print) -> tuple[dict[str, Any], int]:
     """Run the lane and return (receipt document, exit code). The static checks run first and stop the lane at the
@@ -559,6 +566,10 @@ def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
     report_dir = report_dir.resolve()
     reg = runner.load_registry(root)
     exclude = _receipt.exclusions(root, report_dir)
+    left = _receipt.left_reports(root, exclude)
+    if left:   # the runner's preflight says the same, but only after the static checks
+        raise runner.PreflightRefused(f"report folder of an earlier run in the checkout: {', '.join(d + '/' for d in left)}; "
+                                      f"the tree hash would count it: move it out of {root} or delete it")
     tree_start = treehash.tree_hash(root, exclude)
     checks: list[Check] = []
     first: dict[str, str] | None = None
@@ -643,16 +654,7 @@ def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
     if verdict == "FAIL" and first is None:
         bad = next(c for c in checks if c["verdict"] != "PASS")
         first = {"check": str(bad["id"]), "why": str(bad["detail"])}
-    step_list: list[dict[str, str]] = []
-    for sid in ids:
-        if sid in RUNNER_STEPS:
-            step_list.append({"id": sid, "form": "step", "why": "run by the runner"})
-        elif sid in AUTO_STEPS:
-            step_list.append({"id": sid, "form": "auto", "why": "the runner's own preflight"})
-        elif sid in EXTRA_STEPS:
-            step_list.append({"id": sid, "form": "extra", "why": EXTRA_STEPS[sid]})
-        else:
-            step_list.append({"id": sid, "form": "skipped", "why": SKIPPED_BY_DESIGN.get(sid, "unclassified")})
+    step_list = forms_of(ids)
     doc: dict[str, Any] = {
         "schema": SCHEMA, "commit": _git_head(root), "tree_hash": tree_end, "tree_hash_start": tree_start,
         "tree_exclude": list(exclude),
@@ -669,6 +671,74 @@ def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
     return doc, 0 if verdict == "PASS" else 1
 
 
+def forms_of(ids: Sequence[str]) -> list[dict[str, str]]:
+    """The step list of a receipt: how the lane covers each step of steps.toml, and why."""
+    out: list[dict[str, str]] = []
+    for sid in ids:
+        if sid in RUNNER_STEPS:
+            out.append({"id": sid, "form": "step", "why": "run by the runner"})
+        elif sid in AUTO_STEPS:
+            out.append({"id": sid, "form": "auto", "why": "the runner's own preflight"})
+        elif sid in EXTRA_STEPS:
+            out.append({"id": sid, "form": "extra", "why": EXTRA_STEPS[sid]})
+        else:
+            out.append({"id": sid, "form": "skipped", "why": SKIPPED_BY_DESIGN.get(sid, "unclassified")})
+    return out
+
+
+def _coverage_problem(doc: Mapping[str, Any], root: Path) -> str | None:
+    """Why a receipt with the verdict PASS does not cover the steps of the checkout (None when it does)."""
+    from . import runner
+    ids = [s.id for s in runner.load_registry(root).steps]
+    unclear = classification_problems(ids)
+    if unclear:
+        return f"the steps of this checkout are not classified: {unclear[0]}"
+    if doc.get("steps_toml") != hashlib.sha256((root / "steps.toml").read_bytes()).hexdigest():
+        return "the receipt is for another steps.toml"
+    forms = forms_of(ids)
+    if doc.get("step_list") != forms:
+        return "the receipt's step list is not that of this checkout's steps.toml"
+    checks = [cast("dict[str, Any]", c) if isinstance(c, dict) else {} for c in cast("list[object]", doc.get("checks") or [])]
+    bad = [str(c.get("id")) for c in checks if c.get("verdict") != "PASS"]
+    if bad:
+        return f"the receipt says PASS over checks that did not pass: {', '.join(bad)}"
+    ran = {str(c.get("id")) for c in checks}
+    absent = [f["id"] for f in forms if f["form"] in ("step", "extra") and f["id"] not in ran]
+    if absent:
+        return f"the receipt has no check for {', '.join(absent)}"
+    return None
+
+
+def _tracked_excluded(root: Path, exclude: tuple[str, ...]) -> list[str]:
+    """Tracked files the receipt's hash left out: the lane leaves out its report folder and .custodiet, no source."""
+    r = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", *(x or "." for x in exclude)],
+                       capture_output=True, timeout=120, stdin=subprocess.DEVNULL, check=False)
+    if r.returncode != 0:
+        raise treehash.TreeHashError(f"git ls-files failed: {r.stderr.decode(errors='replace').strip()[:200]}")
+    return [p for p in r.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
+
+
+def release_problems(root: Path, path: Path | None, env: Mapping[str, str] | None = None) -> list[str]:
+    """Why a release run at `root` may not start for want of a passed smoke lane (empty: it may). The receipt is
+    `path`, else $CUSTODES_SMOKE_RECEIPT, else the lane's own default folder. Fails closed on anything unreadable. The
+    receipt is not signed: this catches a lane that was forgotten, failed or ran on another tree, not a forger. The
+    commit it names is not compared: the tree hash says what was tested, and a merge that changes no file keeps it."""
+    env = os.environ if env is None else env
+    p = path if path is not None else (Path(env[RECEIPT_ENV]) if env.get(RECEIPT_ENV)
+                                       else default_report_dir(root) / RECEIPT_NAME)
+    if not p.is_file():
+        return [f"no smoke receipt at {p}: a release run needs the smoke lane passed on this tree "
+                f"(python -m custodes_cert.smoke; --smoke-receipt PATH or ${RECEIPT_ENV})"]
+    try:
+        doc: object = loads(p.read_text(encoding="utf-8"))
+        if not isinstance(doc, dict):
+            return [f"{p} is no smoke receipt (not a JSON object)"]
+        why = receipt_problem(cast("dict[str, Any]", doc), root)
+    except Exception as e:   # noqa: BLE001  (fail closed: a receipt that cannot be checked refuses)
+        return [f"{p} not checkable ({type(e).__name__}: {e})"]
+    return [] if why is None else [f"{p}: {why}"]
+
+
 def receipt_problem(doc: Mapping[str, Any], root: Path) -> str | None:
     """Why a smoke receipt is not acceptable for the tree at `root` (None when it is): the check a release launch
     makes before it starts."""
@@ -680,11 +750,14 @@ def receipt_problem(doc: Mapping[str, Any], root: Path) -> str | None:
     if doc.get("verdict") != "PASS":
         return f"the smoke lane did not pass: {doc.get('first_failure')}"
     exclude = tuple(str(x) for x in cast("list[object]", doc.get("tree_exclude", [])))
+    hidden = _tracked_excluded(root, exclude) if exclude else []
+    if hidden:
+        return f"the receipt's tree hash leaves out {len(hidden)} tracked file(s), first {hidden[0]}"
     if doc.get("tree_hash") != doc.get("tree_hash_start"):
         return "the lane changed the tree it ran on"
     if doc.get("tree_hash") != treehash.tree_hash(root, exclude):
         return "the receipt is for another tree than this checkout (run the smoke lane again)"
-    return None
+    return _coverage_problem(doc, root)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -692,7 +765,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                                  "step's cheap form, fail-fast, in under 15 minutes; writes smoke.receipt.json. "
                                  "Exit 0 all passed, 1 a check failed, 2 setup error.")
     ap.add_argument("--root", help="the checkout (default: found from here)")
-    ap.add_argument("--report-dir", help="where the report, logs and the smoke receipt go (default: smoke-report)")
+    ap.add_argument("--report-dir", help="where the report, logs and the smoke receipt go (default: .custodiet/smoke-report)")
     ap.add_argument("--jobs", type=int, default=DEFAULT_JOBS, help=f"CPU slots (default {DEFAULT_JOBS})")
     ap.add_argument("--verify", metavar="RECEIPT", help="check a smoke receipt against the checkout and exit")
     a = ap.parse_args(argv)
@@ -703,10 +776,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"custodiet smoke: {e}", file=sys.stderr)
         return 2
     if a.verify:
-        why = receipt_problem(cast("dict[str, Any]", json.loads(Path(a.verify).read_text(encoding="utf-8"))), root)
+        why = "; ".join(release_problems(root, Path(a.verify))) or None   # as a release launch reads it
         print("ACCEPTED" if why is None else f"REFUSED: {why}")
         return 0 if why is None else 1
-    rd = Path(a.report_dir).resolve() if a.report_dir else root / "smoke-report"
+    rd = Path(a.report_dir).resolve() if a.report_dir else default_report_dir(root)
     try:
         doc, code = run_lane(root, rd, jobs=max(1, min(int(a.jobs), 12)))
     except (runner.RunnerError, treehash.TreeHashError, OSError) as e:

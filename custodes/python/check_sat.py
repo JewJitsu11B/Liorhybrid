@@ -201,8 +201,16 @@ def verdict(cert: dict[str, Any]) -> tuple[str | None, list[list[int]] | None]:
     return f"unknown spec {spec!r}", None
 
 
+def once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """For json.loads, which keeps the last of two values under one key and says nothing."""
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("a key is written twice in one object")
+    return out
+
+
 def check_file(path: Path) -> None:
-    cert = json.loads(path.read_text())
+    cert = json.loads(path.read_text(), object_pairs_hook=once)
     meta = sidecar(path)
     expected = meta.get("expected", "ACCEPT") if meta else "ACCEPT"
     why, cnf = verdict(cert)

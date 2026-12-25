@@ -3,6 +3,7 @@
  "planted": "fail_warm_waived_other_step",
  "release": true,
  "cold": false,
+ "record_required": [],
  "steps": [
   {
    "step": "g0",

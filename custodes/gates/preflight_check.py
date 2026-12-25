@@ -9,7 +9,7 @@ it for its named reason; a pass case must pass. Cases named real_* run the check
 
     [case]
     check = "toolchain"    # toolchain | binaries | keys | tree | disk | disk-hold | memory | timeouts | setup | flags |
-                           # release-pin | ssh-keygen | sidecar-scope |
+                           # release-pin | ssh-keygen | sidecar-scope | docs |
                            # g3-build | g3-export | g3-memory | g3-coverage | g3-mode | g3-estimate
     real = true            # run on this checkout (toolchain, binaries, sidecar-scope, g3-*), nothing planted
     ...                    # the planted inputs of that check (see the functions below)
@@ -179,6 +179,9 @@ def c_tree(c: pf.Check, k: Table, td: Path) -> None:
         sh(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "c"], root)
     if k.get("dirty"):
         (root / "README.md").write_text("stats 2\n", encoding="utf-8")
+    for name in k.get("untracked", []):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text("left by an earlier run\n", encoding="utf-8")
     holder = None
     if k.get("locked"):
         pf.lock_path(root).parent.mkdir(parents=True, exist_ok=True)
@@ -359,9 +362,19 @@ def c_g3_real(c: pf.Check, k: Table, td: Path) -> None:
         c.notes += [f"{sub.name}: {n}" for n in sub.notes]
 
 
+def c_docs(c: pf.Check, k: Table, td: Path) -> None:
+    """A checkout whose tools/doc_stats.py is the case's `tool` (none: the file is absent). The tool itself is tested in
+    tests/test_doc_stats.py; here it is asked what the preflight makes of its answer."""
+    if "tool" in k:
+        (td / "tools").mkdir()
+        (td / "tools" / "doc_stats.py").write_text(str(k["tool"]), encoding="utf-8")
+    pf.check_docs(c, td)
+
+
 CHECKS = {"toolchain": c_toolchain, "binaries": c_binaries, "keys": c_keys, "tree": c_tree, "disk": c_disk,
           "disk-hold": c_disk_hold, "ssh-keygen": c_ssh_keygen, "sidecar-scope": c_sidecar_scope,
           "memory": c_memory, "timeouts": c_timeouts, "setup": c_setup, "flags": c_flags, "release-pin": c_release_pin,
+          "docs": c_docs,
           "g3-build": c_g3_build,
           "g3-export": c_g3_export, "g3-memory": c_g3_memory, "g3-coverage": c_g3_coverage, "g3-mode": c_g3_mode,
           "g3-estimate": c_g3_estimate, "g3-all": c_g3_real}

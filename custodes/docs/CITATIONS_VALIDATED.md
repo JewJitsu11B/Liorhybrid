@@ -123,6 +123,35 @@ Not confirmed (F3b):
 
 ---
 
+## Field manual rev. 20: abduction (2026-12-23)
+
+| key | reference | status | checked | claim it supports | source | date |
+|---|---|---|---|---|---|---|
+| `fischer2001` | H. R. Fischer, Abductive reasoning as a way of worldmaking, Foundations of Science 6(4) (2001) 361-383, doi:10.1023/A:1011671106610 | validated | `E V D` | abduction as inference to an explanation | Crossref | 2026-12-23 |
+| `flachkakas2000` | P. A. Flach and A. C. Kakas, Abductive and inductive reasoning: background and issues, in Abduction and Induction, Springer (2000) 1-27, doi:10.1007/978-94-017-0606-3_1 | validated | `E V D P` | abduction as inference to an explanation | Crossref | 2026-12-23 |
+| `douven_sep` | I. Douven, Abduction, Stanford Encyclopedia of Philosophy, https://plato.stanford.edu/entries/abduction/ | validated | `E C` | Neptune inferred from the orbit of Uranus; the bad lot | the entry itself | 2026-12-23 |
+| `usc1111` | 18 U.S.C. 1111(a), Murder, https://www.law.cornell.edu/uscode/text/18/1111 | validated | `E C` | murder as unlawful killing with malice aforethought | the text at Cornell LII | 2026-12-23 |
+| `winship1970` | In re Winship, 397 U.S. 358 (1970), https://www.law.cornell.edu/supremecourt/text/397/358 | validated | `E C` | every fact necessary to constitute the crime has to be proven | the opinion at Cornell LII | 2026-12-23 |
+| `freuder1978` | E. C. Freuder, Synthesizing constraint expressions, Communications of the ACM 21(11) (1978) 958-966, doi:10.1145/359642.359654 | validated | `E V D C` | constraint networks | Crossref, with abstract | 2026-12-23 |
+| `reiter1987` | R. Reiter, A theory of diagnosis from first principles, Artificial Intelligence 32(1) (1987) 57-95, doi:10.1016/0004-3702(87)90062-2 | validated | `E V D C` | a published method for smallest explanations | Crossref; restated in greiner1989 | 2026-12-23 |
+| `greiner1989` | R. Greiner, B. A. Smith and R. W. Wilkerson, A correction to the algorithm in Reiter's theory of diagnosis, Artificial Intelligence 41(1) (1989) 79-88, doi:10.1016/0004-3702(89)90079-9 | validated | `E V D C` | the method of reiter1987 could miss diagnoses | Crossref; the conference version's abstract | 2026-12-23 |
+| `eitergottlob1995` | T. Eiter and G. Gottlob, The complexity of logic-based abduction, Journal of the ACM 42(1) (1995) 3-42, doi:10.1145/200836.200838 | validated | `E V D C` | abduction is in general harder than deduction | Crossref, with abstract | 2026-12-23 |
+| `vanfraassen1989` | B. C. van Fraassen, Laws and Symmetry, Oxford University Press (1989), doi:10.1093/0198248601.001.0001 | validated | `E V D C` | the bad lot, as cited by douven_sep; the book itself not read | Crossref; the SEP entry | 2026-12-23 |
+| `baumsheehan1997` | R. Baum and W. Sheehan, In Search of Planet Vulcan, Plenum (1997), doi:10.1007/978-1-4899-6100-6 | validated | `E V D` | the search for Vulcan; the book itself not read, the facts read in an encyclopedia article | Crossref | 2026-12-23 |
+
+---
+
+## Field manual rev. 20: the history of a case (2026-12-23)
+
+Bibliographic data were read at Crossref; full texts were not read.
+
+| key | reference | status | checked | claim it supports | source | date |
+|---|---|---|---|---|---|---|
+| `doyle1979truth` | J. Doyle, A truth maintenance system, Artificial Intelligence 12(3) (1979) 231-272, doi:10.1016/0004-3702(79)90008-0 | validated | `E V D P` | records of what a conclusion rests on | Crossref | 2026-12-23 |
+| `dekleer1986assumption` | J. de Kleer, An assumption-based TMS, Artificial Intelligence 28(2) (1986) 127-162, doi:10.1016/0004-3702(86)90080-9 | validated | `E V D P` | records of what a conclusion rests on | Crossref | 2026-12-23 |
+| `nerode1958linear` | A. Nerode, Linear automaton transformations, Proceedings of the American Mathematical Society 9(4) (1958) 541-544, doi:10.1090/S0002-9939-1958-0135681-9 | validated | `E V D P` | two pasts are the same if no future tells them apart | Crossref | 2026-12-23 |
+| `ambrose1953theorem` | W. Ambrose and I. M. Singer, A theorem on holonomy, Transactions of the American Mathematical Society 75(3) (1953) 428-443, doi:10.1090/S0002-9947-1953-0063739-1 | validated | `E V D P` | holonomy as a notion of geometry | Crossref | 2026-12-23 |
+
 ## v0.1.9 families (step 13c, 2026-12-23)
 
 Method: one Crossref record per reference that has a DOI, read as text, and the pages named per row. The texts of the
