@@ -83,3 +83,8 @@ import Custodes.Imaging.Compose
 import Custodes.Imaging.Budget
 import Custodes.Imaging.Loop
 import Custodes.Algebra.BoostFlow
+import Custodes.Finite.MonoidData
+import Custodes.Games.NormalData
+import Custodes.Games.CoreData
+import Custodes.Inference.ModerationData
+import Custodes.Social.VotingData

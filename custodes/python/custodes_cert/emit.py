@@ -18,14 +18,16 @@ from . import heartbeats, schema, specs
 # tests/test_emit_imports.py.
 _OPENS = "Custodes.Matrix.Transport"
 _LP = (_OPENS, "Custodes.Optimization.LP")
-_NORMAL = (_OPENS, "Custodes.Games.Normal")
-_CORRELATED = (_OPENS, "Custodes.Games.Correlated")
-_INTERVAL = (_OPENS, "Custodes.Games.Interval")
-_CORE = (_OPENS, "Custodes.Games.Core")
+# the modules ...Data hold the tests on the data as written, which every table and index of these families passes first
+_GAME_DATA = "Custodes.Games.NormalData"
+_NORMAL = (_OPENS, "Custodes.Games.Normal", _GAME_DATA)
+_CORRELATED = (_OPENS, "Custodes.Games.Correlated", _GAME_DATA)
+_INTERVAL = (_OPENS, "Custodes.Games.Interval", _GAME_DATA)
+_CORE = (_OPENS, "Custodes.Games.Core", "Custodes.Games.CoreData")
 _EVOLUTION = (_OPENS, "Custodes.Games.Evolution")
-_POTENTIAL = (_OPENS, "Custodes.Games.Potential")
-_MODERATION = (_OPENS, "Custodes.Inference.Moderation")
-_VOTING = (_OPENS, "Custodes.Social.Voting")
+_POTENTIAL = (_OPENS, "Custodes.Games.Potential", _GAME_DATA)
+_MODERATION = (_OPENS, "Custodes.Inference.Moderation", "Custodes.Inference.ModerationData")
+_VOTING = (_OPENS, "Custodes.Social.Voting", "Custodes.Social.VotingData")
 _MARGINAL = (_OPENS, "Custodes.Inference.MarginalBounds")
 IMPORTS: dict[str, tuple[str, ...]] = {
     "Q.unique_solve": (_OPENS, "Custodes.Matrix.Band", "Custodes.Matrix.IntCert"),
@@ -37,7 +39,7 @@ IMPORTS: dict[str, tuple[str, ...]] = {
     "QI.unitary": (_OPENS,),
     "QI.posdef": (_OPENS,),
     "QI.spin": (_OPENS, "Custodes.Algebra.Lorentz"),
-    "Fin.monoid": (_OPENS, "Custodes.Finite.Monoid"),
+    "Fin.monoid": (_OPENS, "Custodes.Finite.Monoid", "Custodes.Finite.MonoidData"),
     "Q.lp_optimal": _LP,
     "Q.lp_infeasible": _LP,
     "Q.lp_unbounded": _LP,
@@ -52,7 +54,7 @@ IMPORTS: dict[str, tuple[str, ...]] = {
     "Q.game_pareto_dominated": _NORMAL,
     "Q.game_correlated": _CORRELATED,
     "Q.game_not_correlated": _CORRELATED,
-    "Q.game_zero_sum_value": (_OPENS, "Custodes.Games.ZeroSum"),
+    "Q.game_zero_sum_value": (_OPENS, "Custodes.Games.ZeroSum", _GAME_DATA),
     "Q.game_interval_accept": _INTERVAL,
     "Q.game_interval_reject": _INTERVAL,
     "Q.game_interval_abstain": _INTERVAL,

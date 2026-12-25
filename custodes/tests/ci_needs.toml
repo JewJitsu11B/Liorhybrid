@@ -10,6 +10,14 @@
 # names one that does neither.
 
 [[file]]
+path = "test_data_in_lean.py"
+marker = "lean"
+why = "puts planted certificate data before the Lean kernel: needs the Lean toolchain (elan)"
+tests = [
+  "test_lean_refuses_what_the_decoder_would",
+]
+
+[[file]]
 path = "test_declcert.py"
 marker = "lean"
 why = "G3 runs on a Lean project: needs the Lean toolchain (elan)"

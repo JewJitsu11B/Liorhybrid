@@ -16,7 +16,9 @@ Data (all rationals are canonical strings; "inf" is infinity, allowed in distanc
     Q.mod_contrast     {"n", "x", "tau", "strata": [stratum, stratum], "L1", "U1", "L2", "U2", "verdict"}
 
 The verdict is "accept", "reject" or "abstain". Every number the claim states (the bounds and the verdict)
-is checked by the kernel; nothing is trusted from the producer.
+is checked by the kernel; nothing is trusted from the producer. The query point and the observation points are
+written as plain numbers that Lean tests against n (Inference/ModerationData.lean), so the ranges the decoder tests
+are its own only for the message.
 """
 from __future__ import annotations
 
@@ -27,7 +29,7 @@ from typing import TypedDict
 from . import moderation
 from . import specs as _specs
 from .schema import SchemaError, dec_q, enc_q, is_list, is_obj
-from .specs import Data, Produced, Spec, TypedSpec, lq, lvec
+from .specs import Data, Produced, Spec, TypedSpec, lidx, lq, lvec
 
 MOD = "Custodes.Moderation."
 INF_ = "Custodes.Inference."
@@ -102,7 +104,7 @@ def _lext(v: Ext) -> str:
 def _stratum_def(name: str, n: int, s: StratumD) -> str:
     d = "![" + ", ".join(lvec(r, _lext) for r in s["d"]) + "]"
     return (f"def {name} : {MOD}Stratum {n} := {{ d := {d}, k := {len(s['pts'])}, "
-            f"pt := {lvec(s['pts'], str)}, val := {lvec(s['vals'], lq)} }}")
+            f"pt := {MOD}pointsOf {n} {lvec(s['pts'], str)} (by decide), val := {lvec(s['vals'], lq)} }}")
 
 
 def _enc_stratum(s: StratumD) -> dict[str, object]:
@@ -156,7 +158,7 @@ class QModConditional(TypedSpec[CondD]):
                 "verdict": _verdict(data.get("verdict"))}
 
     def lean_defs(self, d: CondD) -> list[str]:
-        return [_stratum_def("st", d["n"], d["stratum"]), f"def x : Fin {d['n']} := {d['x']}",
+        return [_stratum_def("st", d["n"], d["stratum"]), f"def x : Fin {d['n']} := {lidx(d['x'])}",
                 f"def tau : ℚ := {lq(d['tau'])}", f"def lo : ℚ := {lq(d['L'])}",
                 f"def up : Option ℚ := {_lext(d['U'])}",
                 f"def v : {INF_}Diagnosis := .{VERDICTS[d['verdict']]}"]
@@ -210,7 +212,7 @@ class QModContrast(TypedSpec[ContrastD]):
 
     def lean_defs(self, d: ContrastD) -> list[str]:
         return [_stratum_def("s1", d["n"], d["s1"]), _stratum_def("s2", d["n"], d["s2"]),
-                f"def x : Fin {d['n']} := {d['x']}", f"def tau : ℚ := {lq(d['tau'])}",
+                f"def x : Fin {d['n']} := {lidx(d['x'])}", f"def tau : ℚ := {lq(d['tau'])}",
                 f"def lo1 : ℚ := {lq(d['L1'])}", f"def up1 : Option ℚ := {_lext(d['U1'])}",
                 f"def lo2 : ℚ := {lq(d['L2'])}", f"def up2 : Option ℚ := {_lext(d['U2'])}",
                 f"def v : {INF_}Diagnosis := .{VERDICTS[d['verdict']]}"]

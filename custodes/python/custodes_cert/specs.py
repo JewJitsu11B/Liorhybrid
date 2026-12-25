@@ -40,6 +40,20 @@ def mtype(r: int, c: int, K: str) -> str:
     return f"Matrix (Fin {r}) (Fin {c}) {K}"
 
 
+def lidx(k: int) -> str:
+    """The literal of an index: Lean refuses one out of range, where a bare numeral would be read modulo n."""
+    return f"⟨{k}, by decide⟩"
+
+
+def as_written(name: str, typ: str, raw_typ: str, raw: str, ok: str, make: str, arg: str) -> list[str]:
+    """The definition of `name` from data as written: the plain list, the kernel's test on it (`ok`), and the object,
+    which `make` builds only from a proof of that test. So Lean itself refuses a list of the wrong length or an
+    entry out of range, whatever the decoder here let through."""
+    return [f"def {name}_t : {raw_typ} := {raw}",
+            f"theorem {name}_ok : {ok} {arg} {name}_t = true := by decide +kernel",
+            f"def {name} : {typ} := {make} {arg} {name}_t {name}_ok"]
+
+
 # The keys of each spec's `data`: (required, optional), the one place that names them. `check_data_keys` refuses every
 # other key, on every route that renders a certificate (TypedSpec.render: emit.emit and api._validate). A key nobody
 # reads is a value the author believes is checked: `counts` misspelled as `count` was emitted, and the kernel accepted
@@ -681,8 +695,10 @@ class FinMonoid(TypedSpec[FinMonoidD]):
 
     def lean_defs(self, d: FinMonoidD) -> list[str]:
         n = d["n"]
-        rows = ", ".join("![" + ", ".join(str(v) for v in r) + "]" for r in d["T"])
-        return [f"def T : Fin {n} → Fin {n} → Fin {n} := ![{rows}]", f"def e : Fin {n} := {d['e']}"]
+        rows = ", ".join("[" + ", ".join(str(v) for v in r) + "]" for r in d["T"])
+        return [*as_written("T", f"Fin {n} → Fin {n} → Fin {n}", "List (List ℕ)", f"[{rows}]",
+                            "Custodes.Finite.cayleyOK", "Custodes.Finite.cayleyOf", str(n)),
+                f"def e : Fin {n} := {lidx(d['e'])}"]
 
     @staticmethod
     def produce(T: list[list[int]], e: int) -> Produced:
@@ -914,22 +930,32 @@ def _llist(v: Sequence[F]) -> str:
     return "[" + ", ".join(lq(x) for x in v) + "]"
 
 
-def _game_defs(s: Sequence[int], u: QMat) -> list[str]:
+def _table_def(name: str, s: Sequence[int], t: QMat) -> list[str]:
     n = len(s)
-    return [f"def s : Fin {n} → ℕ := {lvec(s, _lnat)}",
-            f"def u : Fin {n} → {G}Profile {n} s → ℚ := {G}ofTable s ![{', '.join(_llist(r) for r in u)}]"]
+    return as_written(name, f"Fin {n} → {G}Profile {n} s → ℚ", f"Fin {n} → List ℚ",
+                      f"![{', '.join(_llist(r) for r in t)}]", G + "payoffsOK", G + "payoffsOf", "s")
+
+
+def _cells_def(name: str, n: int, v: Sequence[F]) -> list[str]:
+    """A function of the profile, one entry per profile: a belief, a distribution, a potential."""
+    return as_written(name, f"{G}Profile {n} s → ℚ", "List ℚ", _llist(v), G + "cellsOK", G + "cellsOf", "s")
+
+
+def _game_defs(s: Sequence[int], u: QMat) -> list[str]:
+    return [f"def s : Fin {len(s)} → ℕ := {lvec(s, _lnat)}", *_table_def("u", s, u)]
 
 
 def _prof_def(name: str, p: Sequence[int]) -> str:
     return f"def {name} : {G}Profile {len(p)} s := {G}mkProfile s {lvec(p, _lnat)} (by decide)"
 
 
-def _sigma_def(n: int, sigma: Sequence[Sequence[F]]) -> str:
-    return f"def sigma : (i : Fin {n}) → Fin (s i) → ℚ := {G}mixedOfLists s ![{', '.join(_llist(r) for r in sigma)}]"
+def _sigma_def(n: int, sigma: Sequence[Sequence[F]]) -> list[str]:
+    return as_written("sigma", f"(i : Fin {n}) → Fin (s i) → ℚ", f"Fin {n} → List ℚ",
+                      f"![{', '.join(_llist(r) for r in sigma)}]", G + "mixedOK", G + "mixedOf", "s")
 
 
 def _player_defs(i: int, a: int, n: int) -> list[str]:
-    return [f"def i : Fin {n} := {i}", f"def a : Fin (s i) := ⟨{a}, by decide⟩"]
+    return [f"def i : Fin {n} := {lidx(i)}", f"def a : Fin (s i) := {lidx(a)}"]
 
 
 def _enc_game(s: Sequence[int], u: QMat) -> Produced:
@@ -1028,7 +1054,7 @@ class QGameMixedNash(TypedSpec[GMixedD]):
         return {"s": s, "u": u, "sigma": _mixed(data.get("sigma"), s), "N": n, "P": P}
 
     def lean_defs(self, d: GMixedD) -> list[str]:
-        return _game_defs(d["s"], d["u"]) + [_sigma_def(d["N"], d["sigma"])]
+        return _game_defs(d["s"], d["u"]) + _sigma_def(d["N"], d["sigma"])
 
     @staticmethod
     def produce(s: list[int], u: QMat, sigma: list[list[F]] | None = None) -> Produced:
@@ -1066,7 +1092,7 @@ class QGameEpsNash(TypedSpec[GEpsD]):
         return {"s": s, "u": u, "sigma": _mixed(data.get("sigma"), s), "eps": eps, "N": n, "P": P}
 
     def lean_defs(self, d: GEpsD) -> list[str]:
-        return _game_defs(d["s"], d["u"]) + [_sigma_def(d["N"], d["sigma"]), f"def eps : ℚ := {lq(d['eps'])}"]
+        return _game_defs(d["s"], d["u"]) + [*_sigma_def(d["N"], d["sigma"]), f"def eps : ℚ := {lq(d['eps'])}"]
 
     @staticmethod
     def produce(s: list[int], u: QMat, sigma: list[list[F]]) -> Produced:
@@ -1105,7 +1131,7 @@ class QGameDominated(TypedSpec[GDomD]):
 
     def lean_defs(self, d: GDomD) -> list[str]:
         return _game_defs(d["s"], d["u"]) + _player_defs(d["i"], d["a"], d["N"]) + \
-            [f"def mu : Fin (s i) → ℚ := fun b => ({_llist(d['mu'])} : List ℚ).getD b.val 0"]
+            as_written("mu", "Fin (s i) → ℚ", "List ℚ", _llist(d["mu"]), G + "vecOK", G + "vecOf", "(s i)")
 
     @staticmethod
     def produce(s: list[int], u: QMat, i: int, a: int) -> Produced:
@@ -1141,7 +1167,7 @@ class QGameUndominated(TypedSpec[GUndomD]):
     def lean_defs(self, d: GUndomD) -> list[str]:
         n = d["N"]
         return _game_defs(d["s"], d["u"]) + _player_defs(d["i"], d["a"], n) + \
-            [f"def beta : {G}Profile {n} s → ℚ := {G}beliefOfList s {_llist(d['beta'])}"]
+            _cells_def("beta", n, d["beta"])
 
     @staticmethod
     def produce(s: list[int], u: QMat, i: int, a: int) -> Produced:
@@ -1207,10 +1233,6 @@ class QGameParetoDominated(TypedSpec[GParDomD]):
 # ---------- F2, continued: correlated equilibria, zero-sum value, interval games ----------
 # (lean/Custodes/Games/Correlated.lean, ZeroSum.lean, Interval.lean)
 
-def _pi_def(n: int, pi: Sequence[F]) -> str:
-    return f"def pi : {G}Profile {n} s → ℚ := {G}beliefOfList s {_llist(pi)}"
-
-
 class GCorrD(TypedDict):
     s: list[int]
     u: QMat
@@ -1236,7 +1258,7 @@ class QGameCorrelated(TypedSpec[GCorrD]):
         return _decode_corr(data)
 
     def lean_defs(self, d: GCorrD) -> list[str]:
-        return _game_defs(d["s"], d["u"]) + [_pi_def(d["N"], d["pi"])]
+        return _game_defs(d["s"], d["u"]) + _cells_def("pi", d["N"], d["pi"])
 
     @staticmethod
     def produce(s: list[int], u: QMat, pi: list[F] | None = None) -> Produced:
@@ -1258,7 +1280,7 @@ class QGameNotCorrelated(TypedSpec[GCorrD]):
         return _decode_corr(data)
 
     def lean_defs(self, d: GCorrD) -> list[str]:
-        return _game_defs(d["s"], d["u"]) + [_pi_def(d["N"], d["pi"])]
+        return _game_defs(d["s"], d["u"]) + _cells_def("pi", d["N"], d["pi"])
 
     @staticmethod
     def produce(s: list[int], u: QMat, pi: list[F]) -> Produced:
@@ -1292,7 +1314,7 @@ class QGameZeroSumValue(TypedSpec[GValueD]):
         return {"s": s, "u": u, "sigma": _mixed(data.get("sigma"), s), "v": dec_q(data.get("v")), "N": n, "P": P}
 
     def lean_defs(self, d: GValueD) -> list[str]:
-        return _game_defs(d["s"], d["u"]) + [_sigma_def(d["N"], d["sigma"]), f"def v : ℚ := {lq(d['v'])}"]
+        return _game_defs(d["s"], d["u"]) + [*_sigma_def(d["N"], d["sigma"]), f"def v : ℚ := {lq(d['v'])}"]
 
     @staticmethod
     def produce(s: list[int], u: QMat) -> Produced:
@@ -1318,14 +1340,9 @@ def _decode_interval(data: Data) -> GIntD:
     return {"s": s, "lo": lo, "hi": hi, "p": _profile(data.get("p"), s, "p"), "N": n, "P": P}
 
 
-def _table_def(name: str, s: Sequence[int], t: QMat) -> str:
-    n = len(s)
-    return f"def {name} : Fin {n} → {G}Profile {n} s → ℚ := {G}ofTable s ![{', '.join(_llist(r) for r in t)}]"
-
-
 def _interval_defs(d: GIntD) -> list[str]:
-    return [f"def s : Fin {d['N']} → ℕ := {lvec(d['s'], _lnat)}", _table_def("lo", d["s"], d["lo"]),
-            _table_def("hi", d["s"], d["hi"]), _prof_def("p", d["p"])]
+    return [f"def s : Fin {d['N']} → ℕ := {lvec(d['s'], _lnat)}", *_table_def("lo", d["s"], d["lo"]),
+            *_table_def("hi", d["s"], d["hi"]), _prof_def("p", d["p"])]
 
 
 def _enc_interval(s: Sequence[int], lo: QMat, hi: QMat, p: Sequence[int]) -> Produced:
@@ -1408,7 +1425,7 @@ class QGameIntervalAbstain(TypedSpec[GAbsD]):
 
     def lean_defs(self, d: GAbsD) -> list[str]:
         return _interval_defs({"s": d["s"], "lo": d["lo"], "hi": d["hi"], "p": d["p"], "N": d["N"], "P": d["P"]}) + \
-            [_table_def("u_yes", d["s"], d["u_yes"]), _table_def("u_no", d["s"], d["u_no"])]
+            [*_table_def("u_yes", d["s"], d["u_yes"]), *_table_def("u_no", d["s"], d["u_no"])]
 
     @staticmethod
     def produce(s: list[int], lo: QMat, hi: QMat, p: list[int]) -> Produced:

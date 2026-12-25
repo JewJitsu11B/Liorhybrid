@@ -11,8 +11,9 @@ one entry point. Data layout, shared by both claims:
             weight >= 0, every player covered exactly once, and the strict gap sum lam v > v[2^n - 1]
 
 Value checks (signs, sums, the gap, v[0] = 0) are left to the kernel on purpose, so a corrupted value
-reaches it and is REJECTed there; the decoder refuses only what the kernel could not see (shape, a mask
-out of range or repeated, which `lamOfList` would otherwise silently ignore or shadow).
+reaches it and is REJECTed there. The form (the length of v, a mask out of range or repeated) is tested twice: by
+the decoder, which can name the entry, and by the kernel (`worthsOK`, `weightsOK` of Games/CoreData.lean), which
+decides. Without the kernel's test there is no game to state the claim about.
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ from typing import TypedDict
 
 from . import coop
 from .schema import SchemaError, dec_q, dec_vec, enc_q, is_list
-from .specs import LP, Data, Produced, Spec, TypedSpec, lq, lvec
+from .specs import LP, Data, Produced, Spec, TypedSpec, as_written, lq, lvec
 
 CO = "Custodes.Games."
 MAX_PLAYERS = coop.MAX_PLAYERS
@@ -59,8 +60,9 @@ def decode_lambda(v: object, n: int) -> list[tuple[int, F]]:
     return out
 
 
-def _v_def(n: int, v: Sequence[F]) -> str:
-    return f"def v : Finset (Fin {n}) → ℚ := {CO}ofMasks [{', '.join(lq(t) for t in v)}]"
+def _v_def(n: int, v: Sequence[F]) -> list[str]:
+    return as_written("v", f"Finset (Fin {n}) → ℚ", "List ℚ", f"[{', '.join(lq(t) for t in v)}]",
+                      CO + "worthsOK", CO + "worthsOf", str(n))
 
 
 def _enc_v(n: int, v: Sequence[F]) -> Produced:
@@ -92,7 +94,7 @@ class QCoopCoreMember(TypedSpec[CoreMemberD]):
         return {"n": n, "v": v, "x": dec_vec(data.get("x"), dec_q, n)}
 
     def lean_defs(self, d: CoreMemberD) -> list[str]:
-        return [_v_def(d["n"], d["v"]), f"def x : Fin {d['n']} → ℚ := {lvec(d['x'], lq)}"]
+        return [*_v_def(d["n"], d["v"]), f"def x : Fin {d['n']} → ℚ := {lvec(d['x'], lq)}"]
 
     @staticmethod
     def produce(n: int, v: Sequence[F], x: Sequence[F] | None = None) -> Produced:
@@ -126,8 +128,9 @@ class QCoopCoreEmpty(TypedSpec[CoreEmptyD]):
 
     def lean_defs(self, d: CoreEmptyD) -> list[str]:
         pairs = ", ".join(f"({m}, {lq(w)})" for m, w in d["lam"])
-        return [_v_def(d["n"], d["v"]),
-                f"def lam : Finset (Fin {d['n']}) → ℚ := {CO}lamOfList [{pairs}]"]
+        return [*_v_def(d["n"], d["v"]),
+                *as_written("lam", f"Finset (Fin {d['n']}) → ℚ", "List (ℕ × ℚ)", f"[{pairs}]",
+                            CO + "weightsOK", CO + "weightsOf", str(d["n"]))]
 
     @staticmethod
     def produce(n: int, v: Sequence[F], lam: Sequence[tuple[int, F]] | None = None) -> Produced:

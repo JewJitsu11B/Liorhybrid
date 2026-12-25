@@ -210,9 +210,11 @@ def test_emitted_lean_names_the_proved_claims() -> None:
         "borda_manipulation": ("theorem result : Custodes.Social.Voting.Manipulable r t P i",
                                "def r : Custodes.Social.Voting.Rule := .borda"),
         "dictatorship_not_manipulable": ("theorem result : Custodes.Social.Voting.NotManipulable r t P i",
-                                         "def r : Custodes.Social.Voting.Rule := .dictator 0"),
-        "plurality_condorcet_loser": ("Custodes.Social.Voting.Profile.ofCounts [(4, [0, 1, 2]), (3, [1, 2, 0]), "
-                                      "(2, [2, 1, 0])]", "Custodes.Social.Voting.plurality_sound P W cert"),
+                                         "Custodes.Social.Voting.dictatorOf P 0 r_ok"),
+        "plurality_condorcet_loser": ("def P_t : List (List Nat) := [[0, 1, 2], [1, 2, 0], [2, 1, 0]]\n"
+                                      "def P_c : List Nat := [4, 3, 2]\n"
+                                      "theorem P_ok : Custodes.Social.Voting.countedOK 3 P_t P_c = true",
+                                      "Custodes.Social.Voting.plurality_sound P W cert"),
     }
     for name, (a, b) in want.items():
         c = json.loads((CORPUS / f"{name}.json").read_text(encoding="utf-8"))

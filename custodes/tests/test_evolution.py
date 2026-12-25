@@ -674,13 +674,6 @@ def test_an_open_proof_is_caught(tmp_path: Path) -> None:
     assert code == 0 and {n for n, a in axioms.items() if "sorryAx" in a} == {"checkESS_sound"}, out
 
 
-@pytest.fixture
-def wired(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The import header of the four kinds, which the wiring step writes into emit.IMPORTS."""
-    for spec_id, module in KINDS.items():
-        monkeypatch.setitem(emit.IMPORTS, spec_id, ("Custodes.Matrix.Transport", f"Custodes.Games.{module}"))
-
-
 STABLE = "Custodes.Games.IsESS (A.map (Rat.cast : ℚ → ℝ)) (fun a => (x a : ℝ))"
 CLAIMS = {
     "Q.game_ess": STABLE,
@@ -689,14 +682,16 @@ CLAIMS = {
     "Q.game_no_potential": "¬ ∃ P : Custodes.Games.Profile 2 s → ℝ, Custodes.Games.IsExactPotential (Custodes.Games.ru u) P"}
 
 
-@pytest.mark.usefixtures("wired")
 @pytest.mark.parametrize("name", ["hawk_dove_mixed", "coordination_mixed_not_stable", "two_roads", "matching_pennies"])
 def test_the_emitted_text(name: str) -> None:
     spec_id = GENUINE[name]["spec_id"]
     src, theorem = emit.emit(GENUINE[name])
     assert f"import Custodes.Matrix.Transport\nimport Custodes.Games.{KINDS[spec_id]}\n" in src
     assert theorem in f"{src.split('namespace ')[1].split()[0]}.result"
-    assert f"theorem result : {CLAIMS[spec_id]} :=\n" in src and src.count("by decide +kernel") == 1
+    assert f"theorem result : {CLAIMS[spec_id]} :=\n" in src
+    kernel = re.findall(r"^theorem (\w+) : .* := by decide \+kernel$", src, re.M)
+    assert kernel == {"two_roads": ["u_ok", "pot_ok", "cert"], "matching_pennies": ["u_ok", "cert"]}.get(name, ["cert"])
+    assert src.count("by decide +kernel") == len(kernel)
 
 
 @pytest.mark.lean_kernel
@@ -704,7 +699,8 @@ def test_the_emitted_text(name: str) -> None:
 def test_the_kernel_decides_every_certificate_and_fault(tmp_path: Path) -> None:
     """Every genuine certificate and every limit with its emitted claim, every fault of the numbers as `= false`; then the
     same faults as `= true`, each of which must be an error."""
-    parts = ["import Custodes.Games.Evolution", "import Custodes.Games.Potential", "set_option maxRecDepth 1000000"]
+    parts = ["import Custodes.Games.Evolution", "import Custodes.Games.NormalData", "import Custodes.Games.Potential",
+             "set_option maxRecDepth 1000000"]
     refused: list[str] = []
     for i, (name, cert) in enumerate({**GENUINE, **WELL_FORMED, **{f: WRONG[f] for f in ids(MATH)}}.items()):
         text = specs.get(cert["spec_id"]).render(cert["data"], None, "auto")
@@ -724,7 +720,6 @@ def test_the_kernel_decides_every_certificate_and_fault(tmp_path: Path) -> None:
 
 @pytest.mark.lean_kernel
 @needs_mathlib
-@pytest.mark.usefixtures("wired")
 @pytest.mark.parametrize("name,verdict", [("dilemma_defect", "ACCEPT"), ("three_drivers", "ACCEPT"), ("jordan", "ACCEPT"),
                                           ("ess_second_condition_fails", "REJECT"), ("no_potential_one_player", "REJECT"),
                                           ("ess_best_replies_unordered", "ERROR")])

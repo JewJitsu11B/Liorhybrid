@@ -461,7 +461,7 @@ def test_game_literal_helpers() -> None:
     assert PRIV._llist([F(1), F(-1, 2)]) == "[1, (-1/2 : ℚ)]"
     assert PRIV._prof_def("q", [1, 0]) == ("def q : Custodes.Games.Profile 2 s := Custodes.Games.mkProfile s "
                                            "![1, 0] (by decide)")
-    assert PRIV._player_defs(1, 2, 3) == ["def i : Fin 3 := 1", "def a : Fin (s i) := ⟨2, by decide⟩"]
+    assert PRIV._player_defs(1, 2, 3) == ["def i : Fin 3 := ⟨1, by decide⟩", "def a : Fin (s i) := ⟨2, by decide⟩"]
     assert PRIV._enc_vec([F(1, 2), F(-3)]) == ["1/2", "-3"]
     assert PRIV._enc_game([2, 1], [[F(1), F(2)], [F(-1), F(0)]]) == {"s": [2, 1], "u": [["1", "2"], ["-1", "0"]]}
     assert PRIV._enc_interval([1], [[F(0)]], [[F(1, 2)]], [0]) == {"s": [1], "lo": [["0"]], "hi": [["1/2"]],

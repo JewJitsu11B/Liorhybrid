@@ -12,6 +12,8 @@
 //! 4. Planted faults per condition, built here from a valid certificate and re-sealed (so the sha256 and the
 //!    form are right and only the mathematics is wrong): each is refused for the named reason of the condition
 //!    it breaks. The unmutated base is the control and must be agreed with.
+//!    The same for tests/fixtures/data_in_lean/planted.json, data of the wrong form (an index out of range, a
+//!    table entry left out), which tests/test_data_in_lean.py puts before Lean with the Python decoder off.
 //! 5. The Arrow CNF generated in Rust equals the DIMACS files the producer was given (python/corpus/sat/src).
 use custodes_cert::spec::SPECS;
 use custodes_cert::Certificate;
@@ -773,4 +775,33 @@ fn recheck_every_spec() {
 
     println!("PASS={} FAIL={}", t.pass, t.fail);
     assert_eq!(t.fail, 0, "{} checks failed", t.fail);
+}
+
+/// Data whose form is wrong: Lean refuses each `bad` (tests/test_data_in_lean.py) and so does the re-check; the
+/// same data without the fault, `good`, is agreed with. The certificates are built in memory, so `from_json` has
+/// not looked at them first.
+#[test]
+fn recheck_refuses_what_lean_refuses_in_the_data() {
+    let file: Value =
+        serde_json::from_str(&read(&root().join("tests/fixtures/data_in_lean/planted.json"))).expect("planted.json");
+    let cases = file["cases"].as_array().expect("cases");
+    assert!(cases.len() >= 49, "{} cases", cases.len());
+    let mut wrong = Vec::new();
+    for c in cases {
+        let id = c["spec_id"].as_str().expect("spec_id");
+        let field = SPECS.iter().find(|(s, _)| *s == id).expect("a spec of the registry").1;
+        for (which, agrees) in [("good", true), ("bad", false)] {
+            let data = c[which].as_object().expect("data").clone();
+            let out = rc(&Certificate::make(id, field, data));
+            let ok = if agrees {
+                out == RecheckOutcome::Agrees
+            } else {
+                matches!(&out, RecheckOutcome::Disagrees(m) if m.starts_with("malformed: "))
+            };
+            if !ok {
+                wrong.push(format!("{} ({which}): {out:?}", c["name"]));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

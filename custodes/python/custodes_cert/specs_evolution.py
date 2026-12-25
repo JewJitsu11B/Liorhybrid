@@ -28,10 +28,10 @@ from typing import TypedDict
 from . import evolution, games
 from . import specs as _specs
 from .schema import QMat, SchemaError, dec_mat, dec_q, dec_vec, is_list
-from .specs import Data, G, Produced, Spec, TypedSpec, check_data_keys, lq, lvec, mtype
+from .specs import Data, G, Produced, Spec, TypedSpec, check_data_keys, lidx, lq, lvec, mtype
 # the form of a finite game and its Lean text, shared with the other game kinds
 from .specs import _enc_game, _enc_vec, _game_core, _game_defs  # pyright: ignore[reportPrivateUsage]
-from .specs import _llist, _nat, _prof_def, _profile  # pyright: ignore[reportPrivateUsage]
+from .specs import _cells_def, _nat, _prof_def, _profile  # pyright: ignore[reportPrivateUsage]
 
 MAX_STRATEGIES = 16
 REAL_X = "(fun a => (x a : ℝ))"
@@ -103,8 +103,8 @@ class QGameEss(TypedSpec[EssD]):
 
     def lean_defs(self, d: EssD) -> list[str]:
         n, m = len(d["A"]), len(d["dv"])
-        return [*_symmetric_defs(n, d["A"], d["x"]), f"def o : Fin {n} := {d['B'][0]}",
-                f"def r : Fin {m} → Fin {n} := {lvec(d['B'][1:], str)}",
+        return [*_symmetric_defs(n, d["A"], d["x"]), f"def o : Fin {n} := {lidx(d['B'][0])}",
+                f"def r : Fin {m} → Fin {n} := {lvec(d['B'][1:], lidx)}",
                 f"def L : {mtype(m, m, 'ℚ')} := {_lmat(d['L'])}", f"def dv : Fin {m} → ℚ := {lvec(d['dv'], lq)}"]
 
     @staticmethod
@@ -193,7 +193,7 @@ class QGamePotential(TypedSpec[PotD]):
 
     def lean_defs(self, d: PotD) -> list[str]:
         return [*_game_defs(d["s"], d["u"]),
-                f"def pot : {G}Profile {len(d['s'])} s → ℚ := {G}beliefOfList s {_llist(d['pot'])}",
+                *_cells_def("pot", len(d["s"]), d["pot"]),
                 _prof_def("p", d["p"])]
 
     @staticmethod
@@ -234,8 +234,8 @@ class QGameNoPotential(TypedSpec[NoPotD]):
     def lean_defs(self, d: NoPotD) -> list[str]:
         n = d["N"]
         return [*_game_defs(d["s"], d["u"]), _prof_def("p", d["p"]),
-                f"def i : Fin {n} := {d['i']}", f"def a : Fin (s i) := ⟨{d['a']}, by decide⟩",
-                f"def j : Fin {n} := {d['j']}", f"def b : Fin (s j) := ⟨{d['b']}, by decide⟩"]
+                f"def i : Fin {n} := {lidx(d['i'])}", f"def a : Fin (s i) := {lidx(d['a'])}",
+                f"def j : Fin {n} := {lidx(d['j'])}", f"def b : Fin (s j) := {lidx(d['b'])}"]
 
     @staticmethod
     def produce(s: list[int], u: QMat) -> Produced:
