@@ -52,6 +52,15 @@ def test_a_receipt_without_its_report_is_refused_everywhere(tmp_path: Path, monk
     assert r.returncode == 1 and "signed and bound" not in r.stdout, r.stdout
 
 
+def test_a_receipt_beside_a_changed_report_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = signed_run(tmp_path, monkeypatch)
+    rep = root / "rep"
+    assert runner.accept_receipt(rep, root) == []
+    with open(rep / "report.json", "a", encoding="utf-8") as f:
+        f.write("\n")
+    assert any("report" in x for x in runner.accept_receipt(rep, root))
+
+
 def test_the_kept_copy_of_a_receipt_has_no_report_and_says_so_by_name(tmp_path: Path,
                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
     """.custodiet/receipt.json is kept without its report. A caller that reads only the signed receipt asks for that

@@ -220,8 +220,8 @@ class Exit(Question):
 
 @dataclass(frozen=True)
 class Reuse(Question):
-    """Whether a whole step may take over an earlier verdict: "reuse", or "run <reason>". The fields are those of
-    `stepreuse.Facts`."""
+    """Whether a whole step may take over an earlier verdict: "reuse", or "run <reason>". The fields are the facts
+    that `stepreuse.look` establishes."""
     block: ClassVar[str] = "reuse"
     warm: bool = False
     listed: bool = False

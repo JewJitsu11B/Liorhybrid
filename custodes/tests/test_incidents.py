@@ -275,12 +275,12 @@ SABOTAGES = {   # name -> (file, original, sabotaged, a test that must fail on t
         '    return {"category": {c: cat.get(c, 0) for c in CATEGORIES if c != "E-RES"},',
         "test_report_groups_by_class_and_counts_every_incident"),
     "runner_logs_a_fail": (
-        "runner.py", '    return (o.status == "ERROR" or o.fault) and not o.summary.startswith("cancelled")',
-        '    return (o.status in ("ERROR", "FAIL") or o.fault) and not o.summary.startswith("cancelled")',
+        "runner.py", '    return (o.status == "ERROR" or o.fault or bool(o.undecided)) and not o.summary.startswith("cancelled")',
+        '    return (o.status in ("ERROR", "FAIL") or o.fault or bool(o.undecided)) and not o.summary.startswith("cancelled")',
         "test_fail_verdict_is_not_an_incident"),
     "runner_drops_timeouts": (
-        "runner.py", '        elif o.summary.startswith(TIMEOUT_REASON):\n',
-        '        elif o.summary.startswith(TIMEOUT_REASON):\n            continue\n',
+        "runner.py", '        elif said.startswith(TIMEOUT_REASON):\n',
+        '        elif said.startswith(TIMEOUT_REASON):\n            continue\n',
         "test_timeout_is_an_incident"),
 }
 

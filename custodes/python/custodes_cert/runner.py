@@ -241,6 +241,8 @@ class StepOutcome:
     waivers: list[dict[str, str]]
     fault: bool = False   # something went wrong although the status may not say so: a record-only step that could not
     #                       start is SKIP and not ERROR, and the incident log and the pass ledger still have to know
+    undecided: str = ""   # the end of `summary` if nobody could decide on the step; what stands before it is the
+    #                       step's own, and `fault` says whether that went wrong
 
 
 @dataclass
@@ -766,9 +768,10 @@ class _Ctx:
     def verdict(self, q: stepdecide.Step | stepdecide.G8Step) -> Status:
         return cast("Status", self.decider.ask([q])[0])
 
-    def told(self, summary: str) -> str:
-        """The summary of a step, with the reason if nobody could decide on it."""
-        return f"{summary}; {NO_DECISION}{self.decider.missing}" if self.decider.problem else summary
+    def undecided(self, status: str) -> str:
+        """The end of a step's summary if nobody could decide on it, else empty. Only ERROR and SKIP stand for no
+        answer: a step decided before the program failed beside it keeps its verdict and its summary."""
+        return f"; {NO_DECISION}{self.decider.missing}" if self.decider.problem and status in ("ERROR", "SKIP") else ""
 
     def emit(self, ev: Event) -> None:
         if self.on_event is not None:
@@ -871,10 +874,12 @@ def _not_started(ctx: _Ctx, step: Step, why: str, summary: str, elapsed: float =
     """The outcome of a step that is not known to have started; `why` is a word of stepdecide.Step.start. Record-only
     it is SKIP in every case, since ERROR would say that it ran; `fault` keeps what went wrong."""
     status = ctx.verdict(stepdecide.Step(step.kind == RECORD, why))
-    summary = ctx.told(summary)
+    undecided = ctx.undecided(status)
+    summary += undecided
     if why != "canceled":
         ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": elapsed})
-    return StepOutcome(step.id, status, round(elapsed, 3), None, summary, None, [], why not in ("no-tool", "canceled"))
+    return StepOutcome(step.id, status, round(elapsed, 3), None, summary, None, [], why not in ("no-tool", "canceled"),
+                       undecided)
 
 
 def _last_line(lines: Sequence[str]) -> str:
@@ -1009,7 +1014,7 @@ def _record_timings(outcomes: list[StepOutcome], release: bool, jobs: int, run_i
     pass or reject is recorded with rc 2, which keeps it out of the 5-run average. Never changes the result."""
     parts = (["release"] if release else []) + ([f"jobs={jobs}"] if jobs > 1 else [])
     for o in outcomes:
-        if o.status == "SKIP" and not o.fault:
+        if o.status == "SKIP" and not _process_error(o):
             continue
         timings.safe_record(timings.Run(f"step:{o.step}", ",".join(parts), o.elapsed_s,
                                         TIMING_RC.get(o.status, 2), note=f"run {run_id}"))
@@ -1032,8 +1037,14 @@ LEDGER_PREFIX = "runner:"   # pass-ledger step names of runner verdicts (G3 keep
 
 
 def _process_error(o: StepOutcome) -> bool:
-    """Something went wrong with the step, whatever its status says; a cancel is the user's choice."""
-    return (o.status == "ERROR" or o.fault) and not o.summary.startswith("cancelled")
+    """Something went wrong with the step or with the decision on it, whatever its status says; a cancel is the
+    user's choice."""
+    return (o.status == "ERROR" or o.fault or bool(o.undecided)) and not o.summary.startswith("cancelled")
+
+
+def _own_error(o: StepOutcome) -> bool:
+    """Something went wrong with the step itself. Without a decision its status says nothing about that."""
+    return _process_error(o) and (o.fault or not o.undecided)
 
 
 def _ledger_verdict(o: StepOutcome) -> str | None:
@@ -1111,10 +1122,11 @@ def _record_step_reuse(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> list[str]:
         if o is None:
             continue
         try:
-            if o.status in ("PASS", "REUSED") or (o.status == "ERROR" and o.summary.startswith("cancelled")):
+            if o.status in ("PASS", "REUSED") or ((o.status == "ERROR" or o.undecided)
+                                                  and o.summary.startswith("cancelled")):
                 stepreuse.release(mark)
             else:
-                notes.append("Step reuse, " + stepreuse.failed(mark, copy, "ERROR" if o.fault else o.status) + ".")
+                notes.append("Step reuse, " + stepreuse.failed(mark, copy, "ERROR" if _process_error(o) else o.status) + ".")
             if copy is None or copy.inputs is None or refused \
                     or treehash.tree_hash(ctx.root, ctx.tree_exclude) != ctx.tree_hash_start:
                 continue
@@ -1132,38 +1144,41 @@ def _capture_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> dict[str, 
     """A5 (v0.1.8.1 step 16): every process error of the run into the incident log, as a draft: a step that
     timed out, was killed, could not start or ended ERROR otherwise, and a failed build (once), a record-only step that
     is SKIP for such a reason included. A FAIL is a verdict, not an incident, and a cancel is the user's choice: neither
-    is recorded. Never raises, never changes the result. Returns the ids recorded, by step."""
+    is recorded. If the program that decides failed during the run, that is one more incident, once, and hides none of
+    the others. Never raises, never changes the result. Returns the ids recorded, by step, that one under ""."""
     phase = "release" if ctx.cfg.release else "gate"
     ids: dict[str, str] = {}
-    build_seen = undecided = False
+    build_seen = False
     for o in outcomes:
-        if not _process_error(o):
+        if not _own_error(o):
             continue
-        rc = o.exit_code
+        rc, said = o.exit_code, o.summary.removesuffix(o.undecided)
         category: str | None = None
-        if o.summary.startswith(BUILD_FAILED):
+        if said.startswith(BUILD_FAILED):
             if build_seen:
                 continue
             build_seen = True
-            what, kind = f"build failed before any step ran: {o.summary[len(BUILD_FAILED):]}", "build"
-        elif NO_DECISION in o.summary:          # one program for the whole run: once is enough
-            if undecided:
-                continue
-            undecided = True
-            what, kind = f"step {o.step} and those after it have {o.summary[o.summary.index(NO_DECISION):]}", phase
-        elif o.summary.startswith(TIMEOUT_REASON):
-            what, kind, category = f"step {o.step} TIMEOUT: {o.summary}", phase, "E-RES"
+            what, kind = f"build failed before any step ran: {said[len(BUILD_FAILED):]}", "build"
+        elif said.startswith(TIMEOUT_REASON):
+            what, kind, category = f"step {o.step} TIMEOUT: {said}", phase, "E-RES"
         elif rc is not None and (rc < 0 or rc >= 128):
             sig = -rc if rc < 0 else rc - 128
             what, kind, category = f"step {o.step} killed by signal {sig} (exit code {rc})", phase, "E-RES"
-        elif o.summary.startswith("cannot start"):
-            what, kind, category = f"step {o.step} did not start: {o.summary}", phase, "E-LAUNCH"
+        elif said.startswith("cannot start"):
+            what, kind, category = f"step {o.step} did not start: {said}", phase, "E-LAUNCH"
         else:
-            what, kind = f"step {o.step} ERROR: {o.summary}", phase
+            what, kind = f"step {o.step} ERROR: {said}", phase
         got = incidents.capture(source="runner", phase=kind, what=what[:600], category=category, step=o.step,
                                 run_id=ctx.run_id, exit_code=rc, refs=[f"run {ctx.run_id}"])
         if got is not None:
             ids[o.step] = got
+    if ctx.decider.problem:
+        first = next((o.step for o in outcomes if o.undecided), None)   # None: only the exit code had no decision
+        got = incidents.capture(source="runner", phase=phase, step=first, run_id=ctx.run_id, refs=[f"run {ctx.run_id}"],
+                                what=f"{f'step {first} and those after it have' if first else 'the exit code has'} "
+                                     f"{NO_DECISION}{ctx.decider.missing}"[:600])
+        if got is not None:
+            ids[""] = got
     return ids
 
 
@@ -1196,14 +1211,14 @@ def _sync_incidents(root: Path) -> str | None:
 
 def _settle_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome], recorded: Mapping[str, str]) -> str | None:
     """Hook B and the run's incident line: every open or fixed incident of a step that PASSED in this run is
-    verified ("run <run_id> step <step> PASS"), every verified one of a step that ended ERROR again is reopened
-    (incidents.settle), then the status line. Not called for planted-fault runs (cfg.incidents False). Never
-    raises. `recorded` maps a step to the incident recorded for it in this run."""
+    verified ("run <run_id> step <step> PASS"), every verified one of a step that went wrong again is reopened
+    (incidents.settle; not for a step that only lacks a decision), then the status line. Not called for planted-fault
+    runs (cfg.incidents False). Never raises. `recorded` maps a step to the incident recorded for it in this run."""
     if incidents.disabled():
         return None
     passed = [o.step for o in outcomes if o.status == "PASS"]
     errored: dict[str, str | None] = {o.step: recorded.get(o.step) for o in outcomes
-                                      if _process_error(o)}
+                                      if _own_error(o)}
     verified, reopened = incidents.settle(source="runner", run_id=ctx.run_id, passed=passed, errored=errored)
     try:
         lines, _ = incidents.read_lines()
@@ -1248,7 +1263,6 @@ def _reuse_step(ctx: _Ctx, step: Step, copy: stepreuse.Prepared, result_path: Pa
         result_path.write_bytes(stepreuse.with_source(a.result, a.source))
         c = _certify(ctx, step, result_path, log, reused=True)
         cert = c.path
-        why = ctx.told(c.why or "G8 accepted the restored certificate only with waivers")
         accepted = ctx.decider.ask([stepdecide.Restored(c.named, c.facts)])[0] == "accept"
         # unchanged so far: at the end of the run _settle_reuse asks again, with the inputs taken once more
         if ctx.decider.ask([stepdecide.Final(a.decision, accepted, True)])[0] == "REUSED":
@@ -1257,6 +1271,9 @@ def _reuse_step(ctx: _Ctx, step: Step, copy: stepreuse.Prepared, result_path: Pa
             elapsed = time.monotonic() - t0
             ctx.emit({"kind": "end", "step": step.id, "status": "REUSED", "text": summary, "elapsed_s": elapsed})
             return StepOutcome(step.id, "REUSED", round(elapsed, 3), None, summary, cert, [])
+        why = c.why or ("the restored certificate was not judged" if ctx.decider.problem else
+                        "G8 accepted the restored certificate only with waivers")
+        why += ctx.undecided("ERROR")
         for f in (result_path, *([cert, sign.sig_path(cert)] if cert is not None else [])):
             f.unlink(missing_ok=True)           # nothing of the refused reuse may pass for the run that follows
     line = f"RUN {step.id}: {why}"
@@ -1285,9 +1302,10 @@ def _settle_reuse(ctx: _Ctx, outcomes: dict[str, StepOutcome]) -> None:
         if step.kind == RECORD:
             status = ctx.verdict(stepdecide.Step(True, "crashed"))
         ctx.late.add(sid)
-        o.status, o.fault = status, True
-        o.summary = ctx.told("inputs changed during the run after the verdict was reused: " + ", ".join(diff[:6])
-                             if diff else "the verdict was reused")
+        o.status, o.undecided = status, ctx.undecided(status)
+        o.fault = bool(diff) or not o.undecided
+        o.summary = ("inputs changed during the run after the verdict was reused: " + ", ".join(diff[:6])
+                     if diff else "the verdict was reused") + o.undecided
         if o.toolcert is not None:
             sign.sig_path(o.toolcert).unlink(missing_ok=True)
             o.toolcert.unlink(missing_ok=True)
@@ -1344,10 +1362,14 @@ def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
                    c.why if ex.exit_code == 0 else f"{summary}; {c.why}")
     elif status == "WAIVED":
         summary = f"{summary}; {len(c.waivers)} G8 violation(s) waived, not passed"
-    summary = ctx.told(summary)
+    undecided = ctx.undecided(status)
+    summary += undecided
+    # without a decision the status does not say that the program of the step broke; for the records only
+    fault = bool(undecided) and (ex.problem is not None or ex.exit_code not in (0, 1))
     elapsed = time.monotonic() - t0
     ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": elapsed})
-    return StepOutcome(step.id, status, round(elapsed, 3), ex.exit_code, summary, c.path, c.waivers)
+    return StepOutcome(step.id, status, round(elapsed, 3), ex.exit_code, summary, c.path, c.waivers, fault,
+                       undecided)
 
 
 def _run_g8_step(ctx: _Ctx, step: Step) -> StepOutcome:
@@ -1356,11 +1378,12 @@ def _run_g8_step(ctx: _Ctx, step: Step) -> StepOutcome:
     canceled = ctx.cancel.is_set()
     if canceled or not certs:
         status = ctx.verdict(stepdecide.G8Step(canceled))
-        summary = ctx.told("cancelled before it started" if canceled else
-                           "no tool run certificates in this run (select a tool step); not tested, not passed")
+        undecided = ctx.undecided(status)
+        summary = ("cancelled before it started" if canceled else
+                   "no tool run certificates in this run (select a tool step); not tested, not passed") + undecided
         if not canceled:
             ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": 0.0})
-        return StepOutcome(step.id, status, 0.0, None, summary, None, [])
+        return StepOutcome(step.id, status, 0.0, None, summary, None, [], undecided=undecided)
     t0 = time.monotonic()
     ctx.emit({"kind": "start", "step": step.id, "text": step.title})
     bad: list[str] = []                      # for the summary
@@ -1377,12 +1400,13 @@ def _run_g8_step(ctx: _Ctx, step: Step) -> StepOutcome:
                 bad.append(c.name)
                 code = ex.exit_code if ex.problem is None else None
     status = ctx.verdict(stepdecide.G8Step(False, runs))
-    summary = ctx.told(
-        f"G8 refused {len(bad)} of {len(certs)} certificate(s): {', '.join(bad)}" if bad
-        else f"G8 accepted {len(certs)} certificate(s)" + (f", {len(waivers)} waiver(s)" if waivers else ""))
+    undecided = ctx.undecided(status)
+    summary = (f"G8 refused {len(bad)} of {len(certs)} certificate(s): {', '.join(bad)}" if bad
+               else f"G8 accepted {len(certs)} certificate(s)" + (f", {len(waivers)} waiver(s)" if waivers else "")
+               ) + undecided
     elapsed = time.monotonic() - t0
     ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": elapsed})
-    return StepOutcome(step.id, status, round(elapsed, 3), code, summary, None, waivers)
+    return StepOutcome(step.id, status, round(elapsed, 3), code, summary, None, waivers, undecided=undecided)
 
 
 def _prepare_report_dir(d: Path) -> None:
@@ -2296,9 +2320,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 next((x.strip() for x in str(e).splitlines()[1:] if x.strip()), str(e))
             incidents.capture(source="runner preflight", phase="release" if a.release else "gate",
                               what=f"preflight refused the run: {first}"[:600])
+        elif isinstance(e, NoDecisions):          # such a failed build was an incident when a step's own build found it
+            incidents.capture(source="runner", phase="build", what=str(e)[:600])
         return 2
     for o in rep.outcomes:
-        if o.status in ("FAIL", "ERROR") or o.fault:
+        if o.status in ("FAIL", "ERROR") or _process_error(o):
             print(f"\n--- {o.step}: {o.status}, last lines (full log: logs/{o.step}.log)")
             log = rep.report_md.parent / "logs" / f"{o.step}.log"
             tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:] if log.is_file() else []
