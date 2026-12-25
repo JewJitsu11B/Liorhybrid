@@ -297,12 +297,13 @@ def _emitted(rec: Doc, cert: Doc) -> tuple[list[str], str]:
     return ([] if res == rec.get("result") else [f"the result is not {res}"]), SAME
 
 
-def examine(path: Path) -> tuple[list[str], str]:
-    """(problems, emitter state) of a stored verdict record and the certificate it names, read again from both files.
+def examine(path: Path, files: tuple[bytes, bytes] | None = None) -> tuple[list[str], str]:
+    """(problems, emitter state) of a stored verdict record and the certificate it names, read again from both files,
+    or of the given bytes of both, so that a finding kept for later is about those bytes and no others.
     `check` and `missing` both decide by this. The state is SAME, OTHER or NONE, and "" for a record with problems.
     Never raises, for the reason module_problems gives."""
     try:
-        problems, state = _examine(path)
+        problems, state = _examine(path, files)
         return problems, "" if problems else state
     except (TypeError, ValueError, KeyError, AttributeError, RecursionError) as e:
         return [f"malformed: {type(e).__name__}: {e}"], ""
@@ -313,9 +314,9 @@ def check_verdict(path: Path) -> list[str]:
     return examine(path)[0]
 
 
-def _examine(path: Path) -> tuple[list[str], str]:
+def _examine(path: Path, files: tuple[bytes, bytes] | None) -> tuple[list[str], str]:
     try:
-        rec: Any = lemmacert.parsed(path.read_text(encoding="utf-8"))
+        rec: Any = lemmacert.parsed(files[0].decode("utf-8") if files else path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         return [f"unreadable: {type(e).__name__}: {e}"], ""
     out, state = _verdict_problems(rec), ""
@@ -326,7 +327,7 @@ def _examine(path: Path) -> tuple[list[str], str]:
     sha = str(rec.get("certificate_sha256"))
     cp = path.parent.parent / "certificates" / f"{sha}.json"
     try:
-        c = schema.checked(lemmacert.parsed(cp.read_text(encoding="utf-8")))
+        c = schema.checked(lemmacert.parsed(files[1].decode("utf-8") if files else cp.read_text(encoding="utf-8")))
         if c["sha256"] != sha:
             out.append(f"the certificate {cp.name} holds another certificate")
         if c["spec_id"] != rec.get("spec_id"):
@@ -1162,15 +1163,16 @@ def _verdict_holds(p: Path, seen: Seen) -> tuple[str, str] | None:
     try:
         data = p.read_bytes()
         rec: object = json.loads(data)
-        sha = str(rec.get("certificate_sha256")) if schema.is_obj(rec) else ""
-        cert = (p.parent.parent / "certificates" / f"{sha}.json").read_bytes()
+        if not schema.is_obj(rec):
+            return None
+        cert = (p.parent.parent / "certificates" / f"{rec.get('certificate_sha256')}.json").read_bytes()
+        k = (p, data, cert)
+        if k not in seen.verdicts:
+            problems, state = examine(p, (data, cert))
+            seen.verdicts[k] = None if problems else (state, str(rec["lean_sha256"]))
+        return seen.verdicts[k]
     except (OSError, ValueError, RecursionError):
         return None                 # `examine` finds a problem in each of these cases
-    k = (p, data, cert)
-    if k not in seen.verdicts:
-        problems, state = examine(p)
-        seen.verdicts[k] = None if problems or not schema.is_obj(rec) else (state, str(rec["lean_sha256"]))
-    return seen.verdicts[k]
 
 
 def _known(store: Path | None, tops: Iterable[Path], seen: Seen) -> _Known:
