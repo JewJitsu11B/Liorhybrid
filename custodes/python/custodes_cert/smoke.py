@@ -71,7 +71,7 @@ R_SMOKE = "preflight: smoke receipt refused"
 CHEAP_LIMIT_S = 600          # a step estimated at or under this is cheap: it runs before any longer one
 MUTATION_GLOB = "gates.g8_scope.x_match__mutmut_*"   # equals tools/mutmut_step.py PLANT_GLOB (tests check)
 BUDGET_S = 15 * 60           # the lane's wall-time promise
-DEFAULT_JOBS = 5             # 5 slots; at most 12 threads together (THREADS)
+DEFAULT_JOBS = 7             # 7 slots, one more than the suite has parts; at most 12 threads together (THREADS)
 THREADS = 12                 # what the slots and the reduced mutation run beside them may use at the same moment
 DECIDING = "decide"
 # cheap forms that change what a step runs, through its environment: tests/test_g3_wrapper_regression.py replays the
@@ -89,7 +89,7 @@ FAIL_FAST = "FAIL-FAST: "     # the run line that names the step that stopped it
 RUNNER_STEPS: tuple[str, ...] = (
     "g0", "g1", "g2", "g4", "g5", "g6", "g7", "mypy", "pyright", "z3", "arb_enclosures", "arb_mediation_exact",
     "cadabra_tensors", "sage_homology", "imaging", "clippy", "beartype_part1", "beartype_part2", "beartype_part3",
-    "beartype_part4", "beartype", "pytest_scripts", "g8")
+    "beartype_part4", "beartype_part5", "beartype_part6", "beartype", "pytest_scripts", "g8")
 # the preflight runs by itself, in process, first, whenever a heavy step is selected
 AUTO_STEPS: tuple[str, ...] = ("preflight",)
 # reduced forms, run by the lane beside the runner: id -> what runs

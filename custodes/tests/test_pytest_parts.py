@@ -22,7 +22,7 @@ from custodes_cert import runner, smoke  # noqa: E402
 sys.path.insert(0, str(REPO))
 from tools import sabotage_tmp as sbt  # noqa: E402
 
-PARTS = 4        # the number of steps beartype_partK
+PARTS = 6        # the number of steps beartype_partK
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
 
@@ -46,7 +46,7 @@ def test_partition_covers_the_suite_once_and_balances() -> None:
     pp = load(REPO / "tools" / "pytest_parts.py", "pytest_parts_for_tests")
     parts = pp.partition(PARTS)
     suite = sorted(f"tests/{p.name}" for p in (REPO / "tests").glob("test_*.py"))      # read here, not by the tool
-    assert len(parts) == PARTS == 4 and all(parts) and not_once(parts, suite) == []
+    assert len(parts) == PARTS == 6 and all(parts) and not_once(parts, suite) == []
     gone = parts[1][0]      # one file left out, or run by two parts
     assert not_once([parts[0], parts[1][1:], *parts[2:]], suite) == [gone] == not_once([[*parts[0], gone], *parts[1:]], suite)
     assert not_once(parts, suite[1:]) == suite[:1]
@@ -76,7 +76,7 @@ def test_merge_refuses_a_part_that_ran_other_files(tmp_path: Path) -> None:
     parts = pp.partition(PARTS)
     write_parts(tmp_path, parts)
     cmd, summary, rc, _, cmds = bt.merge_parts(tmp_path, PARTS)
-    assert summary == "40 passed, 0 failed, 4 skipped, 0 errors" and rc == 0 and len(cmds) == PARTS
+    assert summary == "60 passed, 0 failed, 6 skipped, 0 errors" and rc == 0 and len(cmds) == PARTS
     assert cmd[cmd.index("pytest") + 1:] == [*bt.SUITE_ARGS, "-q"]   # pytest_verdict's suite check holds
     short = [parts[0][1:], *parts[1:]]   # part 1 skipped a file: the parts are not the suite
     write_parts(tmp_path, short)
@@ -108,7 +108,7 @@ def test_registry_runs_the_parts_then_merges(capsys: pytest.CaptureFixture[str])
     for k, name in enumerate(steps, 1):
         st = by[name]
         assert st.command[2:6] == ["--part", f"{k}/{PARTS}", "--part-out", f"{{results}}/{name}.json"]
-        assert f"part {k} of {PARTS}" in st.title and f"part {k} of {PARTS} " in st.description and "the four parts" in st.description
+        assert f"part {k} of {PARTS}" in st.title and f"part {k} of {PARTS} " in st.description and "the six parts" in st.description
         assert not st.exclusive and not st.is_tool_step
     assert by["beartype"].command[-2:] == ["--parts", str(PARTS)]
     assert load(REPO / "tools" / "pytest_parts.py", "pytest_parts_for_tests").PARTS == PARTS
@@ -134,9 +134,9 @@ def test_the_merge_reads_as_many_parts_as_there_are(monkeypatch: pytest.MonkeyPa
 
 
 def test_the_parts_declare_the_same_time_and_space() -> None:
-    """The lane plans with these numbers. A new measurement changes them here and in all four steps."""
+    """The lane plans with these numbers. A new measurement changes them here and in all six steps."""
     parts = [s for s in runner.load_registry(REPO).steps if s.id.startswith("beartype_part")]
-    assert [(s.est_s, s.timeout_s, s.disk_gb) for s in parts] == [(510, 1620, 3)] * PARTS
+    assert [(s.est_s, s.timeout_s, s.disk_gb) for s in parts] == [(460, 1620, 3)] * PARTS
 
 
 def threads_at_once(steps: Sequence[runner.Step], jobs: int) -> int:
@@ -148,9 +148,9 @@ def threads_at_once(steps: Sequence[runner.Step], jobs: int) -> int:
 def test_the_slots_of_the_lane_use_at_most_twelve_threads() -> None:
     steps = [s for s in runner.load_registry(REPO).steps if s.id in smoke.RUNNER_STEPS]
     assert smoke.DEFAULT_JOBS == PARTS + 1      # one slot is left for the other steps while the parts run
-    assert smoke.THREADS == runner.MAX_JOBS == 12 and threads_at_once(steps, smoke.DEFAULT_JOBS) == 7
+    assert smoke.THREADS == runner.MAX_JOBS == 12 and threads_at_once(steps, smoke.DEFAULT_JOBS) == 10
     greedy = [dataclasses.replace(s, threads=8) if s.id == "g0" else s for s in steps]
-    assert threads_at_once(greedy, smoke.DEFAULT_JOBS) == 14 > smoke.THREADS
+    assert threads_at_once(greedy, smoke.DEFAULT_JOBS) == 17 > smoke.THREADS
 
 
 def test_the_suite_tests_this_checkout_whatever_file_comes_first(tmp_path: Path) -> None:
