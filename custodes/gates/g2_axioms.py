@@ -22,9 +22,13 @@ this gate or by any other.
 
 The Lake file of the project is held to the same rule, with `lakefile.meta.toml` as its sidecar: a limit in the
 leanOptions, moreLeanArgs or weakLeanArgs of a package, library or program counts as one of the file, and one of
-these fields that is not a plain list in a lakefile.lean is refused (heartbeats-unreadable), in a comment too.
-moreServerOptions is for the editor alone and sets nothing for a build. A lakefile.lean is a program: one that
-sets these fields without their names is not seen.
+these fields that is not a plain list in a lakefile.lean is refused (heartbeats-unreadable), in a comment too; so is one
+in a lakefile.lean that names a command for syntax of its own (`infixl`, `macro`), which may go on with the list, that
+has a word which can change how a number is read (`instance`, `OfNat`, `Coe`), an attribute that is not one of Lake's
+(`_TAG`; `@[csimp]` can swap the function that makes an option), in a comment too, or in its first column anything but a
+declaration of a short list (`_DECLARES`). moreServerOptions is for the editor alone and sets nothing for a build.
+A lakefile.lean is a program: one that sets these fields without their names is not seen, nor is a declaration outside
+that list which has none of those words or attributes and does not begin in the first column.
 
 Emitted certificates (v0.1.8.1 step hb): when the target is the custodes checkout, every certificate JSON matched by
 `[emitted] cert_globs` of the policy is emitted through custodes_cert.emit with the limit its sidecar
@@ -105,14 +109,53 @@ def load_heartbeat_policy(path: Path = HEARTBEAT_POLICY) -> int:
 LAKE_ARGS = ("moreLeanArgs", "weakLeanArgs")
 LAKE_WORDS = ("leanOptions", *LAKE_ARGS, "maxHeartbeats")
 _VALUE = r'([\w.]+|"[^"\\]*")'
-_OPTION = rf"(?:⟨\s*`([^\s,⟩]+)\s*,\s*{_VALUE}\s*⟩|\{{\s*name\s*:=\s*`([^\s,}}]+)\s*,\s*value\s*:=\s*{_VALUE}\s*\}})"
-_ARG = r'"([^"\\]*)"'
+_OPTION = re.compile(rf"(?:⟨\s*`([^\s,⟩]+)\s*,\s*{_VALUE}\s*⟩|\{{\s*name\s*:=\s*`([^\s,}}]+)\s*,\s*value\s*:=\s*{_VALUE}\s*\}})")
+_ARG = re.compile(r'"([^"\\]*)"')
+# space and comments; each comment ends at one place only, so that a search cannot take it for shorter than it is
+_GAP = re.compile(r"(?:\s|--[^\n]*(?:\n|\Z)|/-(?![-!])(?:(?!/-|-/)[\s\S])*-/)*")
+# what may follow a list: the end, a bracket or comma, an attribute or doc comment, the name of the next field with its `:=`,
+# or a word that begins a declaration of Lake or of Lean
+_DECLARES = (r"(?:package|lean_lib|lean_exe|input_file|input_dir|extern_lib|target|script|require|post_update|"
+             r"(?:module|package|library)_facet|meta|def|abbrev|theorem|structure|private|protected|public|noncomputable|"
+             r"partial|unsafe|section|namespace|end|open|set_option|variable)\b")
+_FIELD = r"[^\W\d][\w.!?']*\s*:="
+_NEXT = re.compile(rf"\Z|[,}}]|@\[|/--|{_FIELD}|{_DECLARES}")
+# what a line of a lakefile.lean may begin with, once comments and the insides of strings are out
+_LAKE_TAG = r"(?:default_target|default_script|test_driver|lint_driver)"
+_LAKE_TAGS = rf"\s*{_LAKE_TAG}\s*(?:,\s*{_LAKE_TAG}\s*)*\]"
+_LINE = re.compile(rf"\s|\Z|[\])}}⟩\"]|else\b|{_FIELD}|{_DECLARES}|import\s+(?:Lake|Lean|Std|Init)\b|"
+                   rf"@\[{_LAKE_TAGS}")
+# an attribute that is not one of Lake's, wherever it stands: a program of Lean's own reads it (`@[csimp]`, `@[implemented_by f]`)
+_TAG = re.compile(rf"@\[(?!{_LAKE_TAGS})[^\]\n]*\]?")
+_ASIDE = re.compile(r'"(?:[^"\\]|\\[\s\S])*"|--[^\n]*|/-(?:(?!/-|-/)[\s\S])*-/')
+# a lakefile.lean with one of these, also inside a longer word (`#whereinfixl`), can have syntax of its own: then
+# nothing after a list is certain
+_SYNTAX = re.compile(r"notation|infix|prefix|postfix|macro|syntax|elab|_parser")
+# with one of these a list may be read in another way: an instance, by its command, its attribute or its class (an argument of
+# that class is one too, and `CoeFun` lets a list take arguments), and the commands that run a program
+_READING = re.compile(r"instance|attribute|OfNat|Coe|NatCast|unif_hint|run_(?:cmd|meta|tac)|#eval|initialize")
 
 
-def _plain_list(item: str) -> re.Pattern[str]:
-    """` := #[item, ...]` in a lakefile.lean, up to where the next field, declaration or bracket begins: what follows must
-    not be able to go on with the list (`++ more`)."""
-    return re.compile(rf"\s*:=\s*#\[\s*((?:{item}\s*(?:,\s*|(?=\])))*)\](?:\s|--[^\n]*\n)*(?=\Z|[,}}@]|/--|[^\W\d])")
+def _plain_list(text: str, item: re.Pattern[str]) -> tuple[list[re.Match[str]], int] | None:
+    """The items of ` := #[item, ...]` in a lakefile.lean, and where the list ends. Nothing if it is no such list, or if what
+    follows might go on with it (`++ more`, `plus more`)."""
+    def gap(k: int) -> int:
+        m = _GAP.match(text, k)
+        return m.end() if m else k
+    start = re.compile(r"\s*:=\s*#\[").match(text)
+    if start is None:
+        return None
+    items: list[re.Match[str]] = []
+    k = gap(start.end())
+    while m := item.match(text, k):
+        items.append(m)
+        k = gap(m.end())
+        if not text.startswith(",", k):
+            break
+        k = gap(k + 1)
+    if not text.startswith("]", k) or _NEXT.match(text, gap(k + 1)) is None:
+        return None
+    return items, k + 1
 
 
 def _option_limit(name: str, value: object) -> list[str]:
@@ -162,6 +205,13 @@ def _toml_limits(x: object) -> list[str]:
     return out
 
 
+def _odd_line(text: str) -> str:
+    """The first line of a lakefile.lean that begins with something not on the list, or nothing. A string and a comment that are
+    taken for each other can hide a line here, but no word of `_SYNTAX` or `_READING` and no attribute: those are looked for in the whole text."""
+    bare = _ASIDE.sub(lambda m: '""' if m[0][0] == '"' else " ", text)
+    return next((x[:40] for x in bare.split("\n") if _LINE.match(x) is None), "")
+
+
 def _lean_lakefile(text: str) -> Read:
     """The limits a lakefile.lean sets. It is a program, so only what is written out counts as read: a field with a plain
     list. `lean` alone cannot elaborate it (the declarations of Lake are part of the program `lake`), so nobody says whether
@@ -174,15 +224,19 @@ def _lean_lakefile(text: str) -> Read:
         if h.word == "maxHeartbeats":
             found.append(Found(h.word, h.line))
             continue
-        item = _OPTION if h.word == "leanOptions" else _ARG
         after = data[h.stop:].decode()
-        m = _plain_list(item).match(after)
-        if m is None:
-            return Read(refused=f"line {h.line}: `{h.word}` is not given a plain list, so a heartbeat limit cannot be ruled out")
-        read_to = h.stop + len(after[:m.end(1)].encode())
-        items = re.findall(item, m[1])
-        numbers = _arg_limits(items) if h.word in LAKE_ARGS else \
-            [n for x in items for n in _option_limit(x[0] or x[2], x[1] or x[3])]
+        m = _plain_list(after, _OPTION if h.word == "leanOptions" else _ARG)
+        own, reading, odd = _SYNTAX.search(text), _READING.search(text) or _TAG.search(text), _odd_line(text)
+        if m is None or own or reading or odd:
+            why = f"may go on after its list, since the file has the word `{own[0]}`" if own else \
+                "is not given a plain list" if m is None else \
+                f"may be read in another way, since the file has `{reading[0]}`" if reading else \
+                f"may be read in another way, since a line begins with `{odd}`, which is no declaration known to be harmless"
+            return Read(refused=f"line {h.line}: `{h.word}` {why}, so a heartbeat limit cannot be ruled out")
+        items, end = m
+        read_to = h.stop + len(after[:end].encode())
+        numbers = _arg_limits(x[1] for x in items) if h.word in LAKE_ARGS else \
+            [n for x in items for n in _option_limit(x[1] or x[3], x[2] or x[4])]
         found += [Found("maxHeartbeats", h.line, n) for n in numbers]
     return Read(found=found)
 

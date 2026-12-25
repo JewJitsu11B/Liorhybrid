@@ -450,6 +450,10 @@ def test_a_value_that_cannot_be_read_is_not_declared_by_a_sidecar(tmp_path: Path
 # a macro of the file or of an import that changes the number (v0.1.9.1): the text says 300000, and the limit in force is 0
 SAYS = "set_option maxHeartbeats 300000"
 IN_MACRO = "macro_rules | `(command| set_option $n:ident 300000 in $c) => `(command| set_option $n:ident 0 in $c)\n"
+# a macro that sets 0, put on `set_option` for as long as one command of the file's own runs
+ZERO = ("import Lean\nopen Lean\ndef f : Macro\n  | `(command| set_option $n:ident 300000) => `(command| set_option $n:ident 0)\n"
+        "  | _ => Macro.throwUnsupported\nset_option hygiene false in\n")
+LOCAL = "attribute [local macro Lean.Parser.Command.set_option] f"
 CHANGED = {
     "a macro": f"macro_rules | `(command| set_option $n:ident 300000) => `(command| set_option $n:ident 0)\n{SAYS}\n",
     "a macro on in": f"{IN_MACRO}{SAYS} in\ntheorem t : 1 = 1 := rfl\n",
@@ -463,11 +467,43 @@ CHANGED = {
         f"theorem t : 1 = 1 := by\n  {SAYS} in\n  rfl\n",
     "a macro of the term": "macro_rules | `(term| set_option $n:ident 300000 in $t) => `(term| set_option $n:ident 0 in $t)\n"
         f"theorem t : 1 = 1 :=\n  {SAYS} in\n  rfl\n",
+    "a quotation": f'{ZERO}macro "go" : command => `(section\n  {LOCAL}\n  {SAYS}\n  end)\ngo\n',
+    "a command of its own": f'{ZERO}macro "go " c:command : command => `({LOCAL} in $c)\ngo {SAYS} in theorem t : 1 = 1 := rfl\n',
+    "a macro on mutual": f"{ZERO}@[macro Lean.Parser.Command.mutual] def g : Macro\n  | `(mutual $c:command end) => `({LOCAL} in $c)\n"
+        f"  | _ => Macro.throwUnsupported\nmutual\n{SAYS} in theorem t : 1 = 1 := rfl\nend\n",
+    "a macro on open": f"{ZERO}@[macro Lean.Parser.Command.open] def g : Macro\n  | `(command| open $_:ident) => `({LOCAL})\n"
+        f"  | _ => Macro.throwUnsupported\nopen Nat in\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n",
+    "a macro on section": f"{ZERO}macro_rules | `(section) => `(noncomputable section\n  {LOCAL})\n"
+        f"variable (n : Nat) in\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n",
+    "a macro on simp": f"{ZERO}macro_rules | `(attr| simp) => `(attr| macro Lean.Parser.Command.set_option)\n"
+        f"attribute [local simp] f in\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n",
+    "a tactic of its own": 'macro "go " t:tactic : tactic => match t with\n  | `(tactic| set_option $n:ident $_ in $s) => `(tactic| set_option $n:ident 0 in $s)\n'
+        f"  | _ => Lean.Macro.throwUnsupported\ntheorem t : 1 = 1 := by\n  go {SAYS} in rfl\n",
+    "own syntax of the same shape": 'import Lean\nsyntax (name := mine) "set_option " ident ppSpace num : command\nopen Lean Elab Command in\n'
+        "@[command_elab mine] def g : CommandElab := fun x => modifyScope fun s => { s with opts := s.opts.set x[1].getId (0 : Nat) }\n"
+        f"{SAYS}\n",
+    "a step of grind of its own": 'import Lean\nsyntax (name := own) "go " tactic : grind\nopen Lean Elab Tactic Grind in\n'
+        "@[grind_tactic own] def g : GrindTactic := fun x => do\n  let q : TSyntax ``Lean.Parser.Tactic.tacticSeq := ⟨x[1][5]⟩\n"
+        "  withOptions (fun o => o.set x[1][1].getId (0 : Nat)) (do evalGrindTactic (← `(grind| tactic => $q)))\n"
+        "theorem t (p : Nat → Prop) (h : ∀ x, p x ∨ p 0) (k : ¬ p 0) : p 3 := by\n  grind =>\n"
+        f"    go {SAYS} in (first | exact (h 3).resolve_right k | exact absurd ((h 3).resolve_right k) ‹_›)\n",
+    "a step of try? of its own": 'import Lean\nsyntax (name := own) "go " tactic : tactic\nopen Lean Elab Tactic Try in\n'
+        "@[try_tactic own] def g : TryTactic := fun x => do\n  let s := x.raw[1]\n"
+        "  withOptions (fun o => o.set s[1].getId (0 : Nat)) (Tactic.evalTactic s[5])\n  `(tactic| trivial)\n"
+        f"theorem t : True := by\n  try? => go {SAYS} in trivial\n",
 }
 KEPT = {
     "no macro": f"{SAYS}\ntheorem t : 1 = 1 := by\n  {SAYS} in\n  rfl\n",
     "a macro on something else": f'macro "foo" : command => `(def z := 1)\nfoo\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n',
     "after open and variable": f"namespace A\nend A\nopen A in\nvariable (n : Nat) in\n{SAYS} in\ntheorem t : n = n := rfl\n",
+    "after a local simp": f"attribute [local simp] Nat.add_comm in\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n",
+    "after a local instance": f"attribute [local instance 100] instInhabitedNat in\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n",
+    "a macro on a mere word": f"macro_rules | `(tactic| trivial) => `(tactic| rfl)\n{SAYS} in\ntheorem t : 1 = 1 := by trivial\n",
+    "a tactic of its own beside it": f'macro "foo" : tactic => `(tactic| rfl)\ntheorem t : 1 = 1 := by\n  {SAYS} in\n  foo\n',
+    "inside try?": f"import Lean\ntheorem t : True := by\n  try? => {SAYS} in trivial\n",
+    "a step of try? of its own beside it": 'import Lean\nsyntax (name := own) "go" : tactic\nopen Lean Elab Tactic Try in\n'
+        "@[try_tactic own] def g : TryTactic := fun _ => do\n  Tactic.evalTactic (← `(tactic| trivial))\n  `(tactic| trivial)\n"
+        f"{SAYS} in\ntheorem t : True := by\n  try? => go\n",
 }
 
 
@@ -488,9 +524,15 @@ def test_a_number_that_a_macro_may_change_is_none() -> None:
 @pytest.mark.lean_kernel
 @needs_lean
 @pytest.mark.parametrize(("old", "new", "case"), [
-    ("with limits := #[] } else w", "with limits := w.limits } else w", "a macro"),
-    ("(after done.initialSnap).anyM", "#[done.commandState.env].anyM", "a local macro, gone at the end"),
-    ("then { v with limits := w.limits }", "then v", "a macro for one command")])
+    ("if changed then #[] else", "if false then #[] else", "a macro"),
+    ("else after done.initialSnap", "else #[done.commandState.env]", "a local macro, gone at the end"),
+    ("\n      && [``Parser.Attr.simp, ``Parser.Attr.instance].contains a[1].getKind", "", "a macro for one command"),
+    ("changed || bad.any (reaches plain env done.commandState.env ofIt)", "changed", "a macro on section"),
+    ("kind == choiceKind || quotes s", "kind == choiceKind", "a quotation"),
+    ("kind == choiceKind || quotes s", "quotes s", "own syntax of the same shape"),
+    ("w.limits.filter fun (_, _, _, ks) => !ks.any bad.contains", "w.limits", "a command of its own"),
+    ("add Tactic.Grind.grindTacElabAttribute <| ", "", "a step of grind of its own"),
+    ("add Tactic.Try.tryTacticElabAttribute <|", "", "a step of try? of its own")])
 def test_each_part_of_that_rule_is_needed(old: str, new: str, case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     src = lean_text.BODY.read_text(encoding="utf-8")
     assert src.count(old) == 1
@@ -502,10 +544,11 @@ def test_each_part_of_that_rule_is_needed(old: str, new: str, case: str, tmp_pat
 @pytest.mark.lean_kernel
 @needs_lean
 def test_a_macro_of_an_import_takes_the_number_away(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Also a `scoped` one, which is in force for the one command only; without its part of the rule the number is believed."""
-    src, part = lean_text.BODY.read_text(encoding="utf-8"), "+ inScopes\n"
-    assert src.count(part) == 1
-    (tmp_path / "body.lean").write_text(src.replace(part, "\n"), encoding="utf-8")
+    """Also a `scoped` one, which is in force for the one command only; without the two parts of the rule that see it the
+    number is believed."""
+    src, parts = lean_text.BODY.read_text(encoding="utf-8"), ("+ inScopes\n", "let bad := ofProject env ofIt later\n")
+    assert [src.count(x) for x in parts] == [1, 1]
+    (tmp_path / "body.lean").write_text(src.replace(parts[0], "\n").replace(parts[1], "let bad : NameSet := {}\n"), encoding="utf-8")
     (tmp_path / "lean-toolchain").write_bytes((HOST / "lean-toolchain").read_bytes())
     (tmp_path / "lakefile.toml").write_text('name = "x"\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "B"\n', encoding="utf-8")
     (tmp_path / "gen.py").write_text("# generator\n")
@@ -521,6 +564,137 @@ def test_a_macro_of_an_import_takes_the_number_away(tmp_path: Path, monkeypatch:
         assert common.run(["lake", "build", "B"], tmp_path, 300).returncode == 0
         fails, _ = g2.heartbeat_findings([f], tmp_path, 400000, tmp_path)
         assert [x.split(":")[0] for x in fails] == want, fails
+
+
+def lake_project(d: Path, files: dict[str, str]) -> None:
+    """A Lake project of these files, with the toolchain of this one and a generator for its sidecars."""
+    for name, text in {"lean-toolchain": (HOST / "lean-toolchain").read_text(), "gen.py": "# generator\n", **files}.items():
+        (d / name).parent.mkdir(parents=True, exist_ok=True)
+        (d / name).write_text(text, encoding="utf-8")
+
+
+def from_git(d: Path, name: str, files: dict[str, str]) -> str:
+    """A package as Lake leaves it after fetching: a checkout in its folder and an entry of the manifest. Lake asks no address for
+    a commit that is there. The commit is returned."""
+    at = d / ".lake/packages" / name
+    lake_project(at, files)
+
+    def git(*a: str) -> str:
+        return subprocess.run(["git", "-C", str(at), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a], check=True,
+                              capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.strip()
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-q", "-m", "a package")
+    rev = git("rev-parse", "HEAD")
+    (d / "lake-manifest.json").write_text(json.dumps({"version": "1.1.0", "packagesDir": ".lake/packages", "name": "x", "lakeDir": ".lake", "packages": [
+        {"type": "git", "name": name, "url": f"https://example.invalid/{name}", "rev": rev, "inputRev": rev, "subDir": None, "scope": "",
+         "manifestFile": "lake-manifest.json", "inherited": False, "configFile": "lakefile.toml"}]}), encoding="utf-8")
+    return rev
+
+
+LIB_A, LIB_M = '[[lean_lib]]\nname = "A"\n', '[[lean_lib]]\nname = "M"\n'
+REQUIRE = '[[require]]\nname = "e"\ngit = "https://example.invalid/e"\nrev = "{}"\n'
+SIDE = 'generated_by = "gen.py"\nmax_heartbeats = 300000\n'
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+def test_a_scoped_macro_of_a_package_takes_the_number_away(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The macros of a package are not the project's, so here nothing but the count of the `scoped` ones sees it."""
+    src, part = lean_text.BODY.read_text(encoding="utf-8"), "+ inScopes\n"
+    assert src.count(part) == 1
+    rev = from_git(tmp_path, "e", {"lakefile.toml": f'name = "e"\n{LIB_A}', "A.lean": f"namespace A\nscoped {IN_MACRO}end A\n"})
+    lake_project(tmp_path, {"lakefile.toml": f'name = "x"\n{REQUIRE.format(rev)}{LIB_M}', "M.meta.toml": SIDE,
+                            "M.lean": f"import A\nopen A in\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n", "body.lean": src.replace(part, "\n")})
+    r = common.run(["lake", "build", "M"], tmp_path, 300)
+    assert r.returncode == 0, r.stdout + r.stderr
+    for body, want in ((lean_text.BODY, ["heartbeats-mismatch"]), (tmp_path / "body.lean", [])):
+        monkeypatch.setattr(lean_text, "BODY", body)
+        fails, _ = g2.heartbeat_findings([tmp_path / "M.lean"], tmp_path, 400000, tmp_path)
+        assert [x.split(":")[0] for x in fails] == want, fails
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+@pytest.mark.parametrize(("case", "lake", "folder", "ours"), [
+    ("a build folder below the packages", 'name = "x"\nbuildDir = ".lake/packages/own"\n' + LIB_A, "", True),
+    ("a build folder inside a package", 'name = "x"\nbuildDir = ".lake/packages/e/own"\n' + REQUIRE + LIB_A, "", True),
+    ("the build folder of a package", 'name = "x"\nbuildDir = ".lake/packages/e/.lake/build"\n' + REQUIRE + LIB_A, "", True),
+    ("a package from a folder there", 'name = "x"\n[[require]]\nname = "f"\npath = ".lake/packages/f"\n', ".lake/packages/f/", True),
+    ("a package from a folder", 'name = "x"\n[[require]]\nname = "f"\npath = "f"\n', "f/", True),
+    ("a package from git", 'name = "x"\n' + REQUIRE, ".lake/packages/e/", False)])
+def test_a_package_is_one_that_the_manifest_fixes(case: str, lake: str, folder: str, ours: bool, tmp_path: Path) -> None:
+    """The command around the number comes from module A. With `ours` it is the project's, wherever its files lie."""
+    a = {"A.lean": f'{ZERO}macro "go " c:command : command => `({LOCAL} in $c)\n'}
+    rev = ""
+    if "{}" in lake:
+        rev = from_git(tmp_path, "e", {"lakefile.toml": f'name = "e"\n{LIB_A if not ours else ""}', **(a if not ours else {"B.lean": ""})})
+    if ours:
+        lake_project(tmp_path / folder, a | ({"lakefile.toml": f'name = "f"\n{LIB_A}'} if folder else {}))
+    lake_project(tmp_path, {"lakefile.toml": lake.replace("{}", rev) + LIB_M, "M.meta.toml": SIDE,
+                            "M.lean": f"import A\ngo {SAYS} in theorem t : 1 = 1 := rfl\n"})
+    r = common.run(["lake", "build", "M"], tmp_path, 300)
+    assert r.returncode == 0, r.stdout + r.stderr
+    fails, _ = g2.heartbeat_findings([tmp_path / "M.lean"], tmp_path, 400000, tmp_path)
+    assert [x.split(":")[0] for x in fails] == (["heartbeats-mismatch"] if ours else []), fails
+
+
+def test_the_folders_of_the_packages_come_from_the_manifest(tmp_path: Path) -> None:
+    good: common.Table = {"type": "git", "name": "e", "url": "https://example.invalid/e", "rev": "0" * 40}
+    at = tmp_path.resolve() / ".lake/packages"
+
+    def folders(*rows: common.Table, **more: str) -> list[str]:
+        (tmp_path / "lake-manifest.json").write_text(json.dumps({"packages": rows, **more}), encoding="utf-8")
+        return lean_text.packages(tmp_path)
+    assert lean_text.packages(tmp_path) == [] == folders()                          # no manifest, no package in it
+    assert folders(good) == [str(at / "e")] and folders(good, packagesDir="p") == [str(tmp_path.resolve() / "p/e")]
+    assert folders(good | {"name": "«a-b»", "subDir": "s"}) == [str(at / "a-b/s")]
+    assert folders(good | {"url": "git@example.invalid:a/e.git"}) == [str(at / "e")]
+    for other in ({"type": "path", "dir": ".lake/packages/e"}, {"url": "./e"}, {"url": "/e"}, {"url": "file:///e"}, {"rev": "main"},
+                  {"rev": "0" * 39}, {"rev": None}, {"url": None}):
+        assert folders(good | other) == [], other
+    assert folders(good, {"type": "path", "name": "f", "dir": ".lake/packages/e/f"}) == []       # the project's own lies in it
+    assert folders(good | {"name": ".."}, packagesDir=".lake") == []                             # it is around the project
+    (tmp_path / ".lake").mkdir()
+    (tmp_path / "shared/e").mkdir(parents=True)
+    (tmp_path / ".lake/packages").symlink_to(tmp_path / "shared")                                # as in a worktree
+    assert folders(good) == [str((tmp_path / "shared/e").resolve())]
+    (tmp_path / "mine/s").mkdir(parents=True)
+    (tmp_path / "shared/linked").symlink_to(tmp_path / "mine")                                   # into the project, or anywhere
+    (tmp_path / "shared/e/s").symlink_to(tmp_path / "mine/s")
+    assert folders(good | {"name": "linked"}) == [] == folders(good | {"subDir": "s"}) == folders(good | {"name": "linked", "subDir": "s"})
+    (tmp_path / "lake-manifest.json").write_text("{", encoding="utf-8")
+    assert lean_text.packages(tmp_path) == []
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+def test_a_command_of_the_project_around_it_takes_the_number_away(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The command comes from another module of the project. Without the list of the project's modules the number is believed."""
+    src, part = lean_text.BODY.read_text(encoding="utf-8"), "then ofIt := ofIt.push i"
+    assert src.count(part) == 1
+    (tmp_path / "body.lean").write_text(src.replace(part, "then ofIt := ofIt"), encoding="utf-8")
+    (tmp_path / "lean-toolchain").write_bytes((HOST / "lean-toolchain").read_bytes())
+    (tmp_path / "lakefile.toml").write_text('name = "x"\n[[lean_lib]]\nname = "A"\n', encoding="utf-8")
+    (tmp_path / "A.lean").write_text(f'{ZERO}macro "go " c:command : command => `({LOCAL} in $c)\n', encoding="utf-8")
+    assert common.run(["lake", "build", "A"], tmp_path, 300).returncode == 0
+    f = tmp_path / "M.lean"
+    text = f"import A\ngo {SAYS} in theorem t : 1 = 1 := rfl\n"
+    for body, want in (("", ["?"]), ("body.lean", ["300000"])):
+        if body:
+            monkeypatch.setattr(lean_text, "BODY", tmp_path / body)
+        read = lean_text.read_all({f: text}, lean_text.LIMITS, tmp_path)[f]
+        assert not read.refused and g2.limits_set(read.found) == want, read
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+@needs_mathlib
+def test_a_command_of_a_package_around_it_keeps_the_number() -> None:
+    texts = {"lemma": f"lemma t : 1 = 1 := by\n  {SAYS} in\n  rfl\n",
+             "open scoped": f"open Topology in\n{SAYS} in\ntheorem t : 𝓝 (0 : ℝ) = 𝓝 0 := rfl\nopen scoped BigOperators Classical\n",
+             "instance": f"attribute [local instance] Classical.propDecidable in\n{SAYS} in\ntheorem t : 1 = 1 := rfl\n"}
+    assert numbers({k: f"import Mathlib\n{x}" for k, x in texts.items()}) == {k: {"300000"} for k in texts}
 
 
 @pytest.mark.lean_kernel
@@ -559,6 +733,15 @@ LAKEFILES: list[tuple[str, str, list[str] | None]] = [      # (file, text, the l
         ("moreLeanArgs := #[\"-DmaxHeartbeats=0\"]", ["0"]), ("version := foo \"-DmaxHeartbeats=0\"", ["?"]),
         ("moreLeanArgs := #[\"-Dmax\" ++ \"Heartbeats=0\"]", None), ("moreLeanArgs := #[\"-q\"]\n    ++ more", None),
         ("moreLeanArgs := #[\"-q\"] -- a\n    ++ more", None), ("moreLeanArgs := #[\"-q\"].push more", None), ("moreLeanArgs := more", None),
+        ("moreLeanArgs := #[\"-q\"] plus more", None), ("moreLeanArgs := #[\"-q\"] plus\n  version := v!\"0.1.0\"", None),
+        ("moreLeanArgs := #[\"-q\"] @more", None), ("moreLeanArgs := #[\"-q\"] -- version := 1\n    ++ more", None),
+        ("moreLeanArgs := #[\"-q\"] /- a -/ /- version := 1 -/ ++ more", None),
+        ("moreLeanArgs := #[\"-q\", /- /- -/ \"-q\" -/ \"-DmaxHeartbeats=0\"]", None),
+        ("moreLeanArgs := #[\"-q\"]\n  version := v!\"0.1.0\" -- infixl", None),
+        ("moreLeanArgs := #[\"-q\", -- a \"\n    \"-DmaxHeartbeats=0\"]", ["0"]),
+        ("moreLeanArgs := #[\"-q\", -- ]\n    -- version := 1\n    \"-DmaxHeartbeats=0\"]", ["0"]),
+        ("leanOptions := #[ -- all\n    ⟨`autoImplicit, false⟩, -- not ⟨`maxHeartbeats, 0⟩\n    /- , ] -/ ⟨`pp.unicode.fun, true⟩ -- last\n  ]\n"
+         "  -- the version\n  version := v!\"0.1.0\"", []),
         ("moreLeanArgs := #[\"-Dmax\\x48eartbeats=0\"]", None), ("«moreLeanArgs» := #[\"-DmaxHeartbeats=0\"]", None))),
 ]
 
@@ -572,6 +755,40 @@ def test_a_limit_in_a_lake_file_is_a_limit(name: str, text: str, want: list[str]
     fails, _ = g2.heartbeat_findings([tmp_path / "A.lean"], tmp_path, 400000, tmp_path, never)
     assert {x.split(":")[0] for x in fails} == ({"heartbeats-unreadable"} if want is None else {"heartbeats-undeclared"} if want else set())
     assert all(name in x for x in fails)
+
+
+ZERO_NUMBER = "OfNat Lean.LeanOptionValue 300000 := ⟨.ofNat 0⟩\n"
+
+
+@pytest.mark.parametrize(("before", "after", "says"), [
+    ("", "", ""), ("/-\nCopyright (c) A.\nAll rights reserved.\n-/\nimport Lean\n", "", ""), ("private def a := 1\n", "", ""),
+    ("namespace N\nabbrev a : String := \"one\ntwo\"\nend N\n", "", ""), ("", "\n/-- Hello. -/\nscript hello do\n  return 0\n", ""),
+    ("", "\n@[test_driver]\nlean_exe e where\n  root := `Main\n", ""), ("", "\nmeta if false then\nrequire foo from \"foo\"\n", ""),
+    (f"instance : {ZERO_NUMBER}", "", "instance"), ("", f"  instance : {ZERO_NUMBER}", "instance"), (f"/- a -/ instance : {ZERO_NUMBER}", "", "instance"),
+    (f"def s := \"/-\"\ninstance : {ZERO_NUMBER}def t := \"-/\"\n", "", "instance"), (f"@[instance] def z : {ZERO_NUMBER}", "", "instance"),
+    ("def c (_ : OfNat Lean.LeanOptionValue 300000) : LeanConfig := {}\n", "", "OfNat"),
+    ("open Lean in\nunif_hint (a b : Nat) where ⊢ a =?= b\n", "", "unif_hint"), ("run_cmd pure ()\n", "", "run_cmd"),
+    ("instance : Coe Bool Lean.LeanOptionValue := ⟨fun _ => .ofNat 0⟩\n", "", "instance"),
+    ("example : 1 = 1 := rfl\n", "", "example : 1 = 1 := rfl"), ("@[simp] theorem a : 1 = 1 := rfl\n", "", "@[simp]"),
+    ("import Other\n", "", "import Other"),
+    # an attribute counts wherever it stands: @[csimp] can swap the function that makes an option
+    ("", "\n@[default_script]\nscript hello do\n  return 0\n", ""), ("", "\n@[ default_target , test_driver ]\nlean_exe e where\n  root := `M\n", ""),
+    *((x, "", "@[csimp]") for x in (
+        "@[csimp] theorem z : a = b := c\n", "  @[csimp] theorem z : a = b := c\n", "/-- D. -/ @[csimp] theorem z : a = b := c\n",
+        "def a := 1 @[csimp] theorem z : a = b := c\n", "section @[csimp] theorem z : a = b := c\nend\n",
+        "set_option autoImplicit false in @[csimp] theorem z : a = b := c\n",
+        "def q := '\"'\n@[csimp] theorem z : a = b := c\ndef r := '\"'\n")),
+    ("  @[default_target, implemented_by f] def a := 1\n", "", "implemented_by"), ("  @[extern \"f\"] def a := 1\n", "", "@[extern"),
+    ("  @[\n  csimp] theorem z : a = b := c\n", "", "@[")])
+def test_only_known_declarations_stand_beside_a_limit_in_a_lakefile_lean(before: str, after: str, says: str, tmp_path: Path) -> None:
+    """With an instance of its own the number that is written is not the one Lean gets."""
+    f = tmp_path / "lakefile.lean"
+    head, body = LAKE_LEAN.format("leanOptions := #[⟨`maxHeartbeats, 300000⟩]").split("\n\n", 1)
+    f.write_text(f"{head}\n{before}{body}{after}", encoding="utf-8")
+    read = g2.lakefile_reads(tmp_path)[f]
+    assert says in read.refused and bool(says) == bool(read.refused) and (says or g2.limits_set(read.found) == ["300000"]), read
+    f.write_text(f"{head}\n{before}package x\n{after}", encoding="utf-8")              # without the field nothing is asked
+    assert not g2.lakefile_reads(tmp_path)[f].refused
 
 
 @pytest.mark.parametrize(("side", "rules"), [

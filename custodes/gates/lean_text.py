@@ -27,11 +27,25 @@ FOUND BY NOTHING: the compiled file does not record the limits its proofs were c
 programs, as building it does: a source written to attack this reader from inside Lean is outside what it can answer for.
 
 The number of a limit is the one `set_option` is given in the text. A file that has, or imports, a macro or an elaborator of
-its own on `set_option` gets no number, since that may set another one; a macro on something around it (a command of the
-file's own that takes the whole `set_option` apart) is a program as above. Mathlib's `#count_heartbeats in` and
-`guard_min_heartbeats in` set the limit to 0 for one command, so their names are watched like `unlock_limits`. What would
-close the rest is not built: place_body.lean could report the limit in force at each command, for every file and not only
-for those with a word.
+its own on `set_option` gets no number, since that may set another one. Nor does a `set_option` in a quotation, in a
+stretch of which Lean keeps several readings, or inside a command, tactic or term that the project itself has a macro or
+an elaborator for; and if it has one for a command, tactic or term of Lean or of a package that is more than a word,
+no number of the file counts. The macros of its packages count as harmless there. A package is one that lake-manifest.json
+names with a web address and a commit; what is required from a folder, or lies behind a link beside the packages, is the
+project's own, even Mathlib. That the folder of a package holds what the manifest says is not looked at here (G7 compares
+the commits): a project that puts its own source into that folder, or its build folder where the package has a file of the
+same name, passes for the package. The sources of a package are looked for at its top, so the modules of one with a srcDir
+count as the project's. An attribute, a tactic or a term of
+the file that runs a program beside the `set_option` (`run_tac`) is a program as above. Mathlib's `#count_heartbeats in` and
+`guard_min_heartbeats in` set the limit to 0 for one command, so their names are watched like `unlock_limits`.
+
+OPEN: a proof that is stored where it is written and run elsewhere, as the default of an argument or of a field
+(`(h : True := by set_option ... in ..)`) or in a `notation`. Its number counts, though a command of the project's own that
+uses it later may bring a macro on `set_option`. Measured: the option was 0 there, but the limit that stops Lean stayed that
+of the command, 200000. The same holds for a step of the project's own in the simproc language of `sym =>`.
+
+What would close the rest is not built: place_body.lean could report the limit in force at each command, for every file and
+not only for those with a word.
 
 This file and place_body.lean are outside every G3 reuse key: G3 does not use them."""
 from __future__ import annotations
@@ -61,6 +75,7 @@ LEAN_SECONDS = 1800                 # for one file, as for one audit (common.py)
 LEAN_MB = 12288                     # memory of one Lean process
 LEAN_JOBS = 3                       # processes at a time
 BODY = GATES / "place_body.lean"
+_WEB = re.compile(r"(?:https?|ssh|git)://|[\w.-]+@[\w.-]+:")      # an address of git that is no folder
 
 
 @dataclass(frozen=True)
@@ -125,12 +140,29 @@ def raw_hits(text: str, words: Collection[str] = WATCHED) -> list[Hit]:
     return out
 
 
+def packages(host: Path) -> list[str]:
+    """The folders of the packages that are not the project's own: those its lake-manifest.json names with a web address and a
+    commit. One required from a folder is the project's, wherever it lies, and so is everything in a folder around it. One that
+    is a link, or lies behind one, may lead into the project; only the folder of all packages may be a link, as in a worktree."""
+    p = host / "lake-manifest.json"
+    try:
+        doc: Table = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+    except ValueError:                      # Lake refuses the project then
+        return []
+    rows: list[Table] = doc.get("packages") or []
+    at = (host / (doc.get("packagesDir") or ".lake/packages")).resolve()
+    own = [host.resolve(), *((host / str(x.get("dir", ""))).resolve() for x in rows if x.get("type") != "git")]
+    out = [Path(os.path.normpath(at / re.sub("[«»]", "", str(x.get("name"))) / str(x.get("subDir") or ""))) for x in rows
+           if x.get("type") == "git" and _WEB.match(str(x.get("url"))) and re.fullmatch("[0-9a-f]{40}", str(x.get("rev")))]
+    return [str(d) for d in out if d == d.resolve() and not any(o.is_relative_to(d) for o in own)]
+
+
 def by_lean(path: Path, text: str, hits: list[Hit], host: Path) -> Answer:
     """Lean's own answer, in the Lake environment of the project `host`."""
     with tempfile.TemporaryDirectory(prefix="custodes-place-") as d:
         request, answer = Path(d) / "request.json", Path(d) / "answer.json"
         request.write_text(json.dumps({"file": str(path.resolve()), "text": text, "at": [[h.start, h.stop] for h in hits],
-                                       "answer": str(answer)}), encoding="utf-8")
+                                       "answer": str(answer), "packages": packages(host)}), encoding="utf-8")
         try:
             r = subprocess.run(["lake", "env", "lean", f"-M{LEAN_MB}", str(BODY)], cwd=host, capture_output=True, text=True,
                                encoding="utf-8", errors="replace", timeout=LEAN_SECONDS,
