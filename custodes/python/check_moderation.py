@@ -317,9 +317,17 @@ PLANTED = [("dose_contrast_tie", "verdict_to_accept", "verdict_mismatch"),
            ("dose_cond_accept", "inconsistent_value", "inconsistent")]
 
 
+def once(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """For json.loads, which keeps the last of two values under one key and says nothing."""
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("a key is written twice in one object")
+    return out
+
+
 def check_moderation(paths: Sequence[Path]) -> None:
     for p in paths:
-        why = recheck(json.loads(p.read_text()))
+        why = recheck(json.loads(p.read_text(), object_pairs_hook=once))
         ok(why is None, f"moderation certificate {p.name}: {why}")
     for name, how, want in PLANTED:
         base = CORPUS / f"{name}.json"

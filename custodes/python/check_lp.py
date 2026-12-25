@@ -191,8 +191,16 @@ def decide(s: str, d: dict[str, Any], tag: str) -> Results:
     return out
 
 
+def once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """For json.loads, which keeps the last of two values under one key and says nothing."""
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("a key is written twice in one object")
+    return out
+
+
 def check(path: Path) -> None:
-    c: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    c: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=once)
     for label, cond in decide(c["spec_id"], c["data"], path.stem):
         ok(label, cond)
 

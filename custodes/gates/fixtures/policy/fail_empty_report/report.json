@@ -1,5 +1,6 @@
 {
  "schema": "custodes.runreport/1",
  "planted": "fail_empty_report",
+ "record_required": [],
  "steps": []
 }

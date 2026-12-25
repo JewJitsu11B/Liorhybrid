@@ -20,6 +20,7 @@ use num_bigint::BigInt;
 use num_traits::One;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 use std::fmt::{self, Write as _};
 
 pub const SCHEMA: &str = "custodes.cert/1";
@@ -60,8 +61,16 @@ impl Certificate {
     /// Parse and validate (schema, field, no floats, sha256, then the data against its spec).
     pub fn from_json(text: &str) -> Result<Self, SchemaError> {
         let v: Value = serde_json::from_str(text).map_err(|e| SchemaError(format!("json: {e}")))?;
+        if let Some(k) = repeated_key(text) {
+            return err(format!("key {k:?} is written twice in one object"));
+        }
         let Value::Object(o) = v else { return err("certificate is not an object") };
-        for k in ["schema", "spec_id", "field", "data", "sha256"] {
+        const ENVELOPE: [&str; 5] = ["schema", "spec_id", "field", "data", "sha256"];
+        // The hash does not cover a further key, so anyone could add one to a sealed certificate.
+        if let Some(k) = o.keys().find(|k| !ENVELOPE.contains(&k.as_str())) {
+            return err(format!("unknown key {k:?}"));
+        }
+        for k in ENVELOPE {
             if !o.contains_key(k) {
                 return err(format!("missing key {k:?}"));
             }
@@ -109,6 +118,42 @@ impl Certificate {
         v.as_object_mut().unwrap().insert("sha256".into(), self.sha256.clone().into());
         canonical(&v)
     }
+}
+
+/// The first key written twice in one object of `text`, which serde_json has parsed already. It keeps the last of the
+/// two values and says nothing: the seal holds, and a person who reads the file sees the first.
+fn repeated_key(text: &str) -> Option<String> {
+    let b = text.as_bytes();
+    let mut open: Vec<HashSet<String>> = Vec::new(); // one set per open object or array (an array has no keys)
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'{' | b'[' => open.push(HashSet::new()),
+            b'}' | b']' => {
+                open.pop();
+            }
+            b'"' => {
+                let start = i;
+                i += 1;
+                while b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+                if text[i + 1..].trim_start().starts_with(':') {
+                    let raw = &text[start..=i];
+                    let key = serde_json::from_str(raw).unwrap_or_else(|_| raw.to_owned());
+                    if open.last().is_some_and(|seen| seen.contains(&key)) {
+                        return Some(key);
+                    }
+                    if let Some(seen) = open.last_mut() {
+                        seen.insert(key);
+                    }
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
 }
 
 fn no_floats(v: &Value) -> Result<(), SchemaError> {

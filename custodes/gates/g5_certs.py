@@ -19,7 +19,6 @@ Zero certificates is a REJECT (fail-closed)."""
 from __future__ import annotations
 
 import copy
-import json
 import sys
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -209,7 +208,7 @@ def gate() -> int:
     certs: list[tuple[Path, Table]] = []
     for f in files:
         try:
-            certs.append((f, json.loads(f.read_text())))
+            certs.append((f, schema.loads(f.read_text())))
         except Exception as e:
             rep.fail(f"{f.name}: unreadable JSON ({e})")
 

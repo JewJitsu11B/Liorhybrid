@@ -81,3 +81,13 @@ def refuse_in(root: Path) -> None:
         if writes and path.endswith(".py") and path.startswith(top):
             raise PermissionError(f"sabotage copy inside the checkout: {path}; use tools/sabotage_tmp.py outside()")
     sys.addaudithook(hook)
+
+
+def parts(argv: list[str]) -> frozenset[str]:
+    """What a fault tool runs: "python" needs no Lean, "g2" asks Lean about the planted texts. `--part X` names one."""
+    if "--part" not in argv:
+        return frozenset({"python", "g2"})
+    named = argv[argv.index("--part") + 1:][:1]
+    if named not in (["python"], ["g2"]):
+        raise SystemExit("--part takes python or g2")
+    return frozenset(named)

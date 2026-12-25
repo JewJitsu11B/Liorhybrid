@@ -40,7 +40,7 @@ from typing import TypedDict
 
 from . import specs as _specs
 from .schema import SchemaError, is_list
-from .specs import Data, Produced, Spec, TypedSpec, zlit
+from .specs import Data, Produced, Spec, TypedSpec, check_data_keys, zlit
 
 R = "Custodes.Social.Rup."
 A = "Custodes.Social.Arrow."
@@ -209,8 +209,7 @@ class BSatUnsat(TypedSpec[SatUnsatD]):
     statement = R + "UnsatZ f"
 
     def decode(self, data: Data) -> SatUnsatD:
-        if set(data) != {"nvars", "cnf", "lrat"}:
-            raise SchemaError(f"B.sat_unsat data keys must be nvars, cnf, lrat; got {sorted(data)}")
+        check_data_keys(self.spec_id, data)
         nvars = _int(data.get("nvars"), "nvars", 1, MAX_VARS)
         raw = data.get("cnf")
         if not is_list(raw) or not 1 <= len(raw) <= MAX_CLAUSES:
@@ -266,8 +265,7 @@ class BArrowBase(TypedSpec[ArrowD]):
     statement = arrow_statement("{voters}", "{alts}")   # formatted with the instance in `body`
 
     def decode(self, data: Data) -> ArrowD:
-        if set(data) != {"voters", "alts", "iia_mode", "lrat"}:
-            raise SchemaError(f"B.arrow_base data keys must be voters, alts, iia_mode, lrat; got {sorted(data)}")
+        check_data_keys(self.spec_id, data)
         voters = _int(data.get("voters"), "voters", 1, ARROW_MAX_VOTERS)
         alts = _int(data.get("alts"), "alts", 1, ARROW_MAX_ALTS)
         mode = data.get("iia_mode")

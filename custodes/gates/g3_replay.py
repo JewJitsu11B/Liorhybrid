@@ -28,7 +28,8 @@ first on PATH (A05: Lake puts package bin folders before the toolchain); an unpi
 finding and no unit is replayed.
 1a. Cross-check (no shared code with the exporter): `replay/OleanDigest.lean`, compiled once per run with the
    pinned toolchain, reads the unit's .olean environment and prints every root and every constant of its
-   closure with a Merkle sha256 of its type and value; `digest_export` computes the same function from the
+   closure with a Merkle sha256 of its type (with its ordered universe parameters and every other fact the export
+   states of it: DECL_FACTS) and of its value; `digest_export` computes the same function from the
    export as the kernels read it. A declaration missing on either side, or a differing kind, type hash or
    value hash, is a finding ("export differs from .olean: ...").
 4. Path B, no exporter: `leanchecker` replays the unit's modules straight from their .olean files (Lean's
@@ -60,9 +61,11 @@ the checkout, for the Cert Library; failing to write it is a NOTE, never a chang
 5. Declaration certificates (custodes.declcert/1, python/custodes_cert/declcert.py). While the kernels run,
    `export_deps` reads each declaration's direct dependencies from the export (constants named in its type
    and value; an inductive block's types, constructors and recursor rules together, minus the block's own
-   names; a Nat or String literal counts as a reference to Nat or String). When both kernels PASS and the
+   names; a literal counts as a reference to what the kernels unfold it to: Nat, or String, String.ofList and
+   Char.ofNat). When both kernels PASS and the
    unit has no finding (cross-check, roots and axioms included), every closure declaration gets a key: sha256
-   of its name, kind, type and value hash, the toolchain, the lean/leanchecker/nanoda_bin pins and the keys of
+   of its name, kind, type and value hash (step 1; declcert.FACTS names what they cover), the toolchain, the
+   lean/leanchecker/nanoda_bin pins and the keys of
    its direct dependencies, computed in dependency order (blocks and cycles share one node), so a change to
    any dependency changes every key above it. The unit's bundle goes to
    $CUSTODES_ALEXANDRIA/decls/<closure_sha256>.jsonl (never inside the checkout), signed under
@@ -89,8 +92,9 @@ the checkout, for the Cert Library; failing to write it is a NOTE, never a chang
    freshness checkpoints); a ledger that does not verify is a finding and no unit runs. Then, per unit:
    a. Unit key: sha256 over the unit's modules, the sources of emitted certificates, the sha256 of every .olean file
       on the host's LEAN_PATH, the gate code and the policy fingerprint. A unit whose key is in the ledger, whose
-      record file still hashes to its entry and whose node keys are all alive is not compiled, exported, digested or
-      checked: REUSED BY KEY. A unit whose record holds but some node key died (revoked) reuses its cached export.
+      record file still hashes to its entry, and whose node keys are all alive with their certificate files intact
+      (declledger.reuse_problem, the rule of b), is not compiled, exported, digested or checked: REUSED BY KEY. A unit
+      whose record holds but some node key does not count any more reuses its cached export.
    b. Otherwise the export is cross-checked as before, every node of the closure is keyed (declcert.compute_keys
       with the policy fingerprint: permitted axioms, nanoda settings, toolchain, binary pins), and the ledger plan
       (declledger.plan) marks a node reusable when its key is alive, every dependency is reusable and certified on
@@ -421,7 +425,20 @@ def scan_export(path: Path) -> dict[str, list[Name]]:
 
 
 def dotted(n: Name) -> str:
+    """A name for people to read. Two names can read alike (`«A.b»` and `A.b`), so nothing is decided on this text."""
     return ".".join(str(c) for c in n)
+
+
+ALLOWED_NAMES: frozenset[Name] = frozenset(tuple(a.split(".")) for a in ALLOWED_AXIOMS)
+
+
+def unpermitted_axioms(axioms: Iterable[Name], certified: set[Name]) -> list[str]:
+    """The axioms that are neither one of the three permitted ones nor a certified theorem (temp_axioms), compared part
+    by part. nanoda cannot be asked: its permitted list holds texts, and `axiom «Classical.choice» : False`, a name of
+    one part, passes under the text of the real one (tests/test_reuse_key_coverage.py)."""
+    def spelled(n: Name) -> str:
+        return ".".join(f"«{c}»" if isinstance(c, str) and ("." in c or c.isdigit()) else str(c) for c in n)
+    return sorted(spelled(a) for a in set(axioms) - ALLOWED_NAMES - certified)
 
 
 # ------------------------------------------------ export versus .olean cross-check (mechanism 1, step 5.1)
@@ -436,16 +453,60 @@ def _node(tag: str, kids: list[bytes], tail: str = "") -> bytes:
     return hashlib.sha256(tag.encode() + b"".join(kids) + tail.encode()).digest()
 
 
+# What a declaration holds beside its name, universe parameters, type and value: (lists of names, single facts), per
+# kind. All of it goes into the type digest, in this order (`header` in replay/OleanDigest.lean): what it says is as
+# much a part of the declaration as the type is, and a reuse key covers only what the two digests cover. The reducibility
+# hint and the counts are there although the kernels compute their verdict without trusting them: they read them, and
+# "everything they read" is a rule that needs no argument per field.
+DECL_FACTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "axiom": ((), ("isUnsafe",)),
+    "def": (("all",), ("hints", "safety")),
+    "thm": (("all",), ()),
+    "opaque": (("all",), ("isUnsafe",)),
+    "quot": ((), ("kind",)),
+    "inductive": (("all", "ctors"), ("numParams", "numIndices", "numNested", "isRec", "isReflexive", "isUnsafe")),
+    "ctor": (("induct",), ("cidx", "numParams", "numFields", "isUnsafe")),
+    "rec": (("all",), ("numParams", "numIndices", "numMotives", "numMinors", "k", "isUnsafe")),
+}
+_VALUE = {"def": "value", "thm": "value", "opaque": "value", "rec": "rules"}
+
+
+def _fact(v: object) -> str:
+    """One single fact as OleanDigest writes it: true or false, a decimal number, a word, or `regular 5`."""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, str)):
+        return str(v)
+    if isinstance(v, dict) and list(cast(Table, v)) == ["regular"]:
+        return f"regular {int(cast(Table, v)['regular'])}"
+    raise GateError(f"unknown value {v!r} in an exported declaration")
+
+
+def _header(kind: str, x: Table, names: list[bytes], exprs: list[bytes]) -> bytes:
+    """The type digest of a declaration: its ordered universe parameters, its type and DECL_FACTS. A declaration with
+    other fields than these is refused, so an export format that adds one cannot leave it out of every key unseen."""
+    lists, facts = DECL_FACTS[kind]
+    known = {"name", "levelParams", "type", *lists, *facts, *([_VALUE[kind]] if kind in _VALUE else [])}
+    if set(x) != known:
+        raise GateError(f"the fields of an exported {kind} are not the expected ones: {', '.join(sorted(set(x) ^ known))}")
+    kids = [_node("U", [_at(names, n) for n in x["levelParams"]]), _at(exprs, x["type"])]
+    kids += [_node("G", [_at(names, n) for n in (x[f] if isinstance(x[f], list) else [x[f]])]) for f in lists]
+    return _node("H", kids, " ".join([kind, *(f"{f}={_fact(x[f])}" for f in facts)]))
+
+
 def digest_export(path: Path) -> Digests:
-    """The Merkle digest of every declaration's type and value in a lean4export file, the same function
-    OleanDigest computes from the .olean environment. mdata is transparent, letE's nondep flag ignored."""
+    """The Merkle digests of every declaration in a lean4export file, the same function OleanDigest computes from the
+    .olean environment: the type digest (the type with everything in DECL_FACTS, _header) and the value digest. mdata is
+    transparent, letE's nondep flag ignored."""
     names: list[bytes] = [_node("N", [])]
     levels: list[bytes] = [_node("0", [])]
     exprs: list[bytes] = []
     out: Digests = {}
 
-    def name_of(i: int, tbl: dict[int, Name]) -> Name:
-        return tbl[i]
+    def put(i: int, kind: str, x: Table, val: str) -> None:
+        if tbl[i] in out:           # the later line would hide the earlier one from the cross-check
+            raise GateError(f"{dotted(tbl[i])} is exported twice")
+        out[tbl[i]] = (kind, _header(kind, x, names, exprs).hex(), val)
 
     tbl: dict[int, Name] = {0: ()}
     with open(path, encoding="utf-8") as f:
@@ -482,16 +543,18 @@ def digest_export(path: Path) -> Digests:
                             if part == "recs":
                                 val = _node("r", [_node("R", [names[r["ctor"]], exprs[r["rhs"]]], str(r["nfields"]))
                                                   for r in x["rules"]]).hex()
-                            out[name_of(x["name"], tbl)] = (k, _at(exprs, x["type"]).hex(), val)
+                            put(x["name"], k, x, val)
                 elif kind in DECL_KINDS:
                     val = _at(exprs, body["value"]).hex() if "value" in body else "-"
-                    out[name_of(body["name"], tbl)] = (kind, _at(exprs, body["type"]).hex(), val)
+                    put(body["name"], kind, body, val)
     return out
 
 
 # name -> (its block: the names it shares a node with, itself included; its direct dependencies outside it)
 DeclDeps = dict[Name, tuple[frozenset[Name], frozenset[Name]]]
-_LITERAL_TYPES: dict[int, Name] = {-2: ("Nat",), -3: ("String",)}
+# a string literal unfolds to String.ofList of characters made by Char.ofNat (the exporter's dumpStrDeps)
+_LITERAL_DEPS: dict[int, tuple[Name, ...]] = {-2: (("Nat",),),
+                                              -3: (("String",), ("String", "ofList"), ("Char", "ofNat"))}
 
 
 def export_deps(path: Path) -> DeclDeps:
@@ -499,8 +562,8 @@ def export_deps(path: Path) -> DeclDeps:
     in its type and value (`const` and a `proj`'s structure); for an inductive block, in the types,
     constructors and recursor rules of all its members, one set for the block; a mutual `all` group of a
     definition is its block too. Names of the declaration's own block are removed. A Nat or String literal
-    counts as a reference to Nat or String when the export declares them (the kernel's literal extensions
-    type them through those). Beside digest_export, whose `const` node hashes a name only: the declaration
+    counts as a reference to Nat, or to String, String.ofList and Char.ofNat, when the export declares them (the
+    kernel's literal extensions type and unfold them through those). Beside digest_export, whose `const` node hashes a name only: the declaration
     key chains through these sets instead."""
     tbl: dict[int, Name] = {0: ()}
     off = array("q", [0])     # expression i's children are kids[off[i]:off[i + 1]]
@@ -568,8 +631,8 @@ def export_deps(path: Path) -> DeclDeps:
             r = ref[e]
             if r >= 0:
                 found.add(tbl[r])
-            elif r in _LITERAL_TYPES and _LITERAL_TYPES[r] in declared:
-                found.add(_LITERAL_TYPES[r])
+            else:
+                found.update(d for d in _LITERAL_DEPS.get(r, ()) if d in declared)
             stack.extend(kids[off[e]:off[e + 1]])
         blk = frozenset(block)
         deps = frozenset(found - blk)
@@ -1608,7 +1671,7 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
         if orders:
             rep.note(f"{label}: ledger: {len(orders)} node(s) refused for reuse: {declledger.R_ORDER}")
         info = scan_export(export)
-    bad_ax = sorted({dotted(a) for a in info["axioms"]} - ALLOWED_AXIOMS - {dotted(n) for n in temp_ok})
+    bad_ax = unpermitted_axioms(info["axioms"], temp_ok)
     if bad_ax:
         rep.fail(f"{label}: non-standard axioms in the closure: {', '.join(bad_ax)}")
 
@@ -1825,7 +1888,7 @@ def finish_ledger(rep: Report, lrun: LedgerRun, release: bool, cones: list[UnitC
             continue
         for k in c.node_keys:
             total += 1
-            if not lg.alive(k):
+            if lg.reuse_problem(k) is not None:
                 dead += 1
                 example = example or f"{k[:16]} ({c.label})"
     if dead:
@@ -2164,7 +2227,7 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                     rec, files_ok, keep_rec = None, False, True
                 if rec is not None:
                     nodes = frozenset(str(k) for k in cast(list[object], rec["node_keys"]))
-                    dead = [k for k in nodes if not lrun.lg.alive(k)]
+                    dead = {k: why for k in sorted(nodes) if (why := lrun.lg.reuse_problem(k)) is not None}
                     if not dead:
                         n = int(cast(int, rec["decls"]))
                         # F4: path B liveness is evaluated before the whole-unit return, so a revoked (or absent)
@@ -2179,7 +2242,7 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                             lrun.pathb_run += len(stale)
                         cones[slot] = UnitCone(label, {}, None, "", nodes, True)
                         urep.note(f"{label}: REUSED BY KEY (ledger unit {ukey[:16]}): {n} declarations, every node "
-                                  f"key alive; not compiled, exported, digested or checked; "
+                                  f"key alive, its certificate file intact; not compiled, exported, digested or checked; "
                                   f"{time.monotonic() - t0:.1f} s")
                         if stale:
                             urep.note(f"{label}: path B: {len(stale)} module(s) whose path B key is not alive "
@@ -2188,8 +2251,8 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                                 prepare()
                             check_olean(label, uhost, stale, extra, fresh, urep, ud)
                         return
-                    urep.note(f"{label}: ledger unit {ukey[:16]} holds, but {len(dead)} node key(s) are no longer "
-                              "alive (revoked): the unit is checked again"
+                    urep.note(f"{label}: ledger unit {ukey[:16]} holds, but {len(dead)} node key(s) do not count "
+                              f"any more ({next(iter(dead.values()))}): the unit is checked again"
                               + ("; its cached export is reused" if files_ok else ""))
                     if files_ok:
                         cdir = lrun.store / "exports" / ukey
@@ -2293,7 +2356,7 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
 
         if cfg.get("certs"):
             sys.path.insert(0, str(CUSTODES / "python"))
-            from custodes_cert import emit, heartbeats
+            from custodes_cert import emit, heartbeats, schema
             files = sorted(q for d in t.cfg.get("certs", {}).get("dirs", []) for q in (t.root / d).glob("*.json"))
             if not files:
                 rep.fail("replay.certs: no certificates found")
@@ -2306,7 +2369,12 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                 except heartbeats.HeartbeatError as hb_err:
                     rep.fail(f"cert {p.name}: {hb_err}")
                     continue
-                src, _ = emit.emit(json.loads(p.read_text()), max_heartbeats=declared)
+                try:
+                    cert: object = schema.loads(p.read_text(encoding="utf-8"))
+                except ValueError as unread:      # not JSON, or a key given twice, of which json.loads keeps the last
+                    rep.fail(f"cert {p.name}: {unread}")
+                    continue
+                src, _ = emit.emit(cert, max_heartbeats=declared)
                 mod = content_module("G3Cert", src)
                 if mod in seen:
                     rep.note(f"cert {p.name}: the same source as cert {seen[mod]}, checked once")

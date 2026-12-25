@@ -461,10 +461,18 @@ PLANTED: list[tuple[str, str, str]] = [
 ]
 
 
+def once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """For json.loads, which keeps the last of two values under one key and says nothing."""
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("a key is written twice in one object")
+    return out
+
+
 def check_marginal_corpus() -> None:
     files = sorted(CORPUS.glob("*.json"))
     ok(f"marginal corpus present ({len(files)} certificates)", len(files) >= 14)
-    certs = {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in files}
+    certs = {f.stem: json.loads(f.read_text(encoding="utf-8"), object_pairs_hook=once) for f in files}
     for name, cert in certs.items():
         why = recheck_marginal(cert)
         ok(f"marginal certificate {name}.json: {why}", why is None)
@@ -486,7 +494,7 @@ def check_marginal_corpus() -> None:
 def main() -> int:
     if sys.argv[1:2] == ["--certs"]:        # re-check the given marginal certificates only
         for f in sys.argv[2:]:
-            why = recheck_marginal(json.loads(Path(f).read_text(encoding="utf-8")))
+            why = recheck_marginal(json.loads(Path(f).read_text(encoding="utf-8"), object_pairs_hook=once))
             ok(f"marginal certificate {f}: {why}", why is None)
         print(f"PASS={npass} FAIL={nfail}")
         return 1 if nfail else 0

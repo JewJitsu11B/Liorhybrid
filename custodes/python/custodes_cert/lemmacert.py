@@ -176,8 +176,11 @@ def audit(cert: object, current_pins: dict[str, str] | None = None,
     rp: object = c.get("replay")
     if not (schema.is_obj(rp) and rp.get("leanchecker") == "PASS" and rp.get("nanoda") == "PASS"):
         out.append("not replayed: both kernels' PASS is required")
-    axl: object = c.get("axioms", [])
-    bad_ax = sorted({str(a) for a in (axl if schema.is_list(axl) else [axl])} - ALLOWED_AXIOMS)
+    axl: object = c.get("axioms")
+    if not schema.is_list(axl) or not all(isinstance(a, str) for a in axl):   # no list of names is no audit
+        out.append("no list of axiom names: the certificate does not say what the lemma rests on")
+        axl = []
+    bad_ax = sorted({str(a) for a in axl} - ALLOWED_AXIOMS)
     if bad_ax:
         out.append(f"non-standard axioms: {', '.join(bad_ax)}")
     if current_pins is not None:
@@ -303,7 +306,7 @@ def main (args : List String) : IO UInt32 := do
 
 def imitated(axioms: Iterable[tuple[str | int, ...]]) -> list[str]:
     """Axioms that are only written like a permitted one: `axiom «Quot.sound» : False` has a name of one part. Gate G3
-    compares the text, and its companions G1 and G2, which refuse every `axiom` of a project, do not run here."""
+    refuses it too since v0.1.9.1; this says why, also for an axiom that G3 would let pass as a certified theorem."""
     own = {tuple(a.split(".")) for a in ALLOWED_AXIOMS}
     return sorted(".".join(f"«{x}»" if "." in str(x) else str(x) for x in n) for n in axioms
                   if n not in own and ".".join(map(str, n)) in ALLOWED_AXIOMS)

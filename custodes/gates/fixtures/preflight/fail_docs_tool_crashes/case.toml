@@ -1,0 +1,3 @@
+[case]
+check = "docs"
+tool = "raise RuntimeError('planted')"

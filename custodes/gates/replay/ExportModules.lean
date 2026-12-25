@@ -6,7 +6,7 @@ modules* (internal and private names included, unlike `leanexport`'s default) to
 dependency closure. The root names are written to `rootsFile`, one per line as a JSON array of
 components (strings and numbers), so the gate can check that each root is present in the export.
 
-Unsafe and partial constants (e.g. the compiler's `_unsafe_rec` auxiliaries) are not roots: the kernel
+Unsafe and partial constants (e.g. the auxiliaries the compiler makes for a recursion) are not roots: the kernel
 never lets a safe constant refer to one, so they cannot be in the closure of any theorem, and the
 independent checker does not accept them. Their names go to `<rootsFile>.skipped` for the report.
 -/
@@ -35,14 +35,14 @@ def main (args : List String) : IO UInt32 := do
     match env.getModuleIdxFor? n with
     | some i => idxs.contains i
     | none => false
-  let unsafeOrPartial (ci : ConstantInfo) : Bool :=
+  let leftOut (ci : ConstantInfo) : Bool :=
     ci.isUnsafe || match ci with
       | .defnInfo d => d.safety == .partial
       | _ => false
   let sortNames (l : List Name) := (l.toArray.qsort (fun a b => a.toString < b.toString)).toList
   -- stable order, so exports are reproducible
-  let roots := sortNames (own.filter (fun (_, ci) => !unsafeOrPartial ci) |>.map (·.1))
-  let skipped := sortNames (own.filter (fun (_, ci) => unsafeOrPartial ci) |>.map (·.1))
+  let roots := sortNames (own.filter (fun (_, ci) => !leftOut ci) |>.map (·.1))
+  let skipped := sortNames (own.filter (fun (_, ci) => leftOut ci) |>.map (·.1))
   IO.FS.writeFile rootsFile (String.intercalate "\n" (roots.map nameJson) ++ "\n")
   IO.FS.writeFile (rootsFile ++ ".skipped") (String.intercalate "\n" (skipped.map nameJson) ++ "\n")
   LeanExport.dumpEnv env (some roots)

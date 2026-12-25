@@ -8,8 +8,8 @@ Run it right after installing (pip cannot run code during the install itself):
 What it does, and reports in plain English (custodiet-selftest-report.md, bottom line first):
 
 1. Install checks: the `custodiet` command runs, the `custodes` alias exists, the Python package imports.
-2. A side: the 47 known-correct example certificates shipped inside this package.
-   B side: about 3,100 corrupted copies of them in seven families (integrity, numeric, type, encoding, shape,
+2. A side: the known-correct example certificates shipped inside this package (selftest_certs/).
+   B side: corrupted copies of each of them in seven families (integrity, numeric, type, encoding, shape,
    schema, semantic). Every B except the naive tamper has its sha256 recomputed, so the fingerprint cannot
    be what catches it.
 3. Every certificate goes through every layer available:

@@ -64,7 +64,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-from . import sign
+from . import declcert, sign
 from .schema import canonical
 
 SCHEMA = "custodes.declledger/1"
@@ -148,11 +148,11 @@ def pin_path(store: Path) -> Path:
 def policy_fingerprint(permitted_axioms: Iterable[str], nanoda: Mapping[str, object], toolchain: str,
                        pins: Mapping[str, str]) -> str:
     """sha256 of the checking policy: the permitted-axiom set, nanoda's settings (literal extensions,
-    unpermitted_axiom_hard_error), the toolchain and the checker binary hashes. Part of every ledger key, so a
-    change to any of them invalidates every certificate."""
+    unpermitted_axiom_hard_error), the toolchain, the checker binary hashes and the scheme of the declaration hashes
+    (declcert.FACTS). Part of every ledger key, so a change to any of them invalidates every certificate."""
     pol: Json = {"permitted_axioms": sorted(set(permitted_axioms)),
                  "nanoda": {k: nanoda[k] for k in sorted(nanoda)}, "toolchain": toolchain,
-                 "pins": {k: pins[k] for k in sorted(pins)}}
+                 "pins": {k: pins[k] for k in sorted(pins)}, "facts": declcert.FACTS}
     return sha256_bytes(("custodes.declledger-policy/1" + canonical(pol)).encode())
 
 
@@ -333,6 +333,15 @@ class Ledger:
                 self._file_ok[b] = "" if got == want else (
                     f"{R_CERT}: {rel} hashes to {got[:12]}, the ledger recorded {want[:12]}")
         return self._file_ok[b] or None
+
+    def reuse_problem(self, key: str) -> str | None:
+        """None if the check behind node key `key` counts today, by what the ledger holds of the key itself: certified,
+        not revoked, its certificate file intact; else why not. What `plan` asks of a key beside its dependencies, for
+        those who use keys without a plan: a unit reused whole and the last look of a release."""
+        if key not in self.certs:
+            return "not certified"
+        r = self.revoked_reason(key)
+        return f"revoked ({r})" if r is not None else self.batch_problem(key)
 
     def unit_alive(self, key: str) -> tuple[int, str, str] | None:
         u = self.units.get(key)
@@ -562,9 +571,11 @@ def plan(lg: Ledger, node_deps: Mapping[str, Iterable[str]]) -> Plan:
             why = "not certified"
         elif (r := lg.revoked_reason(k)) is not None:
             why = f"revoked ({r})"
-        elif (bad := next((d for d in ds if d in p.misses), None)) is not None:
-            m = p.misses[bad]
-            if m == "not certified" and bad not in lg.certs:
+        elif (bad := next((d for d in ds if d not in p.hits), None)) is not None:
+            m = p.misses.get(bad)
+            if m is None:           # absent, or later in the list: nothing has shown it to be reusable
+                why = f"{R_ORDER}: dependency {bad[:12]} is not listed before it"
+            elif m == "not certified" and bad not in lg.certs:
                 why = f"{R_ORDER}: dependency {bad[:12]} was never certified"
             else:
                 why = f"dependency {bad[:12]} is not reusable ({m})"

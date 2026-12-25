@@ -304,9 +304,17 @@ def corrupt(cert: object, change: dict[str, object]) -> dict[str, object]:
     return c
 
 
+def once(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """For json.loads, which keeps the last of two values under one key and says nothing."""
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("a key is written twice in one object")
+    return out
+
+
 def check_certificates(paths: Sequence[Path]) -> None:
     for p in paths:
-        why = recheck(json.loads(p.read_text(encoding="utf-8")))
+        why = recheck(json.loads(p.read_text(encoding="utf-8"), object_pairs_hook=once))
         ok(why is None, f"imaging certificate {p.name}: {why}")
 
 

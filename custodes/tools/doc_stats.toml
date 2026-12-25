@@ -77,6 +77,12 @@ template = "runs {total} certificates through all three layers in about {seconds
 guard = "total"
 dated = true
 
+# Folders whose Markdown is not read for "version X is the current one" (doc_stats.py --static): released editions of
+# the papers (their version is the edition's), and plans, drafts and briefs, which speak for the day they were
+# written. The copies listed under [[mirror]] below are left out as well.
+[versions]
+skip = ["docs/manual", "docs/mathifesto", "docs/drafts", "docs/plans", "gates/fixtures", "tests"]
+
 [[pdf]]
 source = "docs/SELFTEST.md"
 out = "docs/SELFTEST.pdf"

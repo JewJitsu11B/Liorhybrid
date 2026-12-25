@@ -56,8 +56,8 @@ def receipt_verdicts(root: Path = HERE) -> tuple[dict[str, str], str]:
     if not rp.is_file():
         return {}, "receipt reuse: no .custodiet/receipt.json, every gate runs"
     sys.path.insert(0, str(root / "python"))
-    from custodes_cert import receipt
-    probs = receipt.problems(rp, root)
+    from custodes_cert import receipt, runner
+    probs = runner.accept_receipt(rp.parent, root, report=False)   # a release receipt also needs the pinned release key
     if probs:
         return {}, f"receipt reuse refused, every gate runs: {probs[0]}"
     loaded: object = receipt.load(rp)
@@ -66,10 +66,12 @@ def receipt_verdicts(root: Path = HERE) -> tuple[dict[str, str], str]:
         return {}, f"receipt reuse refused, every gate runs: the receipt's target is {rec.get('target')!r}, not {RECEIPT_TARGET}"
     steps: list[object] = list(rec.get("steps") or [])
     rows = [cast("dict[str, object]", s) for s in steps if isinstance(s, dict)]
-    status = {str(s.get("step")): str(s.get("status")) for s in rows}
+    status: dict[str, set[str]] = {}   # every verdict a step has: one that is listed twice is no PASS unless both are
+    for s in rows:
+        status.setdefault(str(s.get("step")), set()).add(str(s.get("status")))
     src = f"signed receipt of run {rec.get('run_id')} for tree {str(rec.get('tree_hash'))[:12]} (verified)"
     out = {g: f"REUSED {g}: PASS in the {src}, not run here" for g, sid in RECEIPT_GATES.items()
-           if status.get(sid) == "PASS"}
+           if status.get(sid) == {"PASS"}}
     return out, f"receipt reuse: {', '.join(sorted(out)) or 'no gate'} from the {src}"
 
 

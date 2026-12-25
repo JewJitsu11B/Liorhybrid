@@ -16,7 +16,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import launchcheck as lc, receipt as receipt_mod, release_pin as pin_mod, runner, sign as sign_mod  # noqa: E402
+from custodes_cert import launchcheck as lc, receipt as receipt_mod, release_pin as pin_mod, runner, sign as sign_mod, smoke as smoke_mod  # noqa: E402
 from tests.release_checklist_helper import checklist  # noqa: E402
 
 def git(root: Path, *a: str) -> str:
@@ -75,7 +75,7 @@ def release_run(root: Path, tmp: Path) -> runner.RunConfig:
                             report_dir=tmp / "rep")
 
 
-def bypass_earlier_release_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+def bypass_earlier_release_checks(monkeypatch: pytest.MonkeyPatch, smoke_passed: bool = True) -> None:
     """Get a release run to the checklist check: signing and the release pin are tested elsewhere."""
     def yes(root: Path) -> bool:
         return True
@@ -93,6 +93,12 @@ def bypass_earlier_release_checks(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sign_mod, "signing_key", key)
     monkeypatch.setattr(receipt_mod, "principal_of", principal)
     monkeypatch.setattr(pin_mod, "problem", no_problem)
+
+    def no_problems(root: Path, path: Path | None) -> list[str]:
+        return []
+
+    if smoke_passed:   # the smoke receipt, read after the checklist, is tested in tests/test_fail_closed.py
+        monkeypatch.setattr(smoke_mod, "release_problems", no_problems)
 
     class Reached(Exception):
         pass

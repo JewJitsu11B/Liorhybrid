@@ -10,10 +10,39 @@ import sys
 import threading
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))   # tools.* as a namespace package, as tests/test_beartype_claw.py does
 
 from tools import selftest_advanced as sa  # noqa: E402
+
+
+@pytest.mark.parametrize("fault", ["a G2 fixture", "a paper", "a gate"])
+def test_a_gate_on_a_planted_fault_signs_nothing(fault: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Until v0.1.9.1 the G2 run on tools/fixtures/g2_fail_partial left its audit in the receipt store, signed with the key of
+    the machine: an overlay and the checkout both have the signer list, and the gates sign what they compute."""
+    o = tmp_path / "overlay" / "c"
+    (o / "gates").mkdir(parents=True)
+    (o / "p.tex").write_text("text", encoding="utf-8")
+    (o / "gates" / "gates.toml").write_text('[[gate]]\nid = "G1"\n', encoding="utf-8")
+    seen: list[dict[str, str]] = []
+
+    def overlay(root: Path, full: bool) -> Path:
+        return o
+
+    def sh(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None, timeout: float = 3600) -> tuple[int, str, float]:
+        seen.append(env or {})
+        return 1, "", 0.0
+    monkeypatch.setattr(sa, "overlay", overlay)
+    monkeypatch.setattr(sa, "sh", sh)
+    if fault == "a G2 fixture":
+        sa.b_case_partial(REPO)
+    elif fault == "a paper":
+        sa.b_paper_g4(REPO, {"id": "x", "file": "p.tex", "find": "text", "replace": "", "expect": "x"})
+    else:
+        sa.b_gate(REPO, {"id": "x", "gate": "G1", "file": "gates/g1_tokens.py", "whole": "", "expect": "x"})
+    assert [(e.get("CUSTODES_COLD"), e.get("CUSTODES_RECEIPT_WRITE")) for e in seen] == [("1", "0")]
 
 
 def test_every_target_is_in_exactly_one_lane() -> None:

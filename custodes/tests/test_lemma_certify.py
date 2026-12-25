@@ -186,11 +186,12 @@ def test_the_axioms_are_those_of_the_export(lemma: SimpleNamespace) -> None:
 
 
 def test_an_axiom_that_is_only_written_like_a_permitted_one_is_refused(lemma: SimpleNamespace) -> None:
-    """axiom «Quot.sound» : False. Its name has one part; gate G3 compares the text of the names."""
+    """axiom «Quot.sound» : False. Its name has one part; gate G3 compares the parts of the names as well."""
     lemma.export = WITH_AXIOM.replace(b'"str":"propext"', b'"str":"Quot.sound"')
     r = lemma.certify()
     assert r["verdict"] == "REJECT" and not (lemma.store / "lemmas").exists() and r["findings"] == [
-        "lemma twice_zero: the axiom «Quot.sound» is only written like a permitted one"], r
+        "lemma twice_zero: the axiom «Quot.sound» is only written like a permitted one",
+        "lemma twice_zero: non-standard axioms in the closure: «Quot.sound»"], r
 
 
 def test_the_mathlib_pin_is_that_of_the_project_that_was_checked(tmp_path: Path) -> None:
@@ -788,7 +789,8 @@ def test_a_false_theorem_behind_a_notation_is_refused(toy: Path, lemma: SimpleNa
         "lemma Toy.wrong: the export that the kernels read does not hold this declaration"], r
     r = lemmacert.certify("Toy.assumed", ["Toy.Axiom"], lemma.store, toy)
     assert r["verdict"] == "REJECT" and r["findings"] == [
-        "lemma Toy.assumed: the axiom «Quot.sound» is only written like a permitted one"], r
+        "lemma Toy.assumed: the axiom «Quot.sound» is only written like a permitted one",
+        "lemma Toy.assumed: non-standard axioms in the closure: «Quot.sound»"], r
     r = lemmacert.certify("Toy.small", ["Toy.Say"], lemma.store, toy)
     assert r["verdict"] == "PASS" and r["axioms"] == ["Classical.choice", "Quot.sound", "propext"], r
     assert json.loads(Path(r["certificate"]).read_text())["statement_pp"] == "∀ (p : Prop), p ∨ ¬p"

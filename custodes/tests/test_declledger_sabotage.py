@@ -36,8 +36,8 @@ CERT = (dl, "Ledger.batch_problem", '"" if got == want else (', '"" if True else
 ROLLBACK = (dl, "open_ledger", "if head.counter < cp.counter:", "if False:")
 FORK = (dl, "open_ledger", "if head.counter == cp.counter and hid != cp.head_id:", "if False:")
 REVOKED = (dl, "plan", "elif (r := lg.revoked_reason(k)) is not None:", "elif False and (r := lg.revoked_reason(k)):")
-PROPAGATE = (dl, "plan", "elif (bad := next((d for d in ds if d in p.misses), None)) is not None:",
-             "elif False and (bad := next((d for d in ds if d in p.misses), None)):")
+PROPAGATE = (dl, "plan", "elif (bad := next((d for d in ds if d not in p.hits), None)) is not None:",
+             "elif False and (bad := next((d for d in ds if d not in p.hits), None)):")
 LATE = (dl, "plan", "elif (late := next((d for d in ds if lg.cert_seq(d) > lg.cert_seq(k)), None)) is not None:",
         "elif False and (late := next((d for d in ds if lg.cert_seq(d) > lg.cert_seq(k)), None)):")
 TYPE = (declcert, "node_key", "([list(n), k, t, v] for n, k, t, v in members)", "([list(n), k, v] for n, k, t, v in members)")

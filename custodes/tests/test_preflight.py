@@ -508,7 +508,8 @@ SABOTAGE = {   # reason constant -> the planted case that must be caught once th
     "R_SHADOW": "fail_binary_shadow", "R_KEY_MISSING": "fail_key_missing", "R_KEY_MODE": "fail_key_mode",
     "R_KEY_HEADER": "fail_key_header", "R_NAMESPACE": "fail_key_namespace",
     "R_RELEASE_SIGNER": "fail_release_signer", "R_TREE_HASH": "fail_tree_no_git",
-    "R_GENERATED": "fail_tree_generated_dirty", "R_LOCKED": "fail_tree_locked", "R_DISK": "fail_disk_short",
+    "R_GENERATED": "fail_tree_generated_dirty",
+    "R_REPORT_LEFT": "fail_tree_report_left", "R_LOCKED": "fail_tree_locked", "R_DISK": "fail_disk_short",
     "R_MEMORY": "fail_memory_over_pool", "R_TIMEOUT": "fail_timeout_undeclared", "R_FLAG": "fail_flag_fresh_closure",
     "R_NOT_COLD": "fail_release_not_cold", "G_STALE": "fail_g3_stale_build",
     "G_EXPORT_DIR": "fail_g3_export_unwritable", "G_FORMAT": "fail_g3_export_format",
@@ -521,6 +522,7 @@ SABOTAGE = {   # reason constant -> the planted case that must be caught once th
     "R_HOLD": "fail_disk_hold",                  # the disk hold (owner, 19 Dec 2026)
     "R_SSH_KEYGEN": "fail_ssh_keygen_untrusted",  # pinning audit item 5
     "R_SCOPE_SENTENCE": "fail_sidecar_scope_missing",   # v0.1.9 step 13a
+    "R_DOCS": "fail_docs_stale",   # v0.1.9.1: stale counts, an older version named as the current one
 }
 
 
@@ -622,3 +624,12 @@ def test_pass_ledger_namespace_probed_exactly_when_g3_records() -> None:
     assert "passledger" not in pf.signing_kinds(True, True, {})                       # release: cold
     assert "passledger" not in pf.signing_kinds(True, False, {"CUSTODES_COLD": "1"})  # cold run
     assert pf.signing_kinds(False, False, {}) == pf.RUN_KINDS                          # no G3
+
+
+def test_a_release_asks_whether_the_documents_are_current(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The check belongs to every release run, and to no other: a battery on a branch may state older numbers."""
+    def named(name: str, _fn: object) -> pf.Check:
+        return pf.Check(name)
+    monkeypatch.setattr(pf, "timed", named)
+    asked = {rel: [c.name for c in pf.general_checks(pf.RunPlan(root=tmp_path, release=rel))] for rel in (True, False)}
+    assert "documents" in asked[True] and "documents" not in asked[False]

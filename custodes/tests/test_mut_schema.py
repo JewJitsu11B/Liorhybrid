@@ -25,6 +25,15 @@ def refused(msg: str) -> pytest.RaisesExc[SchemaError]:
     return pytest.raises(SchemaError, match="^" + re.escape(msg) + "$")
 
 
+def test_loads_refuses_a_key_written_twice() -> None:
+    assert schema.loads('{"a": 1, "b": [{"a": 2}, {"a": 3}]}') == {"a": 1, "b": [{"a": 2}, {"a": 3}]}
+    assert schema.loads(b'[{}, 1]') == [{}, 1]
+    with refused("key 'a' is written twice in one object"):
+        schema.loads('{"b": 0, "a": 1, "a": 1}')
+    with refused("key 'data' is written twice in one object"):
+        schema.loads('[{"x": {"data": 1, "\\u0064ata": 2}}]')
+
+
 def test_is_rows() -> None:
     assert schema.is_rows([[1], []]) is True
     assert schema.is_rows([]) is True

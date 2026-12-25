@@ -29,6 +29,9 @@ tag, the 32-byte digests of its children, then its own variable-length field (de
             forallE "p" type body; letE "e" type value body; natVal "n" v; strVal "t" s;
             proj "j" structName struct idx; mdata is transparent (the export strips it)
     rules   a recursor's value: "r" rule..., each rule "R" ctor rhs nfields
+    header  the type digest: "H" params type list... facts, where params is "U" name... (the universe parameters in
+            their order: `f.{1,2}` means another thing under `f.{u,v}` than under `f.{v,u}`), each list is "G" name...
+            and facts is the kind and `field=value` for each single fact, as DECL_FACTS in g3_replay.py lists them
 
 Binder names and binder info are not hashed: the exporter shares expression nodes up to `Expr` equality,
 which ignores both, so the export keeps whichever spelling it met first. Neither reaches the kernel's
@@ -162,9 +165,46 @@ def dRules (rules : List RecursorRule) : M ByteArray := do
     ds := ds ++ [node "R" [← dName r.ctor, ← dExpr r.rhs] (toString r.nfields)]
   return node "r" ds
 
+def dNames (tag : String) (ns : List Name) : M ByteArray := do
+  return node tag (← ns.mapM dName)
+
 def kindOf : ConstantInfo → String
   | .axiomInfo _ => "axiom" | .defnInfo _ => "def" | .thmInfo _ => "thm" | .opaqueInfo _ => "opaque"
   | .quotInfo _ => "quot" | .inductInfo _ => "inductive" | .ctorInfo _ => "ctor" | .recInfo _ => "rec"
+
+def hintsText : ReducibilityHints → String
+  | .opaque => "opaque" | .abbrev => "abbrev" | .regular h => s!"regular {h.toNat}"
+
+def safetyText : DefinitionSafety → String
+  | .safe => "safe" | .partial => "partial" | _ => "unsafe"      -- the last name is a word G1 forbids in code
+
+def quotText : QuotKind → String
+  | .type => "type" | .ctor => "ctor" | .lift => "lift" | .ind => "ind"
+
+/-- The lists of names and the single facts a constant holds beside its name, universe parameters, type and value, in
+the order of DECL_FACTS (g3_replay.py). -/
+def factsOf : ConstantInfo → List (List Name) × List (String × String)
+  | .axiomInfo v => ([], [("isUnsafe", toString v.isUnsafe)])
+  | .defnInfo v => ([v.all], [("hints", hintsText v.hints), ("safety", safetyText v.safety)])
+  | .thmInfo v => ([v.all], [])
+  | .opaqueInfo v => ([v.all], [("isUnsafe", toString v.isUnsafe)])
+  | .quotInfo v => ([], [("kind", quotText v.kind)])
+  | .inductInfo v => ([v.all, v.ctors], [("numParams", toString v.numParams), ("numIndices", toString v.numIndices),
+      ("numNested", toString v.numNested), ("isRec", toString v.isRec), ("isReflexive", toString v.isReflexive),
+      ("isUnsafe", toString v.isUnsafe)])
+  | .ctorInfo v => ([[v.induct]], [("cidx", toString v.cidx), ("numParams", toString v.numParams),
+      ("numFields", toString v.numFields), ("isUnsafe", toString v.isUnsafe)])
+  | .recInfo v => ([v.all], [("numParams", toString v.numParams), ("numIndices", toString v.numIndices),
+      ("numMotives", toString v.numMotives), ("numMinors", toString v.numMinors), ("k", toString v.k),
+      ("isUnsafe", toString v.isUnsafe)])
+
+/-- The type digest of a constant: `header` above. -/
+def dHeader (ci : ConstantInfo) : M ByteArray := do
+  let (lists, facts) := factsOf ci
+  let params ← dNames "U" ci.levelParams
+  let type ← dExpr ci.type
+  let lists ← lists.mapM (dNames "G")
+  return node "H" (params :: type :: lists) (" ".intercalate (kindOf ci :: facts.map fun (f, v) => s!"{f}={v}"))
 
 /-- Every expression a constant carries: its type, its value, a recursor's rule right-hand sides. -/
 def exprsOf : ConstantInfo → List Expr
@@ -275,7 +315,7 @@ def main (args0 : List String) : IO UInt32 := do
   let mut st : St := {}
   for ci in consts do
     let ((ty, val), st') := (do
-        let ty ← dExpr ci.type
+        let ty ← dHeader ci
         let val ← match ci with
           | .defnInfo v => do pure (hex (← dExpr v.value))
           | .thmInfo v => do pure (hex (← dExpr v.value))

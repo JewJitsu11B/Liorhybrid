@@ -1,6 +1,7 @@
 {
  "schema": "custodes.runreport/1",
  "planted": "fail_missing_g3",
+ "record_required": [],
  "steps": [
   {
    "step": "g0",

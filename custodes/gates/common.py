@@ -15,7 +15,7 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, cast
 
 # Parsed TOML and JSON: tomllib and json return values of whatever type the file holds, so their
 # tables are dict[str, Any] (the stdlib's own annotation); gates check the shape where it matters.
@@ -46,6 +46,9 @@ class GateError(Exception):
     """Internal error: the gate could not decide. Exit code 2."""
 
 
+HAS_NO = ("lean_files", "declarations", "papers", "tags")
+
+
 @dataclass
 class Target:
     path: Path                     # the target.toml
@@ -64,6 +67,18 @@ class Target:
     def excluded(self, p: Path) -> bool:
         rel = p.relative_to(self.root).parts
         return any(part in self.cfg.get("scan_exclude", [".lake", ".git"]) for part in rel)
+
+    def refuse_empty(self, rep: Report, what: str, count: int, why: str) -> None:
+        """A gate that found nothing to check has checked nothing: a finding, unless the target says that it has none
+        (`has_no = ["lean_files", "declarations", "papers", "tags"]`, any of them). A target that says so and has some is
+        refused as well, since the statement would hide the day they are lost."""
+        none: object = self.cfg.get("has_no", [])
+        if not isinstance(none, list) or not all(x in HAS_NO for x in cast(list[object], none)):
+            raise GateError(f"has_no must be a list of {', '.join(HAS_NO)}, got {none!r}")
+        if count == 0 and what not in none:
+            rep.fail(f"{why} (a target that has none says so: has_no = [\"{what}\"])")
+        elif count and what in none:
+            rep.fail(f"has_no names {what}: the target declares that it has none, and there are {count}")
 
     def rel_to_cfg(self, s: str) -> Path:
         return (self.path.parent / s).resolve()

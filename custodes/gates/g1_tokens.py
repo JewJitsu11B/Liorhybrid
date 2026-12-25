@@ -1,6 +1,8 @@
 """G1: forbidden-token scan over every .lean file of the target (libraries and strays).
 
-Comments, docstrings and string literals are stripped first, so prose like "no sorry" passes.
+The unchanged text of every file is searched. For a file with one of the words Lean itself says where each of them stands:
+in a comment or a literal, so prose like "no sorry" passes, or in code. A file with a word that Lean cannot read is refused
+(gates/lean_text.py; what no search of the text can see is written there too).
 G2 is authoritative for axioms; G1 catches what an axiom audit cannot see
 (implemented_by, extern, unsafe, skipKernelTC, ...).
 """
@@ -11,7 +13,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
-from gates.common import Report, all_lean_files, load_target, main_wrapper, target_arg  # noqa: E402
+from gates.common import Report, all_lean_files, glob_files, load_target, main_wrapper, target_arg  # noqa: E402
+from gates.lean_text import Found, host_of, read_all, refusal, source  # noqa: E402
 
 FORBIDDEN = {
     "sorry": r"\bsorry\b",
@@ -27,55 +30,25 @@ FORBIDDEN = {
 }
 
 
-def strip_comments_and_strings(src: str) -> str:
-    """Replace comments (nested /- -/, --) and string/char literals with spaces, keeping newlines."""
-    out: list[str] = []
-    i, n, depth = 0, len(src), 0
-    while i < n:
-        c2 = src[i:i + 2]
-        if depth > 0:
-            if c2 == "/-":
-                depth += 1; out.append("  "); i += 2
-            elif c2 == "-/":
-                depth -= 1; out.append("  "); i += 2
-            else:
-                out.append("\n" if src[i] == "\n" else " "); i += 1
-            continue
-        if c2 == "/-":
-            depth = 1; out.append("  "); i += 2
-        elif c2 == "--":
-            j = src.find("\n", i)
-            j = n if j == -1 else j
-            out.append(" " * (j - i)); i = j
-        elif src[i:i + 3] == "'\"'":  # the char literal '"'
-            out.append("   "); i += 3
-        elif src[i] == '"':
-            j = i + 1
-            while j < n and src[j] != '"':
-                j += 2 if src[j] == "\\" else 1
-            out.append(" " * (min(j, n - 1) - i + 1)); i = j + 1
-        elif src[i] == "«":  # quoted identifiers may contain anything
-            j = src.find("»", i)
-            j = n - 1 if j == -1 else j
-            out.append("x" * (j - i + 1)); i = j + 1
-        else:
-            out.append(src[i]); i += 1
-    return "".join(out)
+def forbidden(found: list[Found]) -> list[tuple[int, str]]:
+    """(line, token) for every forbidden token among the words that are code."""
+    return sorted({(f.line, tok) for f in found for tok, rx in FORBIDDEN.items() if re.search(rx, f.word)})
 
 
 def gate() -> int:
     t = load_target(target_arg())
     rep = Report("G1")
     files = all_lean_files(t)
-    if not files:
-        rep.note("no .lean files found")
-    for p in files:
-        code = strip_comments_and_strings(p.read_text(encoding="utf-8"))
-        for lineno, line in enumerate(code.splitlines(), 1):
-            for tok, rx in FORBIDDEN.items():
-                if re.search(rx, line):
-                    rep.fail(f"{p.relative_to(t.root)}:{lineno}: forbidden token `{tok}`")
-    rep.note(f"scanned {len(files)} .lean files")
+    t.refuse_empty(rep, "lean_files", len(files), "no .lean files found: nothing was scanned")
+    read = read_all({p: source(p) for p in files}, FORBIDDEN, host_of(t.root, t.lean()),
+                    fragments=glob_files(t.root, t.lean().get("templates", [])))
+    for p, r in read.items():
+        if r.refused:
+            rep.fail(refusal(str(p.relative_to(t.root)), r))
+            continue
+        for lineno, tok in forbidden(r.found):
+            rep.fail(f"{p.relative_to(t.root)}:{lineno}: forbidden token `{tok}`")
+    rep.note(f"scanned {len(files)} .lean files, {sum(r.asked for r in read.values())} of them with a word for Lean to place")
     return rep.finish()
 
 

@@ -77,7 +77,7 @@ def test_index_unsigned_only_when_asked_and_never_with_a_bad_signature(
         return _V(False)
 
     def check(p: Path) -> tuple[dict[str, object], dict[str, set[str]]]:
-        return {"run": "r"}, {"k": {"N"}}
+        return {"run": "r", "facts": declcert.FACTS}, {"k": {"N"}}
     monkeypatch.setattr(sign, "verify", verify)
     monkeypatch.setattr(declcert, "check_bundle", check)
     assert declcert.Index.load([a, b], tmp_path).bundles == []                       # default: signed only

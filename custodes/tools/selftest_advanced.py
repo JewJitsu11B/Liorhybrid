@@ -178,6 +178,12 @@ def env_with(**kw: object) -> dict[str, str]:
     return e
 
 
+# For a gate that is started on a planted fault, as G0 does: it reuses no answer and signs none. An overlay has the signer list
+# of the checkout, so without this the key of the machine would sign what a gate computed about the fault (v0.1.9.1). The gates
+# on the real targets keep the store: those are the answers it is for.
+NOTHING_SIGNED = {"CUSTODES_COLD": "1", "CUSTODES_RECEIPT_WRITE": "0"}
+
+
 # ------------------------------------------------------------------ checkout snapshot
 
 def snapshot(root: Path) -> dict[str, str]:
@@ -513,7 +519,7 @@ def b_paper_g4(root: Path, m: Table) -> Mutant:
     try:
         apply_edit(o / m["file"], m["find"], m["replace"], m.get("first", False))
         rc, out, dt = sh([sys.executable, str(o / "gates" / "g4_registry.py"), "--target", str(o / "targets" / "custodes.toml")],
-                         cwd=o, env=env_with(), timeout=3600)
+                         cwd=o, env=env_with(**NOTHING_SIGNED), timeout=3600)
     finally:
         shutil.rmtree(o.parent, ignore_errors=True)
     caught = rc != 0 and m["expect"] in out
@@ -562,7 +568,7 @@ def b_gate(root: Path, s: dict[str, str]) -> Mutant:
         one = o / "gates" / f"one_{s['gate']}.toml"
         one.write_text(gate_block((o / "gates" / "gates.toml").read_text(), s["gate"]) + "\n")
         rc, out, dt = sh([sys.executable, str(o / "gates" / "g0_meta.py"), "--gates", str(one)], cwd=o / "gates",
-                         env=env_with(), timeout=5400)
+                         env=env_with(**NOTHING_SIGNED), timeout=5400)
     finally:
         shutil.rmtree(o.parent, ignore_errors=True)
     caught = rc != 0 and s["expect"] in out
@@ -575,7 +581,7 @@ def b_case_partial(root: Path) -> Mutant:
     """The paper's gate table says G2 rejects `partial`. G0 has no fixture for it; this case is that fixture."""
     case = root / "tools" / "fixtures" / "g2_fail_partial"
     rc, out, dt = sh([sys.executable, str(root / "gates" / "g2_axioms.py"), "--target", str(case / "target.toml")],
-                     cwd=root / "gates", env=env_with(), timeout=1800)
+                     cwd=root / "gates", env=env_with(**NOTHING_SIGNED), timeout=1800)
     exp = (case / "expect").read_text().splitlines()[1]
     caught = rc != 0 and exp in out
     return {"id": "gate_G2_rejects_partial", "layer": "gate", "caught": caught, "secs": round(dt, 1),

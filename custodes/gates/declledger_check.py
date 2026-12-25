@@ -247,7 +247,7 @@ def run_axioms_case(c: Table, rep: Report, td: Path) -> None:
     for f in found:
         rep.fail(f)
     info = g3.scan_export(rw)
-    bad = sorted({g3.dotted(a) for a in info["axioms"]} - ALLOWED_AXIOMS - {g3.dotted(n) for n in ok})
+    bad = g3.unpermitted_axioms(info["axioms"], ok)
     if bad:
         rep.fail(f"non-standard axioms in the closure: {', '.join(bad)}")
     rep.note(f"{len(ok)} certified theorem(s) accepted as temporary axioms")

@@ -18,6 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -25,6 +26,9 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
 sys.path.insert(0, str(REPO))
 from custodes_cert import emit, sat, schema, specs, specs_sat  # noqa: E402
+
+if TYPE_CHECKING:
+    from gates import lean_text       # imported where it is used: the mutmut stage has no gates/
 
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
@@ -59,8 +63,10 @@ def test_recheck_passes_corpus() -> None:
 
 
 @checkout_subprocess
-def test_faults_and_sabotage_python_z3_heartbeat_scope() -> None:
-    r = run("tools/sat_faults.py", "--sabotage")
+@pytest.mark.parametrize("part", ["python", "g2"])
+def test_faults_and_sabotage_python_z3_heartbeat_scope(part: str) -> None:
+    """g2: the heartbeat rule, which asks Lean where each word stands; the CI job has no Lean."""
+    r = run("tools/sat_faults.py", "--part", part, "--sabotage")
     assert r.returncode == 0 and " FAIL=0" in r.stdout, r.stdout[-2000:]
     for d in ("python", "tools", "gates"):
         assert not list((REPO / d).rglob(f"*_{SBT}_sabotage_tmp*"))
@@ -194,8 +200,16 @@ def _g2() -> ModuleType:
     return mod
 
 
-def test_heartbeat_policy_and_rule(tmp_path: Path) -> None:
+def _every_place_is_code(path: Path, text: str, hits: list[lean_text.Hit], host: Path) -> lean_text.Answer:
+    """Stands for Lean, which these tests do not need: they are about the rule, and tests/test_lean_text.py about the reader."""
+    from gates import lean_text
+    return lean_text.Answer([{"is": "code", "value": text.encode()[h.stop:].decode().split()[0]} for h in hits])
+
+
+def test_heartbeat_policy_and_rule(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     g2 = _g2()
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    monkeypatch.setenv("CUSTODES_RECEIPT_WRITE", "0")
     ceiling = g2.load_heartbeat_policy()
     assert ceiling == 400000
     gen = tmp_path / "tools" / "gen.py"
@@ -204,26 +218,19 @@ def test_heartbeat_policy_and_rule(tmp_path: Path) -> None:
     f = tmp_path / "M.lean"
     f.write_text("set_option maxHeartbeats 400001 in\ntheorem t : True := trivial\n")
     (tmp_path / "M.meta.toml").write_text('generated_by = "tools/gen.py"\nmax_heartbeats = 400001\n')
-    fails, _ = g2.heartbeat_findings([f], tmp_path, ceiling)
+    fails, _ = g2.heartbeat_findings([f], tmp_path, ceiling, REPO / "lean", _every_place_is_code)
     assert fails and all(x.startswith("heartbeats-above-ceiling:") for x in fails)
     f.write_text("set_option maxHeartbeats 400000 in\ntheorem t : True := trivial\n")
     (tmp_path / "M.meta.toml").write_text('generated_by = "tools/gen.py"\nmax_heartbeats = 400000\n')
-    fails, notes = g2.heartbeat_findings([f], tmp_path, ceiling)
+    fails, notes = g2.heartbeat_findings([f], tmp_path, ceiling, REPO / "lean", _every_place_is_code)
     assert not fails and notes and "max_heartbeats = 400000" in notes[0]
     (tmp_path / "M.meta.toml").unlink()
-    fails, _ = g2.heartbeat_findings([f], tmp_path, ceiling)
+    fails, _ = g2.heartbeat_findings([f], tmp_path, ceiling, REPO / "lean", _every_place_is_code)
     assert [x.split(":")[0] for x in fails] == ["heartbeats-undeclared"]
     bad = tmp_path / "bad.toml"
     bad.write_text("ceiling = 0\n")
     with pytest.raises(g2.GateError):
         g2.load_heartbeat_policy(bad)
-
-
-def test_heartbeat_comment_stripping() -> None:
-    g2 = _g2()
-    s = "a -- set_option maxHeartbeats 1\n/- x /- nested -/ set_option maxHeartbeats 2 -/ b\n/-- doc -/ c"
-    out = g2.strip_lean_comments(s)
-    assert "maxHeartbeats" not in out and "a" in out and "b" in out and "c" in out
 
 
 def test_library_has_no_heartbeat_raise() -> None:
@@ -241,8 +248,10 @@ def test_generated_modules_have_sidecars() -> None:
 
 
 @checkout_subprocess
-def test_arrow_lean_regenerates_the_modules(tmp_path: Path) -> None:
+def test_arrow_lean_regenerates_the_modules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """arrow_lean.py, re-pointed to the corpus copies, writes the shipped modules byte for byte."""
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    monkeypatch.setenv("CUSTODES_RECEIPT_WRITE", "0")
     (tmp_path / "Custodes" / "Social").mkdir(parents=True)
     r = run("tools/sat/arrow_lean.py", "--out", str(tmp_path))
     assert r.returncode == 0, r.stderr
@@ -255,7 +264,7 @@ def test_arrow_lean_regenerates_the_modules(tmp_path: Path) -> None:
     assert base.count("set_option maxHeartbeats 300000 in") == 2
     g2 = _g2()
     fails, notes = g2.heartbeat_findings([tmp_path / "Custodes" / "Social" / "ArrowBase.lean"], REPO,
-                                         g2.load_heartbeat_policy())
+                                         g2.load_heartbeat_policy(), REPO / "lean", _every_place_is_code)
     assert not fails and notes
 
 

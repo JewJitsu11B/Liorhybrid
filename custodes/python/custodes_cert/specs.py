@@ -8,7 +8,7 @@ from fractions import Fraction as F
 from typing import Generic, TypedDict, TypeGuard, TypeVar
 
 from . import exact, games, lp, schema
-from .schema import GI, Cert, QMat, SchemaError, dec_mat, is_list, dec_q, dec_qi, dec_vec, enc_q, enc_qi
+from .schema import GI, Cert, QMat, SchemaError, dec_mat, is_list, is_obj, dec_q, dec_qi, dec_vec, enc_q, enc_qi
 
 T = TypeVar("T")
 GMat = list[list[GI]]
@@ -38,6 +38,85 @@ def lmat(M: Sequence[Sequence[T]], lit: Callable[[T], str], cols: int) -> str:
 
 def mtype(r: int, c: int, K: str) -> str:
     return f"Matrix (Fin {r}) (Fin {c}) {K}"
+
+
+# The keys of each spec's `data`: (required, optional), the one place that names them. `check_data_keys` refuses every
+# other key, on every route that renders a certificate (TypedSpec.render: emit.emit and api._validate). A key nobody
+# reads is a value the author believes is checked: `counts` misspelled as `count` was emitted, and the kernel accepted
+# the claim without the counts. rust/custodes-cert/src/spec.rs (check_data) has the same lists in Rust;
+# tests/test_data_keys.py compares the two.
+_KEYS: dict[str, tuple[str, str]] = {
+    "Q.unique_solve": ("A B x b", ""),
+    "Q.inverse": ("A B", ""),
+    "Q.det": ("A L U d", "swaps"),
+    "Q.posdef": ("A L dv", ""),
+    "Q.nullity": ("A N P Q R k r", ""),
+    "Q.singular": ("A x", ""),
+    "QI.unitary": ("A", ""),
+    "QI.posdef": ("A L dv", ""),
+    "QI.spin": ("M L", ""),
+    "Fin.monoid": ("T e", ""),
+    "Q.lp_optimal": ("A b c x y v", ""),
+    "Q.lp_infeasible": ("A b y", ""),
+    "Q.lp_unbounded": ("A b c x r", ""),
+    "Q.lp_iis": ("A b rows farkas points", ""),
+    "Q.game_pure_nash": ("s u p", ""),
+    "Q.game_no_pure_nash": ("s u", ""),
+    "Q.game_mixed_nash": ("s u sigma", ""),
+    "Q.game_eps_nash": ("s u sigma eps", ""),
+    "Q.game_dominated": ("s u i a mu", ""),
+    "Q.game_undominated": ("s u i a beta", ""),
+    "Q.game_pareto_efficient": ("s u p", ""),
+    "Q.game_pareto_dominated": ("s u p q", ""),
+    "Q.game_correlated": ("s u pi", ""),
+    "Q.game_not_correlated": ("s u pi", ""),
+    "Q.game_zero_sum_value": ("s u sigma v", ""),
+    "Q.game_interval_accept": ("s lo hi p", ""),
+    "Q.game_interval_reject": ("s lo hi p", ""),
+    "Q.game_interval_abstain": ("s lo hi p u_yes u_no", ""),
+    "Q.game_ess": ("A x B L dv", ""),
+    "Q.game_not_ess": ("A x y", ""),
+    "Q.game_potential": ("s u pot p", ""),
+    "Q.game_no_potential": ("s u p i a j b", ""),
+    "Q.coop_core_member": ("n v x", ""),
+    "Q.coop_core_empty": ("n v lambda", ""),
+    "Q.mod_conditional": ("n x tau stratum L U verdict", ""),
+    "Q.mod_contrast": ("n x tau strata L1 U1 L2 U2 verdict", ""),
+    "Q.vote_condorcet_winner": ("n ballots x", "counts"),
+    "Q.vote_no_condorcet": ("n ballots defeaters", "counts"),
+    "Q.vote_plurality": ("n ballots winners", "counts"),
+    "Q.vote_copeland": ("n ballots winners", "counts"),
+    "Q.vote_borda": ("n ballots winners", "counts scores"),
+    "Q.vote_manipulable": ("n ballots rule tiebreak voter misreport", "counts dictator"),
+    "Q.vote_not_manipulable": ("n ballots rule tiebreak voter", "counts dictator"),
+    "Q.marg_upper": ("vars scopes tables c u y p_star", ""),
+    "Q.marg_lower": ("vars scopes tables c l y p_star", ""),
+    "Q.marg_verdict": ("vars scopes tables c tau L U y_lower p_lower y_upper p_upper verdict", ""),
+    "Q.marg_nonidentified": ("vars scopes tables c p p_prime", ""),
+    "Q.marg_no_joint": ("vars scopes tables y", ""),
+    "B.sat_unsat": ("nvars cnf lrat", ""),
+    "B.arrow_base": ("voters alts iia_mode lrat", ""),
+    "Q.img_stack": ("n d0 kind e_source e L kernel U M t dominant scope verdict", ""),
+    "Q.img_grid": ("W H x0 x1 y0 y1 lw lh fx fy", ""),
+}
+DATA_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    s: (tuple(req.split()), tuple(opt.split())) for s, (req, opt) in _KEYS.items()}
+
+
+def check_data_keys(spec_id: str, data: object) -> None:
+    """Refuse `data` unless it is an object with every required key of the spec and no key the spec does not know. A
+    spec without an entry in DATA_KEYS is refused too: a new spec cannot leave its keys unchecked."""
+    if spec_id not in DATA_KEYS:
+        raise SchemaError(f"no data keys listed for {spec_id}: add it to specs.DATA_KEYS")
+    if not is_obj(data):
+        raise SchemaError(f"the data of {spec_id} is not an object")
+    req, opt = DATA_KEYS[spec_id]
+    unknown = sorted(str(k) for k in data if k not in req and k not in opt)
+    missing = [k for k in req if k not in data]
+    if unknown or missing:
+        what = [f"unknown data key {k!r}" for k in unknown] + [f"missing data key {k!r}" for k in missing]
+        raise SchemaError(f"{spec_id}: {', '.join(what)}; the data keys must be exactly {', '.join(req)}"
+                          + (f" (optional: {', '.join(opt)})" if opt else ""))
 
 
 # ---------- spec definitions ----------
@@ -83,6 +162,7 @@ class TypedSpec(Spec, Generic[D]):
     def render(self, data: Data, band_rows: int | None, engine: str) -> str:
         # engine: "intlist" (O(n³) work on List ℤ; default where available), "matrix" (decide on Matrix),
         # with optional row bands. The data and the `result` statement are the same for every engine.
+        check_data_keys(self.spec_id, data)
         d = self.decode(data)
         body = self.intlist(d) if engine in ("auto", "intlist") else None
         if body is None and band_rows:

@@ -557,7 +557,10 @@ def gate() -> int:
         raise GateError(f"[papers] vacuity must be \"fail\" or \"warn\", got {vac_mode!r}")
     papers = glob_files(t.root, pcfg["tex"])
     tags = paper_tags(t, papers)
+    t.refuse_empty(rep, "papers", len(papers), f"no papers match {pcfg['tex']}")
     tags = split_tags(t, pcfg, papers, tags, rep)
+    if papers:                      # after the split: what counts is what this target checks itself
+        t.refuse_empty(rep, "tags", len(tags), "no \\lean tags for this target in the papers: no statement was checked")
     reg_path = t.rel_to_cfg(pcfg["registry"])
     ctx = lean_ctx(t) if tags or ccfg else None
     results = resolve(ctx, list(tags)) if ctx is not None and tags else []

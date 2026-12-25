@@ -1,6 +1,7 @@
 {
  "schema": "custodes.runreport/1",
  "planted": "fail_waived_g8",
+ "record_required": [],
  "steps": [
   {
    "step": "g0",

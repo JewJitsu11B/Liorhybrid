@@ -1,5 +1,6 @@
 name = "fx"
 root = "."
+has_no = ["tags"]
 [lean]
 mode = "file"
 files = ["X.lean"]

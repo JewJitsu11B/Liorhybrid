@@ -3,7 +3,8 @@
 The runner refuses a release run without one (python/custodes_cert/launchcheck.py). Tests that exercise other parts
 of a release run (signing, the release principal, the pin) call `provide` to name a valid checklist through
 $CUSTODES_RELEASE_CHECKLIST. Their checkouts have no commit, so `provide` stubs the commit lookup with a fixed id
-and writes the checklist for that id; tests/test_release_checklist.py tests the real lookup and every refusal."""
+and writes the checklist for that id; tests/test_release_checklist.py tests the real lookup and every refusal. The
+smoke receipt a release launch also needs (v0.1.9.1) is stubbed as passed for the same reason."""
 from __future__ import annotations
 
 import json
@@ -12,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from custodes_cert import launchcheck
+from custodes_cert import launchcheck, smoke
 
 SECTIONS = ("Mission", "Enemy", "Terrain", "Troops", "Time", "Civil")
 SOPS: dict[str, object] = {
@@ -42,7 +43,11 @@ def provide(tmp: Path, mp: pytest.MonkeyPatch) -> Path:
     def stub_head(root: Path) -> str:
         return STUB_COMMIT
 
+    def lane_passed(root: Path, path: Path | None, env: object = None) -> list[str]:
+        return []
+
     mp.setattr(launchcheck, "head_commit", stub_head)
+    mp.setattr(smoke, "release_problems", lane_passed)   # the smoke receipt is tested in tests/test_fail_closed.py
     p = checklist(tmp / "launch_checklist", STUB_COMMIT)
     mp.setenv(launchcheck.CHECKLIST_ENV, str(p))
     return p

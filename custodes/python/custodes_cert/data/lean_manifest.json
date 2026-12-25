@@ -74,7 +74,7 @@
   "lean/Custodes/Optimization/ShortestPath.lean": "4fc7069162af001624be49560b6dc3d72d8f09198c8b2832a211bd7bc7fb14ad",
   "lean/Custodes/Policy/Budget.lean": "edceac9bb7302f76bc669c94ce7967475a199c08bf72d9aff28ff3805b7118c6",
   "lean/Custodes/Policy/Gate.lean": "dd410b850ec55bdf234c440fcd9ad4702503bcf407103a4eacf598abc89f91a7",
-  "lean/Custodes/Policy/Main.lean": "6517f62757715a37365a889be657801b5d6ed3bb4c106c2e665484fac3b16960",
+  "lean/Custodes/Policy/Main.lean": "dfa57d7f5794ca8b942dcd4601bd37231b32f1a9b286f48f8bfebae2e019909b",
   "lean/Custodes/Scalar/QI.lean": "6b82bd2ab7a5d4005797078cfd5feffe4d764d5c736752e8a867f06c9e106365",
   "lean/Custodes/Semiotics/Histories.lean": "16f0e3cc9ddcb8be29c90d6a06f95d3bd078b160e9d931385a5c9758f1e1d704",
   "lean/Custodes/Semiotics/Readings.lean": "ec27e627d06f09b005b6abc192d9b8436d9fcd0b92865cef49c2bc7c56dec7e4",

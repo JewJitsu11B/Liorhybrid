@@ -24,14 +24,16 @@ sys.path.insert(0, str(REPO))
 from tools import sabotage_tmp as sbt  # noqa: E402
 
 
-def test_hb_faults_and_sabotage() -> None:
+@pytest.mark.parametrize(("part", "passes"), [("python", 32), ("g2", 29)], ids=["python", "g2"])
+def test_hb_faults_and_sabotage(part: str, passes: int) -> None:
+    """g2: the cases of G2's rule, which asks Lean where each word stands; the CI job has no Lean."""
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
-    r = subprocess.run([sys.executable, "tools/hb_faults.py", "--sabotage"], capture_output=True, text=True, env=env,
+    r = subprocess.run([sys.executable, "tools/hb_faults.py", "--part", part, "--sabotage"], capture_output=True, text=True, env=env,
                        cwd=REPO, timeout=600)
     out = r.stdout + r.stderr
     assert r.returncode == 0, out[-3000:]
     assert "FAIL" not in out.replace("FAIL=0", ""), out[-3000:]
-    assert "PASS=61 FAIL=0" in out, out[-500:]
+    assert f"PASS={passes} FAIL=0" in out, out[-500:]
     for d in ("gates", "python", "tools"):
         assert not list((REPO / d).rglob(f"*_{SBT}_sabotage_tmp*"))
 
@@ -55,6 +57,19 @@ def test_g2_heartbeat_fixtures_are_current() -> None:
     cases = [d for d in (REPO / "gates" / "fixtures" / "g2").iterdir() if f"_{hb.FIXTURE_PREFIX}" in d.name]
     assert len(cases) == len(hb.EM_CASES)
     assert {d.name.split("_", 1)[0] for d in cases} == {"pass", "fail"}
+
+
+def test_the_fixtures_are_made_without_signing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """G2 asks Lean about the emitted faults here too, and would sign the answers (v0.1.9.1)."""
+    hb, seen = _hb(), list[tuple[str | None, str | None]]()
+
+    def fixtures(check: bool) -> int:
+        seen.append((os.environ.get("CUSTODES_COLD"), os.environ.get("CUSTODES_RECEIPT_WRITE")))
+        return 0
+    monkeypatch.setattr(hb, "g0_fixtures", fixtures)
+    for v in ("CUSTODES_COLD", "CUSTODES_RECEIPT_WRITE"):
+        monkeypatch.setenv(v, "")           # put back after the test
+    assert hb.main(["--g0-fixtures", "--check"]) == 0 and seen == [("1", "0")]
 
 
 def _g0(tmp: Path, script: Path, cases: list[Path]) -> subprocess.CompletedProcess[str]:
