@@ -1536,3 +1536,26 @@ def test_missing_is_fast_and_starts_no_lean(module: SimpleNamespace, monkeypatch
     t0 = time.monotonic()
     assert len(cs.missing([module.root])) == 302
     assert time.monotonic() - t0 < 2
+
+
+def test_one_run_examines_a_file_of_the_store_once_and_other_bytes_afresh(module: SimpleNamespace,
+                                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    """The hook asks once per checkout. What it keeps must not hide a file that was changed between two questions."""
+    asked: list[str] = []
+    real_m, real_v = cs.module_problems, cs.examine
+    monkeypatch.setattr(cs, "module_problems", lambda h, rows: asked.append("module") or real_m(h, rows))
+    monkeypatch.setattr(cs, "examine", lambda p: asked.append("verdict") or real_v(p))
+    record = Path(certify(module)["stored"])
+    asked.clear()
+    seen = cs.Seen()
+    first = cs.missing([module.proj], seen=seen)
+    n = len(asked)
+    assert n > 0 and cs.missing([module.proj], seen=seen) == first and len(asked) == n
+    assert cs.missing([module.proj]) == first and len(asked) == 2 * n       # another run examines everything again
+    whole = record.read_bytes()
+    record.chmod(0o644)
+    record.write_bytes(whole.replace(b'"nanoda":"PASS"', b'"nanoda":"FAIL"'))
+    assert record.read_bytes() != whole
+    assert len(cs.missing([module.proj], seen=seen)) == len(first) + 1      # same run, same name, other bytes
+    record.write_bytes(whole)
+    assert cs.missing([module.proj], seen=seen) == first
