@@ -145,8 +145,10 @@ jobs:
           path: dist/*.whl
           if-no-files-found: error
 
+  # After all wheels: if one platform's program differs, or its wheel fails otherwise, there is no sdist, and the release
+  # gate takes no release without one. pip would build the same program from the sdist there, compared by nobody.
   sdist:
-    needs: preflight
+    needs: [preflight, wheels]
     if: needs.preflight.outputs.build == 'true'
     runs-on: ubuntu-24.04
     steps:

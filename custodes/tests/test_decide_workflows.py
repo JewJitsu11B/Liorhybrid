@@ -96,6 +96,28 @@ def test_every_program_is_compared_before_it_is_handed_on() -> None:
         assert exe in found[compare]["run"] and f"cp {exe} " in found[pack]["run"], p
 
 
+def stops_the_release(yml: str) -> bool:
+    """A wheel job that fails leaves the run without an sdist: the sdist job waits for all of them, has no condition that
+    lets it run after a failure (always(), failure(), ! cancelled()), and no failure is passed over."""
+    wheels, sdist = ([ln.strip() for ln in re.sub(r"(^|\s)#.*", "", job(n, yml).split("    steps:\n")[0], flags=re.M).splitlines()
+                      if ln.strip()] for n in ("wheels", "sdist"))
+    return (sdist == ["needs: [preflight, wheels]", "if: needs.preflight.outputs.build == 'true'", "runs-on: ubuntu-24.04"]
+            and not any("continue-on-error" in ln for ln in wheels) and yml.count("dist/*.tar.gz") == 1)
+
+
+def test_a_difference_on_one_platform_leaves_no_sdist() -> None:
+    """The gate refuses a release without an sdist (test_owner_signoff.py, test_release_publish_gate.py)."""
+    yml = text(OWN / "pypi.yml")
+    assert stops_the_release(yml)
+    needs, build = "    needs: [preflight, wheels]\n", "    if: needs.preflight.outputs.build == 'true'\n    runs-on: ubuntu-24.04\n"
+    for old, new in ((needs, "    needs: preflight\n"), (needs, "    needs: preflight   # [preflight, wheels]\n"),
+                     (build, build.replace("if: ", "if: always() && ")), (build, build.replace("if: ", "if: ${{ !cancelled() }} && ")),
+                     ("      fail-fast: false\n", "      fail-fast: false\n    continue-on-error: true\n"),
+                     ("          path: dist/*.whl\n", "          path: |\n            dist/*.whl\n            dist/*.tar.gz\n")):
+        assert yml.count(old) == 1, old
+        assert not stops_the_release(yml.replace(old, new)), new
+
+
 def test_a_platform_that_is_not_compared_is_named() -> None:
     words = "step decisions not compared on this platform"
     assert text(REPO / "tools" / "release_attach.py").count(words) == 1
