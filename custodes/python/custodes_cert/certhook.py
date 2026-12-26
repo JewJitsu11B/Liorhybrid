@@ -262,8 +262,9 @@ def look(roots: list[Path], st: Doc, data: Doc) -> tuple[list[certstore.Item], l
     cloud = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
     new: dict[str, certstore.Item] = {}
     old: dict[str, certstore.Item] = {}
+    seen = certstore.Seen()         # the checkouts share one store
     for r in roots:
-        items = certstore.missing([r], cloud=cloud)
+        items = certstore.missing([r], cloud=cloud, seen=seen)
         fresh = {i.id for i in new_items(items, r, st, data)}
         for i in items:
             (new if i.id in fresh else old)[i.id] = i
@@ -280,8 +281,9 @@ def answer(mode: str, data: Doc, roots: list[Path], state: Path | None) -> Doc |
     st = load(sf)
     if mode == "start":
         cloud = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
+        seen = certstore.Seen()
         for r in roots:
-            new_items(certstore.missing([r], cloud=cloud), r, st, data)     # sets the baseline of a folder without one
+            new_items(certstore.missing([r], cloud=cloud, seen=seen), r, st, data)     # sets the baseline of a folder without one
         save(sf, st)
         return None
     if mode == "post":

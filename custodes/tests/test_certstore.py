@@ -1536,3 +1536,82 @@ def test_missing_is_fast_and_starts_no_lean(module: SimpleNamespace, monkeypatch
     t0 = time.monotonic()
     assert len(cs.missing([module.root])) == 302
     assert time.monotonic() - t0 < 2
+
+
+def test_one_run_examines_a_file_of_the_store_once_and_other_bytes_afresh(module: SimpleNamespace,
+                                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    """The hook asks once per checkout. What it keeps must not hide a file that was changed between two questions."""
+    asked: list[str] = []
+    real_m, real_v = cs.module_problems, cs.examine
+
+    def module_problems(h: dict[str, Any], rows: list[dict[str, Any]]) -> list[str]:
+        asked.append("module")
+        return real_m(h, rows)
+
+    def examine(p: Path, files: tuple[bytes, bytes] | None = None) -> tuple[list[str], str]:
+        asked.append("verdict")
+        return real_v(p, files)
+    monkeypatch.setattr(cs, "module_problems", module_problems)
+    monkeypatch.setattr(cs, "examine", examine)
+    record = Path(certify(module)["stored"])
+    asked.clear()
+    seen = cs.Seen()
+    first = cs.missing([module.proj], seen=seen)
+    n = len(asked)
+    assert n > 0 and cs.missing([module.proj], seen=seen) == first and len(asked) == n
+    assert cs.missing([module.proj]) == first and len(asked) == 2 * n       # another run examines everything again
+    whole = record.read_bytes()
+    record.chmod(0o644)
+    record.write_bytes(whole.replace(b'"nanoda":"PASS"', b'"nanoda":"FAIL"'))
+    assert record.read_bytes() != whole
+    assert len(cs.missing([module.proj], seen=seen)) == len(first) + 1      # same run, same name, other bytes
+    record.write_bytes(whole)
+    assert cs.missing([module.proj], seen=seen) == first
+
+
+def test_one_run_keeps_a_verdict_only_for_the_bytes_it_examined(tree: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A record, or the certificate it names, that changes between two questions of one run is examined afresh."""
+    assert run.main([str(tree.cert)]) == 0
+    v = verdict_file(tree.store)
+    (c,) = (tree.store / "accepted" / "certificates").iterdir()
+    seen, real = cs.Seen(), cs.examine
+    asked: list[Path] = []
+
+    def examine(p: Path, files: tuple[bytes, bytes] | None = None) -> tuple[list[str], str]:
+        asked.append(p)
+        return real(p, files)
+    monkeypatch.setattr(cs, "examine", examine)
+    whole = cs.missing([tree.root], seen=seen)
+    assert cs.missing([tree.root], seen=seen) == whole and asked == [v]
+    for f, old, new in ((v, b'"ACCEPT"', b'"REJECT"'), (c, b'"spec_id"', b'"spec_iq"')):
+        data = f.read_bytes()
+        f.chmod(0o644)
+        f.write_bytes(data.replace(old, new))
+        assert f.read_bytes() != data
+        assert len(cs.missing([tree.root], seen=seen)) == len(whole) + 1, f.name
+        f.write_bytes(data)
+        assert cs.missing([tree.root], seen=seen) == whole
+    other = v.with_name("0" * 64 + ".json")     # the same bytes under another key do not hold
+    v.rename(other)
+    assert len(cs.missing([tree.root], seen=seen)) == len(whole) + 1
+
+
+def test_a_verdict_that_changes_while_it_is_examined_is_not_kept(tree: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert run.main([str(tree.cert)]) == 0
+    v = verdict_file(tree.store)
+    v.chmod(0o644)
+    whole = v.read_bytes()
+    bad = whole.replace(b'"ACCEPT"', b'"REJECT"')
+    n = len(cs.missing([tree.root]))
+    v.write_bytes(bad)
+    seen, real = cs.Seen(), cs.examine
+
+    def examine(p: Path, files: tuple[bytes, bytes] | None = None) -> tuple[list[str], str]:
+        p.write_bytes(whole)
+        r = real(p, files)
+        p.write_bytes(bad)
+        return r
+    monkeypatch.setattr(cs, "examine", examine)
+    assert len(cs.missing([tree.root], seen=seen)) == n + 1
+    monkeypatch.setattr(cs, "examine", real)
+    assert len(cs.missing([tree.root], seen=seen)) == n + 1

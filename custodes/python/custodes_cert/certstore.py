@@ -297,12 +297,13 @@ def _emitted(rec: Doc, cert: Doc) -> tuple[list[str], str]:
     return ([] if res == rec.get("result") else [f"the result is not {res}"]), SAME
 
 
-def examine(path: Path) -> tuple[list[str], str]:
-    """(problems, emitter state) of a stored verdict record and the certificate it names, read again from both files.
+def examine(path: Path, files: tuple[bytes, bytes] | None = None) -> tuple[list[str], str]:
+    """(problems, emitter state) of a stored verdict record and the certificate it names, read again from both files,
+    or of the given bytes of both, so that a finding kept for later is about those bytes and no others.
     `check` and `missing` both decide by this. The state is SAME, OTHER or NONE, and "" for a record with problems.
     Never raises, for the reason module_problems gives."""
     try:
-        problems, state = _examine(path)
+        problems, state = _examine(path, files)
         return problems, "" if problems else state
     except (TypeError, ValueError, KeyError, AttributeError, RecursionError) as e:
         return [f"malformed: {type(e).__name__}: {e}"], ""
@@ -313,9 +314,9 @@ def check_verdict(path: Path) -> list[str]:
     return examine(path)[0]
 
 
-def _examine(path: Path) -> tuple[list[str], str]:
+def _examine(path: Path, files: tuple[bytes, bytes] | None) -> tuple[list[str], str]:
     try:
-        rec: Any = lemmacert.parsed(path.read_text(encoding="utf-8"))
+        rec: Any = lemmacert.parsed(files[0].decode("utf-8") if files else path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         return [f"unreadable: {type(e).__name__}: {e}"], ""
     out, state = _verdict_problems(rec), ""
@@ -326,7 +327,7 @@ def _examine(path: Path) -> tuple[list[str], str]:
     sha = str(rec.get("certificate_sha256"))
     cp = path.parent.parent / "certificates" / f"{sha}.json"
     try:
-        c = schema.checked(lemmacert.parsed(cp.read_text(encoding="utf-8")))
+        c = schema.checked(lemmacert.parsed(files[1].decode("utf-8") if files else cp.read_text(encoding="utf-8")))
         if c["sha256"] != sha:
             out.append(f"the certificate {cp.name} holds another certificate")
         if c["spec_id"] != rec.get("spec_id"):
@@ -1137,23 +1138,61 @@ class _Known:
     other: list[str] = field(default_factory=list[str])     # records that hold, of another emitter: their file names
 
 
-def _known(store: Path | None, tops: Iterable[Path]) -> _Known:
+@dataclass
+class Seen:
+    """What one question to many checkouts found out about the files of the store they share, kept under the bytes
+    themselves: every file is read each time, and other bytes are examined afresh. For one run, never stored."""
+    modules: dict[bytes, Doc | None] = field(default_factory=dict[bytes, "Doc | None"])
+    verdicts: dict[tuple[Path, bytes, bytes], tuple[str, str] | None] = \
+        field(default_factory=dict[tuple[Path, bytes, bytes], "tuple[str, str] | None"])
+
+
+def _module_header(data: bytes, seen: Seen) -> Doc | None:
+    """The header of a module certificate that holds by itself, else None."""
+    if data not in seen.modules:
+        try:
+            h, rows = read_module(data)
+            seen.modules[data] = None if module_problems(h, rows) else h
+        except ValueError:
+            seen.modules[data] = None
+    return seen.modules[data]
+
+
+def _verdict_holds(p: Path, seen: Seen) -> tuple[str, str] | None:
+    """(emitter state, sha256 of the Lean text) of a verdict record that holds, else None."""
+    try:
+        data = p.read_bytes()
+        rec: object = json.loads(data)
+        if not schema.is_obj(rec):
+            return None
+        cert = (p.parent.parent / "certificates" / f"{rec.get('certificate_sha256')}.json").read_bytes()
+        k = (p, data, cert)
+        if k not in seen.verdicts:
+            problems, state = examine(p, (data, cert))
+            seen.verdicts[k] = None if problems else (state, str(rec["lean_sha256"]))
+        return seen.verdicts[k]
+    except (OSError, ValueError, RecursionError):
+        return None                 # `examine` finds a problem in each of these cases
+
+
+def _known(store: Path | None, tops: Iterable[Path], seen: Seen) -> _Known:
     d = folder(store)
     kn = _Known()
     copies = [p for t in tops for p in _git_files(t, f"*{SUFFIX}")]
     for p in [*sorted((d / "modules").glob("*.jsonl")), *copies]:
         try:
-            h, rows = read_module(p.read_bytes())
-        except (OSError, ValueError):
-            continue                # not a certificate that holds: what it stands for stays on the list
-        if not module_problems(h, rows) and (p in copies or p.stem == h["key"]):
+            h = _module_header(p.read_bytes(), seen)
+        except OSError:
+            continue
+        # None: not a certificate that holds; what it stands for stays on the list
+        if h is not None and (p in copies or p.stem == h["key"]):
             kn.modules.setdefault(str(h["module"]), []).append((p, h))
     for p in sorted((d / "verdicts").glob("*.json")):
-        problems, state = examine(p)
-        if not problems:
-            if state != SAME:
+        held = _verdict_holds(p, seen)
+        if held is not None:
+            if held[0] != SAME:
                 kn.other.append(p.name)
-            kn.lean.add(str(json.loads(p.read_text(encoding="utf-8"))["lean_sha256"]))
+            kn.lean.add(held[1])
     return kn
 
 
@@ -1208,12 +1247,13 @@ def _theorem_item(note: Path, store: Path) -> Item | None:
 
 
 def missing(roots: Iterable[Path], store: Path | None = None, cloud: bool = False,
-            notes: list[str] | None = None) -> list[Item]:
+            notes: list[str] | None = None, seen: Seen | None = None) -> list[Item]:
     """Everything made in the checkouts at `roots` that is not stored, compared by content. No Lean, no kernel. To
-    `notes` goes what is worth saying and is not missing."""
+    `notes` goes what is worth saying and is not missing. `seen`: one for all calls of one run, to examine a file of
+    the store once."""
     roots = [r.expanduser().resolve() for r in roots]
     tops = {t for r in roots if (t := _git_top(r)) is not None}
-    kn = _known(store, sorted(tops))
+    kn = _known(store, sorted(tops), seen if seen is not None else Seen())
     if kn.other and notes is not None:
         notes.append(f"{OTHER.upper()}: {len(kn.other)} stored certificate(s) hold a Lean text that this checkout's emitter "
                      f"does not give; they stand and are not missing, e.g. {kn.other[0]}")
