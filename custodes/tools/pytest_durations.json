@@ -24,6 +24,7 @@
   "tests/test_decide_program.py": 25.5,
   "tests/test_decide_side_by_side.py": 204.0,
   "tests/test_decide_wiring.py": 11.5,
+  "tests/test_decide_workflows.py": 52.0,
   "tests/test_declcert.py": 0.2,
   "tests/test_declledger.py": 0.5,
   "tests/test_declledger_incremental.py": 0,

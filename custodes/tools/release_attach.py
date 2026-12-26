@@ -36,6 +36,9 @@ sys.path.insert(0, str(ROOT / "python"))
 from custodes_cert import releasegate  # noqa: E402
 
 MIRROR = "JewJitsu11B/custodiet-scientiam"
+# pypi.yml compares the step decisions of each wheel's program on its own platform before it hands the wheel on; a build
+# from the sdist is compared by nobody, and the release says so
+NOT_COMPARED = "Built from source, macOS included: step decisions not compared on this platform."
 DECISION_FILES = ("receipt.json", "receipt.json.sig", "report.json", "report.json.sig")
 
 
@@ -66,7 +69,7 @@ def plan(root: Path, report_dir: Path, dists: Path, repo: str, target: str) -> t
     files = [str(report_dir / n) for n in DECISION_FILES] + [str(p) for p in releasegate.dist_files(dists)]
     cmd = ["gh", "release", "create", tag, "--repo", repo, "--target", target, "--title", tag,
            "--notes", f"Custodiet Scientiam {tag}. Signed release decision and dists attached; PyPI publishes "
-                      "only files the signed receipt binds.", *files]
+                      f"only files the signed receipt binds. {NOT_COMPARED}", *files]
     return probs, cmd
 
 
@@ -87,7 +90,7 @@ def plan_owner_signoff(root: Path, dists: Path, repo: str, target: str, manifest
     cmd = ["gh", "release", "create", tag, "--repo", repo, "--target", target, "--title", tag,
            "--notes", f"Custodiet Scientiam {tag}. Decision type {releasegate.OWNER_SIGNED}, not PASS: no battery "
                       "decision; the owner's approval on the pypi environment authorizes the publish. Manifest and "
-                      "dists attached.", *files]
+                      f"dists attached. {NOT_COMPARED}", *files]
     return probs, cmd
 
 
