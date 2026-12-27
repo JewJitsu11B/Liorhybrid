@@ -1,0 +1,6 @@
+NOTE  G7: target: 10 checked-out package(s) compared with the manifest
+NOTE  G7: custodes: 9 checked-out package(s) compared with the manifest
+NOTE  G7: python lock: 55 packages compared by name and version with requirements-lock.txt
+NOTE  G7: lean packages pinned: 10
+GATE G7 PASS findings=0 notes=4
+timed: liorcc2-g7 [-] 1.179 s, rc 0, wait 0.001 s, peak 32256 KB

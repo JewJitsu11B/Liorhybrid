@@ -1,0 +1,4 @@
+NOTE  G2: library modules: 27; standalone files: 0
+NOTE  G2: audited 1192 declarations, of which 925 theorems; allowed axioms ['Classical.choice', 'Quot.sound', 'propext']
+GATE G2 PASS findings=0 notes=2
+timed: liorcc2-g2 [-] 11.297 s, rc 0, wait 0.003 s, peak 7303576 KB

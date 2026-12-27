@@ -1,0 +1,31 @@
+NOTE  G3: path B (leanchecker on .olean): default mode
+NOTE  G3: preflight g3-build: CalChecks, CalWitness up to date (All targets up-to-date (9140 jobs).)
+NOTE  G3: preflight g3-export: G3 export folder: 414 GB free at /tmp (need 12)
+NOTE  G3: preflight g3-export: exporter lean4export 3.1.0, format 3.1.0
+NOTE  G3: preflight g3-memory: no recorded peak for 4 unit/process pair(s); default caps (olean 24G, export 24G, digest 24G, kernel 12G) apply: library/olean, library/export, library/digest, library/kernel
+NOTE  G3: preflight g3-coverage: 1 unit(s): library of 27 module(s) in 2 prefix call(s), 0 certificate(s)
+NOTE  G3: preflight g3-mode: path B, default mode
+NOTE  G3: preflight g3-estimate: no completed G3 run on record for variant -; no estimate
+NOTE  G3: preflight: 6 G3 checks passed in 4.4 s
+NOTE  G3: pinned binaries for leanprover/lean4:v4.35.0: lean bf8d54e4714c, leanchecker 12c38901cdbf, nanoda_bin cbf13950fc4a
+NOTE  G3: ledger: audit recomputed every certified key from its certificate file in 37.1 s: all keys recompute
+NOTE  G3: ledger: verified in 0.50 s (head counter 22, 272811 lines, 271585 live certified keys, 114 unit records, 820 path B records); ~/.cache/custodes/alexandria/ledger
+NOTE  G3: key compat (g3-code-bytes-v1): 20 committed code version(s), 1 admissible (1 with today's checking code, 0 by g3-wrapper-regression-v1)
+NOTE  G3: lake build CalChecks CalWitness: 3.3 s, 0 module(s) built (Lake's trace skips unchanged modules)
+NOTE  G3: nanoda: num_threads 8 per nanoda process: reservation 24G (CUSTODES_BUDGET_GB) / 3G per thread, at most 12 in all, over 1 unit(s) at once
+NOTE  G3: library (27 modules): export agrees with .olean on 75699 declarations (type and value hashes)
+NOTE  G3: library (27 modules): ledger: 75699 declarations, 73418 reused by key (55600 theorems checked as axioms), 2281 checked in full; 2225 node keys missed; 78.0 s
+NOTE  G3: library (27 modules): time 1179.9 s build and export, leanchecker 30.8 s, nanoda 8.6 s (kernels together), unit 1323.5 s
+NOTE  G3: library (27 modules): G3 run record 2026-12-27T054904Z-library_27_modules_-aea6ed87b2b67fbc.json (closure sha256 aea6ed87b2b67fbc, leanchecker PASS, nanoda PASS)
+NOTE  G3: library (27 modules): 1 unsafe/partial constants not replayed (no safe constant can use them): CalChecks.Category.pathSum._unsafe_rec
+NOTE  G3: library (27 modules): 1842 roots, closure 75699 declarations, axioms ['Classical.choice', 'Quot.sound', 'propext'] (plus 55600 certified theorems as axioms); leanchecker and nanoda accept
+NOTE  G3: library (27 modules): declaration bundle f7d82966812c64856ee3487f276862af755771ad2ef890009cfb2c1326dbbfb3.jsonl: 75699 declarations (73857 imported, 73099 key nodes), signed with battery (custodes.declcert/1); 1.4 s
+NOTE  G3: library (27 modules): leanchecker (olean, default mode, 27 module(s) replayed from 2 prefix(es), imports trusted, LEAN_NUM_THREADS=2) accepts; 45.5 s; 1 module(s) beyond the unit share its prefixes and were replayed too
+NOTE  G3: REUSE G3 units: 1 looked up: 0 reused, 0 reused by compat, 1 recomputed
+NOTE  G3: REUSE G3 units:   1 recompute: no record under the new key, and no old-scheme record has today's inputs (modules, sources, .olean content or policy changed, or its code is not a committed version) [library (27 modules)]
+NOTE  G3: REUSE G3 path B modules: 27 looked up: 1 reused, 0 reused by compat, 26 recomputed
+NOTE  G3: REUSE G3 path B modules:   26 recompute: no record under the new key, and no old-scheme record has today's inputs [CalChecks, CalChecks.AharonovBohm, CalChecks.Basic, CalChecks.Category.Bell and 22 more]
+NOTE  G3: ledger: certified fresh 2225 node keys; reused by key 73418 declarations (55600 theorems checked as axioms, 0 unit(s) reused whole); checked in full 2281 declarations; path B 26 module(s) replayed, 1 reused by key; appended 2253 entries as head counter 23 (275064 lines), signed, checkpoint written; 0.6 s
+GATE G3 PASS findings=0 notes=28
+NOTE  G3: pass ledger: PASS recorded for g3:lior_calchecks as g3_lior_calchecks-bb8f03434180f608a9c0c8e98bfc000e9ffa9b812cb990c1bcac97f80d4dc2db.json
+timed: liorcc2-g3 [-] 1425.458 s, rc 0, wait 0.002 s, peak 13055512 KB

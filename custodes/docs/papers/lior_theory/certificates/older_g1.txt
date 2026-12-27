@@ -1,0 +1,3 @@
+NOTE  G1: scanned 27 .lean files, 17 of them with a word for Lean to place
+GATE G1 PASS findings=0 notes=1
+timed: liorcc2-g1 [-] 112.197 s, rc 0, wait 0.003 s, peak 8953688 KB

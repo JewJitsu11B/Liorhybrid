@@ -1,0 +1,23 @@
+NOTE  G3: path B (leanchecker on .olean): default mode
+NOTE  G3: preflight g3-build: AX, CI, CS, E2E, EN, FX, HY, M2, M3, MA, MS, PN, Q1, Q2, Q3, Q4, Q5, QB, R5, RD, RM, SB, SD, TM, TR, WT, AL, RA, LiorAll up to date (All targets up-to-date (9583 jobs).)
+NOTE  G3: preflight g3-export: G3 export folder: 415 GB free at /tmp (need 12)
+NOTE  G3: preflight g3-export: exporter lean4export 3.1.0, format 3.1.0
+NOTE  G3: preflight g3-memory: no recorded peak for 4 unit/process pair(s); default caps (olean 24G, export 24G, digest 24G, kernel 12G) apply: library/olean, library/export, library/digest, library/kernel
+NOTE  G3: preflight g3-coverage: 1 unit(s): library of 508 module(s) in 29 prefix call(s), 0 certificate(s)
+NOTE  G3: preflight g3-mode: path B, default mode
+NOTE  G3: preflight g3-estimate: no completed G3 run on record for variant -; no estimate
+NOTE  G3: preflight: 6 G3 checks passed in 4.3 s
+NOTE  G3: pinned binaries for leanprover/lean4:v4.35.0: lean bf8d54e4714c, leanchecker 12c38901cdbf, nanoda_bin cbf13950fc4a
+NOTE  G3: ledger: not used (CUSTODES_DECLLEDGER=off); every declaration is checked in full
+NOTE  G3: lake build AX CI CS E2E EN FX HY M2 M3 MA MS PN Q1 Q2 Q3 Q4 Q5 QB R5 RD RM SB SD TM TR WT AL RA LiorAll: 3.3 s, 0 module(s) built (Lake's trace skips unchanged modules)
+NOTE  G3: nanoda: num_threads 8 per nanoda process: reservation 24G (CUSTODES_BUDGET_GB) / 3G per thread, at most 12 in all, over 1 unit(s) at once
+NOTE  G3: library (508 modules): export agrees with .olean on 100249 declarations (type and value hashes)
+NOTE  G3: library (508 modules): time 2735.6 s build and export, leanchecker 244.9 s, nanoda 40.0 s (kernels together), unit 3062.0 s
+NOTE  G3: library (508 modules): G3 run record 2026-12-27T033107Z-library_508_modules_-8a51fe11c68ed30b.json (closure sha256 8a51fe11c68ed30b, leanchecker PASS, nanoda PASS)
+NOTE  G3: library (508 modules): 9 unsafe/partial constants not replayed (no safe constant can use them): Lior.Maps.Ballots._unsafe_rec, Lior.Maps.Links.Walk.append._unsafe_rec, Lior.Maps.Links.Walk.carry._unsafe_rec, Lior.Maps.Links.Walk.reverse._unsafe_rec, Lior.Maps.allBallots._unsafe_rec, Lior.Maps.orbit._unsafe_rec …
+NOTE  G3: library (508 modules): 15646 roots, closure 100249 declarations, axioms ['Classical.choice', 'Quot.sound', 'propext']; leanchecker and nanoda accept
+NOTE  G3: library (508 modules): declaration bundle 8a51fe11c68ed30b9bb035cda854023ce98d1622b8e0c56afbf6fe0fde80cc6d.jsonl: 100249 declarations (84603 imported, 97294 key nodes), unsigned: signing key ~/lior_final/no-key not found (set CUSTODES_SIGNING_KEY or create ~/.config/custodes/keys/battery); 9.2 s
+NOTE  G3: library (508 modules): leanchecker (olean, default mode, 508 module(s) replayed from 29 prefix(es), imports trusted, LEAN_NUM_THREADS=2) accepts; 818.5 s
+GATE G3 PASS findings=0 notes=20
+NOTE  G3: pass ledger: not recorded: signing key ~/lior_final/no-key not found (set CUSTODES_SIGNING_KEY or create ~/.config/custodes/keys/battery)
+timed: lior-g3 [-] 3905.868 s, rc 0, wait 0.002 s, peak 18805148 KB
