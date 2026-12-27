@@ -1,0 +1,3 @@
+NOTE  G4: 141 distinct tags in 1 papers; 141 registry entries
+GATE G4 PASS findings=0 notes=1
+timed: lior-g4 [-] 10.339 s, rc 0, wait 0.001 s, peak 7300028 KB
