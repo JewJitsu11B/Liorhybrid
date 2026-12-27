@@ -1,0 +1,47 @@
+# Claim library (prototype)
+
+Keeps track of what a set of papers claims, how each claim was checked, what it rests on, and which ideas were refuted and why. This is a working prototype, not part of the released package. No Custodiet command calls it yet.
+
+| File | What it does |
+|---|---|
+| `tools/schema.sql` | The SQLite database and its own rules: history cannot be rewritten, a verified claim needs a method, a dead idea needs a cause, a refuted claim returns only after its case was reopened and checked independently |
+| `tools/registry.py` | Imports papers, claims and sources. A paper counts as certified only if every file matches its fingerprint, the signed records verify, and both proof kernels accepted them |
+| `tools/graph.py` | A derivation joins one conclusion to all its premises. Answers what falls when a claim falls, what still stands another way, and which refuted ideas have to be reopened |
+| `tools/rag.py` | Search that answers from verified claims only, and warns of dead ideas |
+| `tools/pages.py`, `tools/view_template.html` | Writes the tables and a viewer in one offline HTML page |
+| `tools/plot.py` | The same network as a figure |
+| `tools/doi_check.py` | Looks up DOIs at Crossref and DataCite |
+
+## Use
+
+A project folder holds `papers.toml`; the results go beside it.
+
+    [[paper]]
+    id = "trees"
+    title = "Trees"
+    level = "draft"            # or "certified", which the gate then checks
+    state = "draft"
+    file = "Trees.pdf"
+    source = "$P/trees.pdf"    # $P is the project folder, or the setting work = "..."
+    claims = "$P/claims.json"  # list of {id, page, statement, verdict, kind, evidence}
+
+    export REGISTRY_ROOT=/path/to/project
+    python tools/registry.py                  import what changed
+    python tools/graph.py falls <claim id>    what falls with a claim
+    python tools/pages.py                     write the tables and view.html
+    python tools/rag.py "question"            search
+
+What only one project knows (how its results are numbered, where its dead ideas are written) goes into an optional `project/readers.py` in the project folder.
+
+## Test
+
+    python tests/test_core.py
+
+Sets up a made-up project with throwaway keys and damages it in turn. Python 3.11 or later and `ssh-keygen` are enough. `rag.py` also needs `fastembed` and `numpy`, `plot.py` needs `matplotlib`; the test does not cover these two or `doi_check.py`.
+
+## Limits
+
+- That a Lean statement says what the paper says is compared by readers, not by this program.
+- The search cutoffs were set on a small set of questions about one project. Another project has to set its own.
+- The signer's name `battery@custodes` is fixed in the code.
+- A graph shows dependence. It does not by itself establish a sheaf obstruction.
