@@ -23,17 +23,19 @@ The addressing plan (`versions/v0.2/ALEXANDRIA_ADDRESSING_PLAN.md`) names a veri
 ## Steps
 
 ### Step 0. Measure first
-The record of a run of 26 December 2026 (75,699 declarations, 97 percent reused) already shows the direction:
+Two runs, one mostly reused and one mostly new, show the same picture:
 
-| Part | Time | Share |
+| Part | 26 December: 75,699 declarations, 97 percent reused | 27 December: 50,530 declarations, 23 percent reused |
 |---|---|---|
-| Build, export and fingerprinting | 00:19:40 | 83% |
-| Both kernels, side by side (Lean 00:00:31, nanoda 00:00:09) | 00:00:31 | 2% |
-| Replay of the unit's own modules | 00:00:46 | 3% |
-| Everything else | 00:02:49 | 12% |
+| Build, export and fingerprinting | 00:19:40 (83%) | 00:16:32 (81%) |
+| Both kernels, side by side | 00:00:31 (2%) | 00:01:08 (6%) |
+| Replay of the unit's own modules | 00:00:46 (3%) | 00:00:10 (1%) |
+| Everything else | 00:02:49 (12%) | 00:02:35 (13%) |
+| Whole run | 00:23:45 | 00:20:25 |
 
-Making the kernels infinitely fast would shorten that run by 2 percent. The first part is recorded as one number; export and fingerprinting have to be timed separately. The category theory run, mostly new, gives the second table.
-**Done when** both tables exist with export and fingerprinting apart.
+Even infinitely fast kernels would shorten these runs by only 2 and 6 percent. Export and fingerprinting are
+recorded as one number and still have to be timed separately.
+**Done when** both columns show export and fingerprinting apart.
 
 ### Step 1. Two fingerprints
 | Fingerprint | Covers | When it changes |
