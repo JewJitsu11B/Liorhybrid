@@ -36,10 +36,13 @@ themselves. Proof checks are not experiments in this sense. For them the rule on
 | structural degeneracy | random worlds all give the same answer | `result fixed by construction` |
 | joint adequacy | a world with and a world without the effect give identical collected data | `effect not visible in collected data` |
 | planting level | real data and made-up worlds differ in their columns, or the planted world breaks a relation that holds in the real data | `effect planted in a derived quantity` |
+| frozen relation | without the effect the result hardly varies between worlds although it moves when the data are shaken, and nobody states how the relation can fail in nature | `result fixed by a relation in the source` |
+| dependence | neighboring rows hang together in the real data and not in the made-up worlds | `made-up worlds lack the dependence of the data` |
+| variants tried | the number of variants tried is not stated, or false alarms for the best of them exceed the rate | `variants tried not stated` |
 | look-ahead | changing later data changes an earlier decision, or it is not stated whether decisions are made in time | `look-ahead: decision at T uses later data` |
 | negative control | worlds without the effect raise alarms beyond the stated rate | `false alarm rate above limit` |
 | positive control | a large planted effect is not found | `positive control not found` |
-| discrimination | worlds with the effect do not score higher than worlds without it | `no discrimination` |
+| discrimination | worlds with and without the effect are not told apart | `no discrimination` |
 | sensitivity | the smallest effect worth finding is found too rarely, counting the uncertainty of the trial | `not sensitive to declared effect: found K of N` |
 | external validity | what the result can never show is not written down | `limits not stated` |
 
@@ -66,7 +69,7 @@ Sabotage: with each check disabled in turn, its own case must fail.
 
 ## Prototype results (27 December 2026)
 
-One author's results on made-up worlds.
+One author's results on made-up worlds, unchanged under the version after the second repair.
 
 | Experiment | Verdict | Reason |
 | --- | --- | --- |
@@ -97,6 +100,19 @@ What it teaches the port:
 
 The repaired version was tuned on these cases, so they show closed holes and not the absence of others.
 
+## Second attack
+
+A third agent attacked the repaired version with 60 new cases, sealed before it read the program bodies.
+
+| Part | Repaired version, unseen cases | After the second repair, same cases |
+| --- | --- | --- |
+| 10 sound experiments | 10 right | 9 right, 1 until it states how its relation can fail |
+| 10 bad experiments | 5 refused | 10 refused |
+| 25 ways to start an experiment | 16 stopped | 25 stopped |
+| 15 harmless commands | 13 let through | 15 let through |
+
+The middle column is the honest measure of quality; the last one was tuned on its cases. Half of the bad experiments passed. Three of the five carried a relation built into the source, one had dependent rows, and one was the best of 148 variants. The three new rows above come from this. The guess at commands stays leaky by nature: the runner, which knows its steps, replaces it in the port.
+
 ## Limits
 
 - The review reads a description of the experiment. A description that does not match the script passes. Binding both
@@ -117,7 +133,7 @@ The repaired version was tuned on these cases, so they show closed holes and not
 
 ## Steps
 
-1. Independent check of the prototype, and repair: done once. A second attack on the repaired version comes before the port.
+1. Independent check of the prototype, and repair: done twice. Unseen cases for the present version come before the port.
 2. Port as `python/custodes_cert/readiness.py` with the G0 cases above.
 3. A field in `steps.toml` that declares a step to be an experiment; refusal in the runner.
 4. Review of the existing benchmarks. Those that fail are marked with the reason, not deleted.
