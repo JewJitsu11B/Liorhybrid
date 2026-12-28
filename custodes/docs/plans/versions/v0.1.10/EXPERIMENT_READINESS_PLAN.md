@@ -35,7 +35,8 @@ themselves. Proof checks are not experiments in this sense. For them the rule on
 | sufficiency | a field that the question needs is missing from the collected data | `required data missing: NAME` |
 | structural degeneracy | random worlds all give the same answer | `result fixed by construction` |
 | joint adequacy | a world with and a world without the effect give identical collected data | `effect not visible in collected data` |
-| look-ahead | changing later data changes an earlier decision | `look-ahead: decision at T uses later data` |
+| planting level | real data and made-up worlds differ in their columns, or the planted world breaks a relation that holds in the real data | `effect planted in a derived quantity` |
+| look-ahead | changing later data changes an earlier decision, or it is not stated whether decisions are made in time | `look-ahead: decision at T uses later data` |
 | negative control | worlds without the effect raise alarms beyond the stated rate | `false alarm rate above limit` |
 | positive control | a large planted effect is not found | `positive control not found` |
 | discrimination | worlds with the effect do not score higher than worlds without it | `no discrimination` |
@@ -53,7 +54,7 @@ its reasons. The runner refuses a step declared as an experiment when it has no 
 
 ## Planted cases for G0
 
-One failing case for each row above, and these in particular:
+One failing case for each row above, all cases of the independent check, and these in particular:
 - ratios computed from shared measurements, searched for a loop that does not close (degeneracy, joint adequacy);
 - the same experiment with separately measured ratios, which must pass;
 - the effect planted in the derived ratios while the measurements stay unchanged, which must be refused;
@@ -65,16 +66,36 @@ Sabotage: with each check disabled in turn, its own case must fail.
 
 ## Prototype results (27 December 2026)
 
-One author's results on made-up worlds; the independent check is not finished.
+One author's results on made-up worlds.
 
 | Experiment | Verdict | Reason |
 | --- | --- | --- |
 | loops over ratios computed from seven series | NO-GO | required data missing; same answer in 30 of 30 random worlds; 145 of 200 pairs of worlds identical; 0 of 50 large effects found |
 | the same question on 28 separately measured ratios | GO | declared effect found in 200 of 200 worlds, no false alarm in 200 |
-| three decision rules on 17 periods | NO-GO | sensitivity only: the declared effect found in 9 to 27 of 200 worlds |
+| three decision rules on 17 periods | NO-GO | sensitivity: the declared effect found in 4 to 14 percent of worlds; for one rule discrimination at its limit too |
 
 The third row shows why the reason matters. That experiment is sound but too small, so its negative result is
 inconclusive and not a refutation.
+
+## Independent check of the prototype
+
+A second agent, with verdicts sealed beforehand, broke the first version:
+
+| Part | First version | After repair, same cases |
+| --- | --- | --- |
+| 24 experiments of known quality | 13 judged wrong: 6 bad ones passed, 7 good ones refused | right, except 2 left out and named |
+| 44 ways to start an experiment | 28 not seen | all seen |
+| 21 harmless commands | 6 refused | none refused |
+| second sealed set of 12 | 9 right | 11 right |
+
+What it teaches the port:
+- **The very error that started this plan still passed** when the description itself planted the effect in the computed table. Hence the row on the planting level.
+- A check that was silently skipped looked like a pass. Every row must be present in a receipt.
+- Receipts stored by file name collide. They are bound to the path and to the imported modules.
+- 200 worlds are too few near a limit: a true false alarm rate of 10 percent passed one time in five. Near a limit the trial goes on to 1,000, where it no longer passes.
+- Matching words in commands misses starts and stops harmless ones. The runner knows its steps and needs no such guess.
+
+The repaired version was tuned on these cases, so they show closed holes and not the absence of others.
 
 ## Limits
 
@@ -96,7 +117,7 @@ inconclusive and not a refutation.
 
 ## Steps
 
-1. Independent check of the prototype, and repair.
+1. Independent check of the prototype, and repair: done once. A second attack on the repaired version comes before the port.
 2. Port as `python/custodes_cert/readiness.py` with the G0 cases above.
 3. A field in `steps.toml` that declares a step to be an experiment; refusal in the runner.
 4. Review of the existing benchmarks. Those that fail are marked with the reason, not deleted.
