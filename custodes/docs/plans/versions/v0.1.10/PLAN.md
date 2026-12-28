@@ -34,8 +34,16 @@ Two runs, one mostly reused and one mostly new, show the same picture:
 | Whole run | 00:23:45 | 00:20:25 |
 
 Even infinitely fast kernels would shorten these runs by only 2 and 6 percent. Export and fingerprinting are
-recorded as one number and still have to be timed separately.
-**Done when** both columns show export and fingerprinting apart.
+recorded as one number in both runs. Timed apart on the category theory set, 31,053 declarations, one run each on 27 December:
+
+| Part | Time |
+|---|---|
+| Export | 00:00:35 |
+| Fingerprinting everything from the .olean files | 00:04:14 |
+| The same, certified pieces skipped | 00:00:27 |
+| Digest of the export and list of dependencies, both in Python | 00:00:15 |
+
+So fingerprinting is the slow part, not the export. The step is **done**.
 
 ### Step 1. Two fingerprints
 | Fingerprint | Covers | When it changes |
@@ -58,6 +66,7 @@ Three candidates, tried in this order, each measured alone:
 3. **Several cores.** Local fingerprints side by side, chain fingerprints in the order of dependency.
 
 The fingerprinter shares no code with the exporter on purpose, because the two check each other. That separation stays.
+**Prototype, 27 December:** candidate 2 with a hash routine in C takes 00:00:07 instead of 00:04:14 for everything and 00:00:03 with certified pieces skipped, with identical output. Still open: larger sets, planted faults, a second reader.
 **Done when** every fingerprint is identical to the old program's on the whole category theory set.
 
 ### Step 3. The queue
@@ -78,6 +87,9 @@ Joins the addressing plan's steps A3 and A6. It can always be rebuilt from the s
 ### Step 7. Claim library
 Records of claims, their proofs and their refuted predecessors, with what falls when one is withdrawn. Kept from the prototype plan, with three additions: premises stored as joint sets per part of a claim, a hash chain over the history, and deletion by value. No claims of any project are shipped.
 **Done when** each recorded fault has a test that failed on the prototype.
+
+### Readiness review for every experiment
+Before a simulation, benchmark or agent trial starts, a review shows that it can answer its question at all: `EXPERIMENT_READINESS_PLAN.md` in this folder (pull request 184). The agent trial of step 6 is the first customer: with 30 pairs, the smallest difference it can detect is worked out before it runs.
 
 ### Acceptance limits, fixed before any test runs
 
