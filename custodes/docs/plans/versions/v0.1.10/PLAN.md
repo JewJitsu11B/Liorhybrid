@@ -1,6 +1,6 @@
 # Plan: v0.1.10, the library release (DRAFT, 27 December 2026)
 
-Status: draft, pending independent review. Nothing below is built in this repository. Decided by the owner on
+Status: draft, pending independent review. Only parts 8a and 8b exist in this repository, as a prototype. Decided by the owner on
 27 December 2026: v0.1.10 holds the library alone. Abduction, the coframe program and the benchmark on law school
 and bar examinations move to v0.1.11.
 
@@ -88,6 +88,24 @@ Joins the addressing plan's steps A3 and A6. It can always be rebuilt from the s
 Records of claims, their proofs and their refuted predecessors, with what falls when one is withdrawn. Kept from the prototype plan, with three additions: premises stored as joint sets per part of a claim, a hash chain over the history, and deletion by value. No claims of any project are shipped.
 **Done when** each recorded fault has a test that failed on the prototype.
 
+### Step 8. Library architecture (added 29 December 2026)
+What the records of step 7 may say about each other, and how the library is kept and used. The first two parts work in the
+[claim library prototype](../../../../prototypes/claim_library/ARCHITECTURE.md); the last three are planned.
+
+| Part | What it does | State |
+|---|---|---|
+| **8a. Typed links** | Links with types, assumptions and a status (certified, candidate, invalid). A table says which types compose. A path without a valid rule proves nothing | prototype with tests |
+| **8b. Assumption sets** | Smallest sets of assumptions that show or refute a claim; conflicts tested as whole sets, not in pairs; states shown, refuted, contested, open; resilience; floors for statements about entries | prototype with tests |
+| **8c. Search before derivation** | Before anything is derived or computed, the library is searched by element, and each hit is judged. Every new subproblem starts a new search. Recomputing is allowed for new results, changed assumptions, an invalid certificate or independent verification | built outside this repository, in repair |
+| **8d. Scratchpad** | A place for working notes of one task. When the task ends, a second reader lists what is new, it enters the library as candidates, and only then the notes are wiped | built outside this repository; its first review found 15 of 17 attacks successful, so it is not included |
+| **8e. Synthesis** | A search for joins between verified claims. Its results are candidates; a second reader confirms each | first run done, no result certified |
+
+**Done when**
+- 8a, 8b: the rules of the table hold in every case over three truth cases, each planted fault is noticed, and a second program that shares no code gives the same labels on a real library.
+- 8c: every known way around the gate is refused, needless refusals are counted, and recall is measured on questions that were not used to build it, separately for refuted ideas and conflicts.
+- 8d: all 17 recorded attacks are refused, and no note is wiped before its content is accounted for.
+- 8e: every candidate carries its premises, assumptions and the search that found it.
+
 ### Readiness review for every experiment
 Before a simulation, benchmark or agent trial starts, a review shows that it can answer its question at all: `EXPERIMENT_READINESS_PLAN.md` in this folder (pull request 184). The agent trial of step 6 is the first customer: with 30 pairs, the smallest difference it can detect is worked out before it runs.
 
@@ -99,10 +117,13 @@ Before a simulation, benchmark or agent trial starts, a review shows that it can
 | **Old and new versions on one store** | 0.1.9 and 0.1.10 read and write the same copy of the store: one after the other, at the same time, and with a migration killed at random points. No good entry is revoked, no wrong one accepted |
 | **History** | A hash chain only shows changes relative to a trusted point. The head is therefore signed, and signed heads are also kept outside the store. Test: a completely rewritten and rehashed history is refused |
 | **Speed of the index** (99th percentile, a million entries, with 16 and with 32 readers) | Cached lookup 10 ms; claim with direct dependencies 50; full dependencies 200; combined orders 500 where feasible; withdrawal 2,000 |
+| **Links and assumption sets** (step 8) | Every planted fault noticed; labels equal those of a second program on a real library; no composed link counts as certified unless both of its links are |
+| **Search before derivation** (step 8) | No recorded way around it open; recall reported on unseen questions, refuted ideas and conflicts separately |
+| **Scratchpad** (step 8) | All 17 recorded attacks refused before it is installed anywhere |
 | **Agent trial** (30 paired tasks, a pilot) | Reported side by side: correct answers, missed conditions, invalid reuse, tokens, wall time. One invalid reuse stops the rollout, whatever the time saved |
 
 ### Order
-Step 0, then 1, then 2. Step 3 follows if the measurements still support it; 5 and 7 can run beside them. Step 4 follows 3, step 6 follows 5. All changes to the certification gate go into **one** pull request, because each change to it renews records.
+Step 0, then 1, then 2. Step 3 follows if the measurements still support it; 5, 7 and 8 can run beside them; 8 builds on 7. Step 4 follows 3, step 6 follows 5. All changes to the certification gate go into **one** pull request, because each change to it renews records.
 
 ## Later
 
