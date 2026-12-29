@@ -90,18 +90,18 @@ Records of claims, their proofs and their refuted predecessors, with what falls 
 
 ### Step 8. Library architecture (added 29 December 2026)
 What the records of step 7 may say about each other, and how the library is kept and used. The first two parts work in the
-[claim library prototype](../../../../prototypes/claim_library/ARCHITECTURE.md); the last three are planned.
+[claim library prototype](../../../../prototypes/claim_library/ARCHITECTURE.md); the last three are not in this repository.
 
 | Part | What it does | State |
 |---|---|---|
 | **8a. Typed links** | Links with types, assumptions and a status (certified, candidate, invalid). A table says which types compose. A path without a valid rule proves nothing | prototype with tests |
 | **8b. Assumption sets** | Smallest sets of assumptions that show or refute a claim; conflicts tested as whole sets, not in pairs; states shown, refuted, contested, open; resilience; floors for statements about entries | prototype with tests |
-| **8c. Search before derivation** | Before anything is derived or computed, the library is searched by element, and each hit is judged. Every new subproblem starts a new search. Recomputing is allowed for new results, changed assumptions, an invalid certificate or independent verification | built outside this repository, in repair |
+| **8c. Search before derivation** | Before anything is derived or computed, the library is searched by element, and each hit is judged. Every new subproblem starts a new search. Recomputing is allowed for new results, changed assumptions, an invalid certificate or independent verification | built outside this repository; two reviews said no; not installed until the tests they ask for exist |
 | **8d. Scratchpad** | A place for working notes of one task. When the task ends, a second reader lists what is new, it enters the library as candidates, and only then the notes are wiped | built outside this repository; its first review found 15 of 17 attacks successful, so it is not included |
 | **8e. Synthesis** | A search for joins between verified claims. Its results are candidates; a second reader confirms each | first run done, no result certified |
 
 **Done when**
-- 8a, 8b: the rules of the table hold in every case over three truth cases, each planted fault is noticed, and a second program that shares no code gives the same labels on a real library.
+- 8a, 8b: the rules of the table hold for all statements over three cases, each planted fault is noticed, malformed input is refused, and a second program that shares no code gives the same labels on a real library.
 - 8c: every known way around the gate is refused, needless refusals are counted, and recall is measured on questions that were not used to build it, separately for refuted ideas and conflicts.
 - 8d: all 17 recorded attacks are refused, and no note is wiped before its content is accounted for.
 - 8e: every candidate carries its premises, assumptions and the search that found it.

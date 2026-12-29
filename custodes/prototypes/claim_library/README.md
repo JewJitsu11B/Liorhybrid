@@ -40,10 +40,14 @@ What only one project knows (how its results are numbered, where its dead ideas 
 An optional `links.json` in the project folder says how claims bear on each other:
 
     {"links": [{"id": "l1", "type": "implies", "from": ["trees/lemma-1", "trees/lemma-2"], "to": "trees/theorem-3",
-                "assumptions": ["finite"], "status": "certified", "evidence": "proof of theorem 3"}],
-     "conflicts": [["finite", "every branch infinite"]],
+                "assumptions": ["finite"], "status": "certified", "evidence": "proof of theorem 3"},
+               {"id": "l2", "type": "implies", "from": ["trees/theorem-3"], "to": "trees/remark-4",
+                "assumptions": ["no leaves"], "status": "candidate"}],
+     "conflicts": [["finite", "no leaves"]],
      "about": {"comparison-1": ["l1", "l2"]},
-     "background": ["choice"]}
+     "background": ["axiom/Classical.choice"]}
+
+All names under `from` and `to` are entries of the library. `conflicts` holds sets of assumptions that cannot hold together. `background` holds axioms and other assumptions that are never withdrawn.
 
     python tools/links.py audit               counts by type and status, paths, conflicts, floors
     python tools/links.py label <claim id>    what shows and what refutes a claim, and how firmly it stands
@@ -56,7 +60,7 @@ An optional `links.json` in the project folder says how claims bear on each othe
     python tests/test_core.py
     python tests/test_links.py
 
-The second checks the rules for links against all small cases and plants 28 faults, each of which has to be noticed. The first sets up a made-up project with throwaway keys and damages it in turn. Python 3.11 or later and `ssh-keygen` are enough. `rag.py` also needs `fastembed` and `numpy`, `plot.py` needs `matplotlib`; the test does not cover these two or `doi_check.py`.
+The second checks the table of link types for all statements over three cases, compares labels and composites with all truth assignments on generated systems, tries malformed input, and plants 42 faults, each of which has to be noticed. The first sets up a made-up project with throwaway keys and damages it in turn. Python 3.11 or later and `ssh-keygen` are enough. `rag.py` also needs `fastembed` and `numpy`, `plot.py` needs `matplotlib`; the test does not cover these two or `doi_check.py`.
 
 ## Limits
 
