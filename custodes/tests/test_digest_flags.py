@@ -9,7 +9,8 @@ They must change nothing else:
   4. an export altered after writing is refused with the digests of the optimized program.
 Agreement is evidence for the inputs compared, not a proof for all inputs. Each check has a planted fault beside it.
 
-CUSTODES_REGRESS_OUT=<folder> writes, when every test before it passed, the result that a rule of
+CUSTODES_REGRESS_OUT=<folder> writes, when every other test of this file ran and passed in the same session (none left
+out, none skipped), the result that a rule of
 keycompat.WRAPPER_RULES can cite for the code of 381ea76a and today's. It is not signed here and counts for nothing
 until the battery key has signed it (docs/KEY_CUSTODY.md)."""
 from __future__ import annotations
@@ -21,8 +22,9 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -39,6 +41,31 @@ CALL = '"leanc"), *DIGEST_CFLAGS, str(c)'          # the call and the tag, as di
 TAG = "_sha256_file(DIGEST_DRIVER), *DIGEST_CFLAGS)"
 NAT = ('node "n" [] (toString v)', 'node "n" [] (toString (v + 1))')      # one line of the driver, and a fault in it
 X = "def big : Nat := 12345\ntheorem big_eq : big = 12345 := rfl\ntheorem other : 1 + 1 = 2 := rfl\n"
+
+
+class Outcomes:
+    """What became of the tests of this session, for test_write_the_result."""
+
+    def __init__(self) -> None:
+        self.passed, self.other = set[str](), set[str]()
+
+    def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
+        if report.outcome != "passed":
+            self.other.add(report.nodeid)
+        elif report.when == "call":
+            self.passed.add(report.nodeid)
+
+    def unproved(self, tests: Iterable[str]) -> list[str]:
+        """Those that did not run, or did not pass in every phase."""
+        return sorted(t for t in tests if t not in self.passed or t in self.other)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def outcomes(request: pytest.FixtureRequest) -> Iterator[Outcomes]:
+    o = Outcomes()
+    request.config.pluginmanager.register(o)
+    yield o
+    request.config.pluginmanager.unregister(o)
 
 
 # ------------------------------------------------------------------------------------------ 1 and 2, without Lean
@@ -121,6 +148,38 @@ def test_sabotage_options_not_in_the_tag(fake: Fake) -> None:
     fake.binary()
     fake.mp.setattr(g3, "DIGEST_CFLAGS", ("-O2", "-DNDEBUG"))
     assert fake.binary() == "-O3 -DNDEBUG"                      # the binary of the other options, wrongly taken
+
+
+def test_tag_follows_the_toolchain(fake: Fake) -> None:
+    fake.binary()
+    (fake.tmp / "lean").write_bytes(b"another lean")
+    fake.binary()
+    assert len(fake.links) == 2 and len(list((fake.tmp / "bin").iterdir())) == 2
+
+
+def test_sabotage_toolchain_not_in_the_tag(fake: Fake) -> None:
+    mutate(fake.mp, g3, "digest_binary", "(_sha256_file(Path(lean_bin)), ", "(")
+    fake.binary()
+    (fake.tmp / "lean").write_bytes(b"another lean")
+    fake.binary()
+    assert len(fake.links) == 1                                 # the binary of the other toolchain, wrongly taken
+
+
+def altered(fake: Fake) -> str:
+    """What a run takes after the kept binary was altered on disk."""
+    fake.binary()
+    (kept,) = (fake.tmp / "bin").glob("*/OleanDigest")
+    kept.write_text("altered", encoding="utf-8")
+    return fake.binary()
+
+
+def test_an_altered_kept_binary_is_not_taken(fake: Fake) -> None:
+    assert altered(fake) == "-O3 -DNDEBUG"
+
+
+def test_sabotage_recorded_hash_not_checked(fake: Fake) -> None:
+    mutate(fake.mp, g3, "digest_binary", "rec.read_text().strip() == _sha256_file(exe)", "True")
+    assert altered(fake) == "altered"
 
 
 # ------------------------------------------------------------------------------------------ 3 and 4, with Lean
@@ -240,13 +299,51 @@ def test_altered_export_is_refused(host: Host) -> None:
 
 # ----------------------------------------------------------------------- the result for a rule of keycompat.py
 
+Phase = tuple[Literal["setup", "call", "teardown"], Literal["passed", "failed", "skipped"]]
+PASS: list[Phase] = [("setup", "passed"), ("call", "passed"), ("teardown", "passed")]
+
+
+@pytest.mark.parametrize("phases, unproved", [
+    (PASS, []),
+    ([], ["b"]),                                                # left out by -k, by --deselect or by a path
+    ([("setup", "skipped"), ("teardown", "passed")], ["b"]),
+    ([("setup", "failed"), ("teardown", "passed")], ["b"]),
+    ([PASS[0], ("call", "failed"), PASS[2]], ["b"]),
+    ([PASS[0], ("call", "skipped"), PASS[2]], ["b"]),
+    ([*PASS[:2], ("teardown", "failed")], ["b"]),
+], ids=["passed", "not run", "skipped", "setup failed", "failed", "skipped inside", "teardown failed"])
+def test_only_a_test_that_ran_and_passed_counts(phases: list[Phase], unproved: list[str]) -> None:
+    o = Outcomes()
+    for name, seen in (("a", PASS), ("b", phases)):
+        for when, outcome in seen:
+            o.pytest_runtest_logreport(pytest.TestReport(name, (name, 0, name), {}, outcome, None, when))
+    assert o.unproved(["a", "b"]) == unproved
+
+
+def test_sabotage_the_result_asked_for_alone(tmp_path: Path) -> None:
+    """Nothing failed, because nothing ran: no result. Until the review of pull request 186 it was written."""
+    out = tmp_path / "out"
+    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"} | {"CUSTODES_REGRESS_OUT": str(out)}
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "tests/test_digest_flags.py", "-k", WRITER], cwd=REPO,
+                       env=env, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 1 and "did not run and pass" in r.stdout and "1 failed" in r.stdout, r.stdout + r.stderr
+    assert not out.exists()
+
+
+WRITER = "test_write_the_result"
 OLD_COMMIT = "381ea76a"            # the last code before the options; it wrote the records of 25 to 27 December 2026
 
 
-@needs_lean
 @pytest.mark.skipif("CUSTODES_REGRESS_OUT" not in os.environ, reason="CUSTODES_REGRESS_OUT is not set")
-def test_write_the_result(host: Host, request: pytest.FixtureRequest) -> None:
-    """Only for the pair of codes that differ in the options and in digest_binary, and only when nothing failed."""
+def test_write_the_result(outcomes: Outcomes, request: pytest.FixtureRequest) -> None:
+    """Only for the pair of codes that differ in the options and in digest_binary, and only when every other test of
+    this file, collected anew so that one left out is noticed, ran and passed in this session. Has to stay last."""
+    module = request.node.getparent(pytest.Module)
+    assert module is not None
+    others = {t.nodeid for t in module.collect()} - {request.node.nodeid}
+    assert len(others) > 1
+    missing = outcomes.unproved(others)
+    assert not missing, f"no result: {len(missing)} of {len(others)} tests did not run and pass: {missing}"
     assert request.session.testsfailed == 0
     current = [(p.name, p.read_bytes()) for p in kc.keyed_code_paths(GATES, CUSTODES, g3.LEDGER_CODE)]
     commit = subprocess.run(["git", "rev-parse", OLD_COMMIT], cwd=REPO, capture_output=True, text=True,

@@ -467,7 +467,8 @@ def spelled(n: Name) -> str:
 
 DIGEST_DRIVER = GATES / "replay" / "OleanDigest.lean"
 # How its C is compiled: the options of Lake's own release builds. Without them the program took 20 to 29 times
-# as long on modules of 29,335 to 90,576 declarations and printed the same bytes (29 December 2026; see also
+# as long on modules of 29,335 to 90,576 declarations and printed the same bytes (29 December 2026, one run each; the
+# slow runs shared the machine with more other work, so the factor is somewhat too high; see also
 # tests/test_digest_flags.py). Part of the tag of the kept binary.
 DIGEST_CFLAGS = ("-O3", "-DNDEBUG")
 # (name, kind) -> (type digest, value digest or "-"); kinds as OleanDigest prints them
