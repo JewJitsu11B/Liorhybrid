@@ -1,0 +1,10 @@
+{
+ "kind": "sign-off by recorded challenge and response, no cryptographic key",
+ "author": "Sam Leizerman",
+ "request": "OVR-b9911c4a",
+ "asked": "sign off The Lior Lattice, version 11 of 30 December 2026: receipt.json sha256 e3a6a95529d16fbe14e9f4f24f7868a70a22fb536e52e4c751f70ebe822ca24b, SHA256SUMS sha256 01403ed1950090c46c94942051424760dfb1bb26e972156629bf3238e370689f",
+ "answer": "Thunder",
+ "answered": "2026-12-30T18:14:32Z",
+ "receipt.json": "e3a6a95529d16fbe14e9f4f24f7868a70a22fb536e52e4c751f70ebe822ca24b",
+ "SHA256SUMS": "01403ed1950090c46c94942051424760dfb1bb26e972156629bf3238e370689f"
+}

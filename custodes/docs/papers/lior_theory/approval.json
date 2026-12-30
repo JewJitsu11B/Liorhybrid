@@ -1,0 +1,10 @@
+{
+ "kind": "sign-off by recorded challenge and response, no cryptographic key",
+ "author": "Sam Leizerman",
+ "request": "OVR-de1cb63e",
+ "asked": "sign off Lior Theory with four sentences reworded on 30 December 2026: receipt.json sha256 b11db7e5c89387dde1036dcf3b2f27eacc04facdb41f22984b2b26c2bd1056e7, SHA256SUMS sha256 8bbde33747f4522f07ead6c94164cbdc0ba0c1ee0f95717896fada76b0a7d569",
+ "answer": "Thunder",
+ "answered": "2026-12-30T18:24:38Z",
+ "receipt.json": "b11db7e5c89387dde1036dcf3b2f27eacc04facdb41f22984b2b26c2bd1056e7",
+ "SHA256SUMS": "8bbde33747f4522f07ead6c94164cbdc0ba0c1ee0f95717896fada76b0a7d569"
+}

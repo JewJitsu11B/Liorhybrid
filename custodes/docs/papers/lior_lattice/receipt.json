@@ -1,0 +1,27 @@
+{
+ "status": "Final. The author signs it off by a recorded challenge and response, not by a cryptographic key: approval.json names the SHA-256 of this file and of SHA256SUMS, the word given and its time. Without approval.json it is not signed off.",
+ "written": "2026-12-30T11:11:52-07:00",
+ "title": "The Lior Lattice: The Standard Model along an Ordered Chain of Exceptional and Clifford Algebras",
+ "edition": "version 11, 30 December 2026",
+ "limits": [
+  "The referee was a role inside the research program and an AI model; nobody outside the program has refereed the paper.",
+  "The paper names, for each constant, the axioms and steps or the missing step; 24 of 31 constants have a named missing step.",
+  "The Lean files behind the last ten rows of the table in Appendix D had no signed record when the paper was written, as the paper states there.",
+  "Custodiet as a whole was not run on this paper."
+ ],
+ "referee": {
+  "verdict": "GO",
+  "text sha256": "7f8c583c62798fc84e40d66af898ded46b870e9772c44fe2a5bf0287276cb7b6",
+  "changes after the referee": "draft stamp, the word draft in the title, date and abstract, and in one sentence of Appendix D; no formula, number or result"
+ },
+ "paper": {
+  "file": "Lior_Lattice.pdf",
+  "sha256": "df8ddb430a6a2820fe0eb9b47fc2dd9860698379123011995373fee7fe4e6ae4",
+  "pages": 54
+ },
+ "source": {
+  "file": "Lior_Lattice_source.zip",
+  "sha256": "15c5334359b2fe7597dad4f08813f53ef16309ae3c51ea85a39618ca5a94041c",
+  "tex sha256": "8701737ae3ba973aba6774ae6a59a9979933179c4ddd7f8a78de681693030ad1"
+ }
+}
