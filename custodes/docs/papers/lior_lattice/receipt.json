@@ -1,31 +1,31 @@
 {
  "status": "Final. The author signs it off by standing order, without a cryptographic key: approval.json names the SHA-256 of this file and of SHA256SUMS. Without approval.json it is not signed off.",
- "written": "2026-12-30T15:42:04-07:00",
+ "written": "2026-12-30T15:49:22-07:00",
  "title": "The Lior Lattice: The Standard Model along an Ordered Chain of Exceptional and Clifford Algebras",
- "edition": "version 11, 30 December 2026, verdicts on the constants corrected",
+ "edition": "version 11, 30 December 2026, verdicts on the constants corrected, third correction",
  "limits": [
   "The referee was a role inside the research program and an AI model; nobody outside the program has refereed the paper.",
-  "The paper names, for each constant, the axioms and steps or the missing step: 16 of 31 follow, 1 is a measured input, 14 have a named missing step. Some axioms serve one constant alone. The unit GeV in the cosets is entered as axiom K15.",
+  "The paper names, for each constant, the axioms and steps or the missing step: 25 of 31 follow, 1 is a measured input, 5 have a named missing step. Most axioms on the masses serve one constant alone and were stated with the measured masses known, so 25 is no number of independent predictions. The unit GeV in the cosets is entered as axiom K15.",
   "The Lean files behind the last ten rows of the table in Appendix D had no signed record when the paper was written, as the paper states there.",
   "Custodiet as a whole was not run on this paper."
  ],
  "referee": {
   "verdict": "GO",
   "text sha256": "7f8c583c62798fc84e40d66af898ded46b870e9772c44fe2a5bf0287276cb7b6",
-  "changes after the referee": "draft stamp, the word draft in the title, date and abstract, and in one sentence of Appendix D; no formula, number or result. Then, in this edition: a shorter abstract, followed by a list of the checks used; the earlier abstract stands word for word at the start of the introduction. The contents list moved to the front page and the introduction got paragraph breaks. The new wording was compared with the paper and the reports by the preparing AI, not by the referee. Then, in this edition: the verdicts of the table of constants were corrected, from 6 to 16 entries that follow. Readings that the manual, the companion derivations and the taxonomy state were entered as axioms (additions to K3, K4, K9, L1, L3 and Q1; new K14 and K15), and steps found there were entered. New are the test of the unit, the forced Hubble rate of 72.2 km/s/Mpc and the reference for the local rate. These changes are substantive. They were made and checked by the preparing AI and were not read by the referee."
+  "changes after the referee": "draft stamp, the word draft in the title, date and abstract, and in one sentence of Appendix D; no formula, number or result. Then, in this edition: a shorter abstract, followed by a list of the checks used; the earlier abstract stands word for word at the start of the introduction. The contents list moved to the front page and the introduction got paragraph breaks. The new wording was compared with the paper and the reports by the preparing AI, not by the referee. Then, in this edition: the verdicts of the table of constants were corrected, from 6 to 16 entries that follow. Readings that the manual, the companion derivations and the taxonomy state were entered as axioms (additions to K3, K4, K9, L1, L3 and Q1; new K14 and K15), and steps found there were entered. New are the test of the unit, the forced Hubble rate of 72.2 km/s/Mpc and the reference for the local rate. These changes are substantive. They were made and checked by the preparing AI and were not read by the referee. Then, in this edition: alpha^-1(M_Z) was entered as following, because the manual, the companion derivations and the Strong CP paper state its second term, the residual of G2 at the depth (3+7)^3; axiom K10 says so now. Not read by the referee. Then, in this edition: the six quark masses, the muon mass and the first quark mixing angle were entered as following. The author stated on 30 December 2026 that the factor one half is the weak isospin (axiom Q2); the scales, the additive muon term and the norm by Pythagoras are readings of the companion derivations, now written in L1, Q1 and X1. Not read by the referee."
  },
  "paper": {
   "file": "Lior_Lattice.pdf",
-  "sha256": "f2fb0aa0b73b90b4b41f18e283f729c97680c648e2545b66f6362c92b0117e99",
+  "sha256": "b6b756b616e42c4bcd5782446ddc2d6c816d65277915891061df6fad5a980e7d",
   "pages": 57
  },
  "source": {
   "file": "Lior_Lattice_source.zip",
-  "sha256": "3ae9cb1579949edd3fa0218dd68d08398626cb2e7e8c88b6c9a6247322940775",
-  "tex sha256": "d3b17d40ece014b76bf79c1ebe99bcdbecd7d76d7fffdd911a61a4e909e69726"
+  "sha256": "aa9f50740401d3975bfb345a24bb5999011921eddaed4d6c7b1977ce1631bbd2",
+  "tex sha256": "d465c5f4c5e0d3430c2ba7d778f5dfaa8aec8b80b70143671c836e1338c39730"
  },
  "replaces": {
-  "paper sha256": "fa2886b8093850ac86c77a35351fd697a09050a4fbb8929e7aa69f236d37a20a",
-  "reason": "10 constants were called incomplete although the texts of the program state the reading or the step"
+  "paper sha256": "ae6c2fcbcb19ff27544127391c9e9d03e1c41bca45bac2bb44af13c801291f42",
+  "reason": "8 constants were called incomplete although the texts of the program or the author state the reading"
  }
 }
