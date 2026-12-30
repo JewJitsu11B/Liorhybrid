@@ -65,9 +65,9 @@ principal. The pin closes this.
   A publication under the owner's sign-off reads neither the signatures nor the pin.
 
 The namespace `custodes.wrapperresult/1` is for the regression results that a rule in
-`python/custodes_cert/keycompat.py` cites (`WRAPPER_RULES`). Such a result is signed by the battery run that ran the
-regression test, never by a person who edits a file. No key in `keys/allowed_signers` is allowed this namespace yet,
-so every such rule is refused until the author approves adding it to the battery key's list.
+`python/custodes_cert/keycompat.py` cites (`WRAPPER_RULES`). Such a result is signed by the run that ran the
+regression test, right after it passed, never by a person who edits a file. The author approved the namespace for the
+battery key on 29 December 2026. Under every other key such a result is refused.
 
 Rules that the code enforces:
 - A private key is refused when it lies inside the checkout (`sign.signing_key`, and `python -m custodes_cert.sign

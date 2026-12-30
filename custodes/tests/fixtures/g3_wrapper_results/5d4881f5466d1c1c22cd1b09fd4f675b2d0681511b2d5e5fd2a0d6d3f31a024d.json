@@ -1,0 +1,1 @@
+{"new_ast": "ee4fc5abea10834f1d7bcac6fe9fd5511350c8cb9f37dd373b17ea9259b2d744", "old_ast": "c9f7b391af780c6fbe329f10abc4268d6865309b86840246ef2129431cfd8086", "old_bytes": "88029e164f2402ed5c56cfe8aa3a1412cc634f675c586fedcea6e9df217da03f", "passed": true, "schema": "custodes.wrapperresult/1", "test": "tests/test_digest_flags.py"}
