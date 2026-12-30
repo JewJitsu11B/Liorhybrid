@@ -1,0 +1,370 @@
+{
+ "status": "Final. The author signs it off by a recorded challenge and response, not by a cryptographic key: approval.json names the SHA-256 of this file and of SHA256SUMS, the word given and its time. Without approval.json it is not signed off.",
+ "written": "2026-12-30T11:20:45-07:00",
+ "first": [
+  "G3 of Custodiet (replay as a gate) was not run: the owner's ledger holds none of the declarations of the signed library, and entering its bundle needs the owner's key. Both kernels were run by the own program of role VS instead.",
+  "G1 of Custodiet rejects with one finding. The owner has excepted this one finding; that does not make it a pass.",
+  "Custodiet as a whole has not passed the modules added since the signed library."
+ ],
+ "deliverables": {
+  "version A, the paper": {
+   "file": "Lior_Theory.pdf",
+   "sha256": "1b559aa2ae9bfc4ce6df0d889665b3e03a7464ddf06b25f6baab9fdbc4680229",
+   "pages": 87,
+   "first build": {
+    "file": "WD/paper_final.pdf",
+    "sha256": "7f8d8713fc1a512a6b40ee0a572c167c2fda6b099bb7dda7fc637cdac522be73",
+    "compared": "same number of pages; every page equal as a picture at 60 dpi, and all words equal, except for that clause on one page of Appendix A; the edition of 30 December 2026 differs from the edition signed on 29 December 2026 in these four sentences only, compared word by word"
+   },
+   "source": {
+    "file": "SEN/paper_final.tex",
+    "sha256": "6c23c922870fbcb6cb68fc11647a2863573d11d1c65d41374aa55f463845ffc0",
+    "note": "WD/paper.tex with its two switches resolved and one clause corrected: of the sources of Mori and Zwanzig the abstract was read; on 30 December 2026 four sentences reworded on the order of the author and the contents list called by the standard command"
+   },
+   "built as": "SEN/paper_final.pdf"
+  },
+  "version R, reader's edition": {
+   "file": "Lior_Theory_readers_edition.pdf",
+   "sha256": "3adb7c0b55960255639700fa4db5e67031f829faddf6757b97da009c67ecc4a8",
+   "pages": 92,
+   "first build": {
+    "file": "WD/paper_guide_final.pdf",
+    "sha256": "4133db8fa65e8b09275872f4ffc4a88845e3ef7c636d2f7d133526c4562c6660",
+    "compared": "same number of pages; every page equal as a picture at 60 dpi, and all words equal, except for that clause on one page of Appendix A; the edition of 30 December 2026 differs from the edition signed on 29 December 2026 in these four sentences only, compared word by word"
+   },
+   "source": {
+    "file": "SEN/paper_guide_final.tex",
+    "sha256": "db11770e0558a00608bf73384b0562344618d92850fea3025da926438634ec58",
+    "note": "WD/paper.tex with its two switches resolved and one clause corrected: of the sources of Mori and Zwanzig the abstract was read; on 30 December 2026 four sentences reworded on the order of the author and the contents list called by the standard command"
+   },
+   "built as": "SEN/paper_guide_final.pdf"
+  },
+  "supplement for both": {
+   "file": "Lior_Theory_supplement.pdf",
+   "sha256": "13599d99d543edc9ed4b136eb02aea909938f56d2cc67129ccb56c669a4e3809",
+   "pages": 5,
+   "built as": "WD/supplement_final.pdf"
+  }
+ },
+ "files": {
+  "paper_final.pdf": "7f8d8713fc1a512a6b40ee0a572c167c2fda6b099bb7dda7fc637cdac522be73",
+  "paper_guide_final.pdf": "4133db8fa65e8b09275872f4ffc4a88845e3ef7c636d2f7d133526c4562c6660",
+  "supplement_final.pdf": "13599d99d543edc9ed4b136eb02aea909938f56d2cc67129ccb56c669a4e3809",
+  "paper.pdf": "3d52018ef60a3c57fd713cfe42332d6af9df6e9bac8954c666e617659cfa41ad",
+  "paper_guide.pdf": "868d209e1fa77b7386d0303c2874dbb9a20bd435dccf43ffc66e8d3d7e780f99",
+  "supplement.pdf": "15d78a15c501304bc7b9afe67307335025fd6f1a91176d7c4fcc8bcabce7c746",
+  "paper.tex": "213309db5d63fdc4579357f1b28eaa0c7c4d8b23b6d99da21483ad1a52a9d123",
+  "supplement.tex": "bc98d28342e79e4a358d94e2416d54678731f6618f1ceac9fc2fe4ecf72db897",
+  "fingerprints.json": "3b38e49c069f5c9c07452726b660ed8e4cc6df2ae16e71611f9d4d56c621854b",
+  "SHA256SUMS_lean.txt": "f88b3314d161eb4d989e57b59c71679d4d0e7a0049dcaf2dd4be13671709c766",
+  "references.bib": "8885e35e507b708d362da855ad76d7c9b4bb4f749df8d0454cd1744de45f4dfc",
+  "make.py": "4f984b50b78f1184c74f625b3a18e301e4d50801e097ea6673f6b8f43a87171a",
+  "b0.sh": "291c41c0d247e347f2e4fa5c0b8007e60c79cf2f24fcf33c973fbdc759962276",
+  "hebrew.pdf": "c413ab0e26bcd058ac4c81b49d8e03b97fe6ba7313e3901744f547cfc98560b1",
+  "postscript.tex": "1d4b250554ade83397558806464a733d6e7cc60ba69321c874e2f9aa918b5068",
+  "premises_from_lean.txt": "3acc954828fa0812fbf7bec308373890012109c74400d39efa8ede631ccfb68c"
+ },
+ "sources": {
+  "src/boxes.tex": "eeadfc4207a054fbf797b811398c8fd12bf41dfa298005dfe6393748fe434c57",
+  "src/end.tex": "1515df639aa14cac31a8495d871ede282a131b14521bb4d2af47b6e5d5d38546",
+  "src/front.tex": "e42267c30865251c621bf4ade771c31692d837d36d27a9c33d8a35b6baa506da",
+  "src/horizons.tex": "604dae9b7a022f5c7f02c7ebc5e12c3cb633b6ee8b7a78aeb9fc5c2bcaf01d8d",
+  "src/measure.tex": "11b73104f4a46600523b2fce8e1cabb1628d4017cb7e9bb9cca3930444e47094",
+  "src/panic_guide.txt": "9cad7b93a68df035abff89dd30fd69d3a1d135dbfb60d1e4b83044b163d7be4d",
+  "src/part1.tex": "4f92a85562882d20ec9c51ba8a477c9f7ecc7328fa7b454223ff39b268d7d69b",
+  "src/part2.tex": "ee445c5df45dcac2b4e7511400e76bbbcd1a0bd3e2f3e7743e32de901a53d821",
+  "src/part3.tex": "a8d6be1a9cff3ed016475e0fd578e9740ee31043855210d58055df8ff5e971a6",
+  "src/part4.tex": "2b8e84dbbd33ce257a24dee99fa17da8319a04fafacb77b3a337f18aa7a32450",
+  "src/refs_all.bib": "2aa546052e87b55b8e178dcd593e454a7dcebd916686afc425d6428e932beb0d",
+  "src/supplement.tex": "27c8f3927d41d8a0cdbcc9428b3394bffb87b35b1f67968ba0efe4e1d823f0d3",
+  "scripts/ap_exact.out": "d8ddd7942535f4a8259206f4ce878eb0f49bb263c2f613824486b4e400cc7d53",
+  "scripts/ap_exact.py": "62379c8cafefec94c3e4fa8e5e3d08d67fb9a8530853e5fff5b652513f3c140a",
+  "scripts/ap_prolong.out": "77ebe0eb811ba87fd5f15403dfc1fce242a2e152296d90a17e795655932e6633",
+  "scripts/ap_prolong.py": "965f6cbc906f875e3fdfc347914702c4afc7adff27763ef56cc620ce585ff989",
+  "scripts/attack_ai.out": "e6956b58782a692704837c40d6893de334d70a5fa0e53d8268360e40a243a5ed",
+  "scripts/attack_ai.py": "57290be924e9451b714d6e4bb45aa4b67ebd023cebc964fab7e2aae32ae2cc24",
+  "scripts/cheb.py": "3a41b953a9ab21677345fb7ffeed87a629f6ee63b2b9eb298ec2d25c77738121",
+  "scripts/check_ai.out": "7263ba9d2e95e0cf039d984dc5e2905191a8bc7fe118eb6a1434750ce792cdc5",
+  "scripts/check_ai.py": "4b66014fbd3e78a82bb6f9ff1b6d77cbc7d80f87f818f5326ca4c0edff078058",
+  "scripts/check_cascade.out": "7482ed986a213c832c6ed3ac6e1788b937a81f49f2237d86e1552205b06e9bd1",
+  "scripts/check_cascade.py": "b186311249820897ee239143babe31ec838d634c2d71fea6a2260308db45cb7b",
+  "scripts/check_dims.out": "3ae01396c9f4f433ba74b3a20e26dfe4148aa419ab5a4b793e7fc900103c650e",
+  "scripts/check_dims.py": "129e5a3ab1cdd69bf4602c4eddbcd2a28db70dd2d691cf18660fba641e8bb5bf",
+  "scripts/check_energy.out": "486eb3c5d68380bca380894dbf74dc20cd8b5a29d24b2c6ff17999b2de19aabc",
+  "scripts/check_energy.py": "f95971bd196cfd34ce1b32201386e209f7cca17057e63deeccb250ec02cff48d",
+  "scripts/check_memory.out": "53f3f70de9bf38866230118a3b2232dccfbd28acf0ef5e911cdd7ab3727af36c",
+  "scripts/check_memory.py": "05544bda86633dfe09473651b8e4d74cf1ded4b1d1ce18e91d88a304ef01fd19",
+  "scripts/check_part1.out": "8a10573372db27d6156903a3f5c128e27e0fed9d7b8d22decc00ff8fed3e7272",
+  "scripts/check_part1.py": "3ea3da0f6d980bdb48ef80bd3f919debc0e0e4e90479a9929d6d7645a8e5058a",
+  "scripts/check_part23.out": "4b263eef75dc00d29f3ed8dc9eb8d3f5bb5d96f5e2f713191d55ccf0da36b8c3",
+  "scripts/check_part23.py": "1ec2814fd43efab2e3e753e5bab4222e659f9dfb232c8abe6f8e133fafa39d5d",
+  "scripts/check_repair.out": "e4873ac050a9b18a1ee8edc6b574cf445f38dfa6d4c9a415165bd95759d350f1",
+  "scripts/check_repair.py": "c6fa6c4df2df9fa4a732215db2090a68de19cbdd67796b464cadb3164c9c7db9",
+  "scripts/check_sea.out": "1bbdcc61aeb7c11c70535ceb65c59f45a5263e9e1d045d7429260b9aeaf87e02",
+  "scripts/check_sea.py": "68f07c05d22a100a833fa23fd9862355f58c66514004c595a6455e89d18adfd1",
+  "scripts/check_second.out": "ec5bfe0aeae07c1c078f16c36fa6eb9a965a295aff5b8597aae9eb8420d82ab9",
+  "scripts/check_second.py": "8d857c6b2f175e7a5a8f559004a7188a4f8d71c904ead63f692c881f91af2ce3",
+  "scripts/check_society.out": "070c2e85e8fa22303aa096ec44ca721e785289b8c74b34e80e266927942326f3",
+  "scripts/check_society.py": "49555dd88a6828f80dc05a08488f4b1fa1fdff02971243101208ca57e5d92651",
+  "scripts/coframe_grid.out": "bb82db53b3ecf0b262baf3bf6a290f3badd23d4b723c96e643832849db263cdb",
+  "scripts/coframe_grid.py": "94a208d940d3d59e43a0b2c9da6a9a809b817179eb0909d92f0018cd66883386",
+  "scripts/common.py": "06198c67e6e8c326e7b02d6ec489bd9cf78edf50f2676e56699e086a530b16cd",
+  "scripts/count_ref.py": "e5a9d9cf95b43cb88dc0331118fbd326bc44131fe28b2e68eb56e05a826adcbc",
+  "scripts/en_green.out": "3ffe0f4797ae00e770a7eb6fa48c4c5c718363014c55eb605522a9d6d62c7491",
+  "scripts/en_green.py": "ba3be3f8b9116aed1c80493bfc8b5a79fa100abd9a131e6ab810afc22acde190",
+  "scripts/en_num.out": "d65622390b6bf36718a7e43dff8b929b5782edf010ba7c68180cebbcf990eaa1",
+  "scripts/en_num.py": "56198b54bb63b985e701330304b3abeb0bc0a782b9fdb3621098ac2328d634ba",
+  "scripts/events.out": "28a0d8b4bc8592788f45ec0fd77700352e24f0c222e5e58214d2418b1f83972e",
+  "scripts/events.py": "9490dc2a0d95cfd869f1091e43d8ad498da74a000101d127b984d60d08eda91e",
+  "scripts/events_moving.out": "fea06c97f1d27f924ecc4883820b32651c43e8a2ae936c780be58873c7916b50",
+  "scripts/events_moving.py": "f4457f6d4fdf8e638732df6cafe471244472f59c392819cd931f87440e826b28",
+  "scripts/fig_horizon.out": "0daa63a4dae4e3445ecc14c4aa5eb0e4057f6609af3bf61cb14b7d0e16b93ec2",
+  "scripts/fig_horizon.py": "83bc242b7752ffb7b803bbd0bbc33d284e14f4fd68710bb3f3651a99b01c54ab",
+  "scripts/fig_minds.out": "67299d061fd3f4ca87392ad098706c1b14bcf4c61bb2dbda4343567e2a857c02",
+  "scripts/fig_minds.py": "0eb3ce2718ded7e5e9b8a30b50dbe051b8642b9ed8452b8c6ecdb3ac62f17d63",
+  "scripts/ia_alg.out": "580696149a0415a554f822786490806a5ae687f56996ff408aa242bb54c7102c",
+  "scripts/ia_alg.py": "c581ab298241caebd51f6498b24bc21026627b11666ff746ca6765695ca8451a",
+  "scripts/ia_count.out": "b544a157405b0df2a97bd6530b9062607b1009adf221d738f05d2e7e42e0a583",
+  "scripts/ia_count.py": "2bfefb9a6102d6f8ef508bc247810eea01d1a491b99e517ac425c030029e551a",
+  "scripts/ib1.out": "540419bb912e971a22a6a15531b44ce97bbc607012a887fde800119285358386",
+  "scripts/ib1.py": "a25a653f4b7ff962cad96538472f9f0994285d3c5e21cfb2351efa8cc56b6413",
+  "scripts/ir1.out": "5320bea802da454675c013cb125262154d33fa8dbb4931c730f9183029ea8e5a",
+  "scripts/ir1.py": "ba2b2c496505af11bba14b78d19c06f27cb63c6d543c691544c3b4f11cc795ed",
+  "scripts/ir2.out": "43b696c39d95173184a39fd3874139541871376724f24f0ffc428c07d3fd249d",
+  "scripts/ir2.py": "8746c6a46423d23dfebdcc435ebfbdab16b20feee86f589fd97c640930a2ba42",
+  "scripts/jet.py": "3e4adb5440c3663c7d85986c2e9537f315b34ffaf2c4c2cf3ecd5b849e5dd5dd",
+  "scripts/jets.out": "7fd9b092894bbd22f4b3da819030cfa315da9f787190423abb176fb7b20bb1c4",
+  "scripts/jets.py": "ff17468497925d976c4ecb985466c4e20f3f7fa22093d033bdd5cc03a1db126e",
+  "scripts/lr_check.out": "a0335b22dcb2a154104cdf61719cbbafd6cb8a762fbc498bf903cb47e33b8453",
+  "scripts/lr_check.py": "8bba43d63590e6d72499530335fa2cedcd9f3abf2c0a71a29aa7965d953c703b",
+  "scripts/mass_sea.py": "9640f4b12e54172207401c5c5c20f9378b2b85ebb75053426310456b7ea5db65",
+  "scripts/modes.out": "1d18c5d9f2cca19b7b3ae86931a75474e60b3cc7d41a6dc63eff6b99eac41230",
+  "scripts/modes.py": "cd41bcfd3a05f2c0716cf1f370dc5d6152fcde7f87391b3df04c60305e29055e",
+  "scripts/neg_mass.out": "db4710a49e0f9da26e8742ab7f0fabb5105c6dab497f9f2a42d3e908b93230f3",
+  "scripts/neg_mass.py": "e95e316cc46f0ad9c4002f99612a4f717f930a399dcd262aa315623ac924a09f",
+  "scripts/neutral_ref.py": "417eade9070e7ab450f5056f001c64a477ae51c44e976d7961ca2eade46c019f",
+  "scripts/or_alg.out": "ed856dd9dd769468beaff34c9b2324a45fdd6c955f3ae2da86d3af70cec179c4",
+  "scripts/or_alg.py": "a6626cda5e904061bf7909e277a058857891b97267b493b1986b206424320a45",
+  "scripts/or_free.out": "2f56e6b8e3bb99d3be7bca8de7fb815529ce3371c1eeae32773f6f2ae88a7217",
+  "scripts/or_free.py": "a76f6af6fb7151734cb693dcf24c94589992b2c0e7e889c663bbcd47da3c7e2c",
+  "scripts/or_link.out": "a39fc73b206a092b21226252f23dbc9db9d28fc32b0d05e5073b5df85dc0b778",
+  "scripts/or_link.py": "6fc2a771c93842fe3ab03aba11bdd83e7b66ea97692485f1c099434c538b8dc3",
+  "scripts/q1.out": "c94b730f7e21a63f0a2303f436b119b4f160d938cafb431abeea0b724593395d",
+  "scripts/q1.py": "17298df025ae5373a982795ec3cc61d8f080304f0cc4e2c99172218428300800",
+  "scripts/q2.out": "6b0d17c3b8dae598b008c04e7563a2b43c149841851a7077185ab8297d2415cf",
+  "scripts/q2.py": "c5dfdeea75482b7487260db5bfe3457cbcee44dabe730fba242fb61e6715b2e0",
+  "scripts/quanta.out": "a624a3f28c1958ddcc1020e510ff9f1b6fac9572caa13519f0770ca08ca37e88",
+  "scripts/quanta.py": "f0bbe9aa7acb20a4bb2d4f8c87b304cd2a5d13fcaee6194099176d1a3fc2defd",
+  "scripts/ra_count.out": "8a504282509c44621a7a3f2c39e1ccc1e3dcba2d7a40329b312f5a0a7fe61f57",
+  "scripts/ra_count.py": "5e59b57e4c8b7f6668602c6203c1342b1118bd912af03ecc10ad1f3a10c4b917",
+  "scripts/ra_spectrum.out": "16d67e989e58cd403c92453a33a1b222b67ac085a653a7048296858a8d9d85e9",
+  "scripts/ra_spectrum.py": "31fce9463e6c6cb03b3115f2f6f82f4e507d2dfddf459c7e5193faee41cd5c39",
+  "scripts/rb_num.out": "65490544c015445c3c7b2cc751f07972be1e1abac3d1f7334312339caadd6f75",
+  "scripts/rb_num.py": "6578366ab5476690a7fa82c1a5ffd4117f33c82bdbc99f0f65a34e20c53d39c1",
+  "scripts/scanA.out": "b6b2490a97db2ee0411723129382735618af757edefe5358ac759fa6d10edb4a",
+  "scripts/scanA.py": "4296ae8145564ffafcd182a174d57f9d6df4ce5bde3ad9980efeba682e1d2e7b",
+  "scripts/scanB.out": "e4de441f5570b888f4a9f5566de8f0d55aea4909c46327dabf5198f5ba26a111",
+  "scripts/scanB.py": "f9cd0ca0fa10b536b0ae90a8fda4c0829e369d2d944fa795eb3f3f30bc57a8be",
+  "scripts/scanC.out": "365721c9fb6517f4857b40534a4c43460dded55075c0ff5411d6ff128fd66f43",
+  "scripts/scanC.py": "2129b7a2f4457d2a4cffd70d2f1aff33dfb6c7dae0dad971c182e24a13c9f56d",
+  "scripts/seeds.out": "8c345b1c2292331057e057701de92fe088c7df2093313bf539251ed6e9268669",
+  "scripts/seeds.py": "daaa5a5a9da88066160483e110eeb4291ae5c4d391a2489b47cd8223cb23d074",
+  "scripts/slow_metric.out": "03cadfca0d6fce6dcc84472b2c764ee941a1f41a8a3aa5d8a9150f7eb047ca2b",
+  "scripts/slow_metric.py": "b21922e2ee3c2ecc22af2ae4f896574ec56b9aed4eb17d7ae8cc5afe372566d5",
+  "scripts/stress_jets.out": "7db4a5a35d0439efb568fc920a86b165b33bc12ca93d79616f6f3f4596f4632f",
+  "scripts/stress_jets.py": "f96c554e9f99f3632bebaaab025a0ee8fb42719087cdc424999e13777938f92c",
+  "scripts/tube.py": "876890fd0a3887fa6a3cb4c2a58b04399fb8306979a2ee4774709b6d42625a29",
+  "scripts/tube_far.out": "0f0c3de46d3df1c5274242ffd5af122825093a4b75836e7a8c7e233fa8bc69f4",
+  "scripts/tube_near.out": "a2fce214d1b0dd08311016094d9968013f6fefd082ec6d5ba7fe919f6c7181af",
+  "figsrc/fig_chain.tex": "9cf2235e06054ef6745f0a78a3bae9d68f20facd82555e9f9a5957b5a0400bd6",
+  "figsrc/fig_horizon.tex": "c83edbb80be85c9077e1278bc62cae25708d00ebe60dbab5546e1cf31049cd90",
+  "figsrc/fig_logic.tex": "d307853529b7d34b0a46a1ecbacbe27816f2707b7d362bb33590c1ea6ac3ff87",
+  "figsrc/fig_loop.tex": "6cc4c52d6989d9d96d46d9716de5ca5c978a9e9410ebc7b388761d117b25e0a2",
+  "figsrc/fig_memory.tex": "c7b1f930603063c32f7529d3e21981e81476d6432ee1d9d3a89061196dde55bb",
+  "figsrc/fig_minds.tex": "7f8b8be1387c58383a3f7cb976c1d8e46b4c0ad62c650ce1fb6c66fac46dc7b6",
+  "figsrc/fig_readouts.tex": "59502384b51ab6fac2618fea7e381dbc15a1c686fcefd3e8597e1ac786149ce4",
+  "figsrc/fig_tube.tex": "22e854e216da51872fc593f548d72ebf1c7ade41c62b3eb787596f84598e3be2",
+  "orig/paper_orig.pdf": "15d06244c25fe397efd7dae8a7753a4e70e1def0c41ec75446228bef2655f77e",
+  "orig/paper_orig.tex": "424b6a3f32a90101aba049057e1b4551f774a88fa32359c23aaa461985d92c1a",
+  "orig/references.bib": "21ad1c084041595d2d0d7e1b003b70fd0b57171748144ac9eff2b43866ab78a6",
+  "orig/src/end.tex": "ce578a918d77d6863fd530c86b46e2bb2e3e668c575bb964a9c4363ba3cfd66b",
+  "orig/src/front.tex": "732cb12be936afeb95158aea76fd456a468c5ef20f25c16e17718c12ed46845c",
+  "orig/src/part1.tex": "d95cf9ff226ef43a8a03d5cc16f6165c8824d026628589be6a43f85912e46c90",
+  "orig/src/part2.tex": "e2fc93b2943c99f0fc2d7930382f17601a7bda4c52891e8ba1a563c765773ce4",
+  "orig/src/part3.tex": "b94a663ae1a9836af7063326e31c88aa6f58428cb54e2be6baec40c0ed9e31e9",
+  "orig/src/part4.tex": "d31f800f44d427014da7f8aba07d276ff08e99955bf26227a74c10398c1a1552",
+  "orig/src/refs_all.bib": "26995188ab8a7b121a5ad2daaef9c7113ed0be725cd167419e173ca1a0261f13",
+  "orig/src/supplement.tex": "076d07b9137491cadad7cb1681fbc35a4340c052651cb834c4915a805de32f2b",
+  "orig/supplement_orig.pdf": "26af30553a716a5606388d8a2ed91d5ce403d86c32f8e3cb27d9f7301baba4ff",
+  "orig/supplement_orig.tex": "3d082eac54611fa687e26cf26bed6de505bd52df36c9bf2bfa687ce51d744ad3",
+  "lean_e2e/E2E/Bianchi.lean": "ac27bc82f72137201970e11199dabf0d91fb00f23e8d7c020faee833ea880047",
+  "lean_e2e/E2E/CalClosure.lean": "dd380983a25735f3cded09f581928f0c71693fccb9f44c8f4b3302346e92ac96",
+  "lean_e2e/E2E/Cone.lean": "099c45d0f782245d212df900bfd0839213de1c195d028fb2da3d699192093e74",
+  "lean_e2e/E2E/DataEx.lean": "d4d5517f5809412bd5a43bb2b63c06792e7c5c0699c3216b4a0e2f225a484777",
+  "lean_e2e/E2E/Defs.lean": "8f5211cd7176140d01a42bfa6b44452a9f8aee20ade1b065e11c25d4fe02aeba",
+  "lean_e2e/E2E/Delay.lean": "e6846c000f0c48c497e9488bfd1e3dfa0b70dbccb0516f6c20999d4d77aa8196",
+  "lean_e2e/E2E/Derivation.lean": "d6f7eda0dd8745156622fb667f8ec40d0695fd8e8827d84bf406778eef45eca8",
+  "lean_e2e/E2E/Flat.lean": "4dc78d96aa313df4bd8a3e74500f2e5c5f5aa077fe8ada1e9ee87645c8002431",
+  "lean_e2e/E2E/FlatMem.lean": "7f89f799423c07fa69cb9ed02bb359b50fa916ee5dac191e9e64a24b7a671888",
+  "lean_e2e/E2E/FlatStress.lean": "dbedbe76437d023ab0adc156ec22fe8fed516f6afd1a1d9454b4f5813635d21e",
+  "lean_e2e/E2E/Frame.lean": "904585990d883329c954f1a59d56a4b08a431e0ba8283880ec2107d878b4ddcc",
+  "lean_e2e/E2E/Geo.lean": "f9b54c3ae69ec5fe5712bbfdd81c3e47b11f1ea0a4a18c0a8205e9470d2a66c3",
+  "lean_e2e/E2E/GInv.lean": "45a505d85ae255007ed9d365e50f3cfe4ad1431996c306f52c79ac2e16010e45",
+  "lean_e2e/E2E/Jet.lean": "7c3c32003f631914fa0c66cb91a7b72b0ceeaccfc0431e5c04c88ec6358b8e09",
+  "lean_e2e/E2E/Kirch.lean": "ee7503bc81578e43cc1f34d0988eb8028105928ffa1344b10847be08c9188882",
+  "lean_e2e/E2E/Layer1.lean": "ac1851e7da73ba451727853ff2be0f76109457236887ebcd5edaf3b074154fbb",
+  "lean_e2e/E2E/Left.lean": "7b2b5ae6c2c0d19b195a5e06d00b861826304fc029b81d1b8e9a9c4a0434a594",
+  "lean_e2e/E2E/LeftAlg.lean": "a38a56cc39e5190a7cdb7ffac36991facf2eb53f77c505ed385174ccfd889e85",
+  "lean_e2e/E2E/Links.lean": "c1485975797be3492a94eac8759e753d18415f708e9df39320a8050276657019",
+  "lean_e2e/E2E/Main.lean": "d704b6680249718e4e6f05c6558aeeb4a93e816372828c8d71a14e138cb952c1",
+  "lean_e2e/E2E/Matter.lean": "d698d360c2237daa8494dbf161d59a17de58ac46e2631a8ac2b513fd47894b1a",
+  "lean_e2e/E2E/Memory.lean": "d57a17224137475dcd44d2439d9e442fafdeb2047dac19d463b0ed4a4838031d",
+  "lean_e2e/E2E/Ops.lean": "135091b1d46facabea800e461cb64c3e7ffa5e00dc90e84c915fbe857f1bd7d5",
+  "lean_e2e/E2E/Pair.lean": "5c0b7875ff9c028a24e12d8ca8147bd2bb10ee7ce1884d11e0a45c73405774d2",
+  "lean_e2e/E2E/Radial.lean": "6445cbc847f6d681d2b86ad790c6a7e3de35d57690df5adc24d7bb35ce2c57fa",
+  "lean_e2e/E2E/Ricci.lean": "4336620820008da792c5332e998e54ab38f4dffb156e1ecb58b657ed708e5fed",
+  "lean_e2e/E2E/Since.lean": "2220e92abf51fdb020d98d5859df126166cc5c2ac27485c2baeefcdb13136af2",
+  "lean_e2e/E2E/Solve.lean": "7093139dfcf994643dbcaf5207d320153b2671149d6e80321b1562adae905739",
+  "lean_e2e/E2E/SpinAlg.lean": "b25f0bf151ae85ee0e3e73b0fae500bf62bdc8937b2dbf5a86f56fff2bfb3244",
+  "lean_e2e/E2E/Stress.lean": "79ccb23cdf71acb01df8dc99d44148e4e3c78e38d0fa266b9f048a5ee22a5199",
+  "lean_e2e/E2E/Unique.lean": "f38bfd7e38319202355a29d5c0c4a10cc33185080cf1e54d4a7351c7c0bfad00",
+  "lean_e2e/E2E/Var.lean": "6c7074ae4d4aba37f9976bc8b1f7de3e626f0db6f455f4b7ff1a6d530fb73b6b",
+  "lean_e2e/SHA256SUMS": "27456550e032c31e23c8d7662c2ca06f058f9f8ee7df93c5b0f97ee9f41e31fe"
+ },
+ "lean": {
+  "released_sources": {
+   "list": "VS/sources.sha256",
+   "files": 136,
+   "sha256": "30e60f02c1498d81e1ae6a4bd0b8ff296da7a24d19b8fa69a0a40e8abb13a467",
+   "HZ/KN.lean": "9f584d89efa08ae5f3034dca734b3ac98948077aabed50c05c1f7dc758bae111",
+   "GD/Rig.lean": "046b253f64617ee7c0988c2d4218eac1fc44e2913df31a7ce6de20146c13471c",
+   "note": "these copies replace HZ/lean/HZ/KN.lean and GAPS/GD/lean/GD/Rig.lean"
+  },
+  "signed_library": {
+   "list": "MX2/WD/SHA256SUMS_lean.txt and MX3/WD/SHA256SUMS_lean.txt, equal",
+   "sha256_of_list": "f88b3314d161eb4d989e57b59c71679d4d0e7a0049dcaf2dd4be13671709c766",
+   "signed_bundle": "8a51fe11c68ed30b9bb035cda854023ce98d1622b8e0c56afbf6fe0fde80cc6d.jsonl",
+   "sha256_of_bundle": "3f39f014c3d1208bbc64e7956bae3e9e115e61b1a98699167d957b648fce31e4"
+  },
+  "compiled": "56 of the 133 modules added since the signed library were compiled again from source by VS: 48 with content and 8 that only import. The other 77 were confirmed up to date by lake --no-build (exit 0) and not compiled again. All 133 were accepted by both kernels."
+ },
+ "verdicts": {
+  "compile": {
+   "covers": "see lean/compiled; no sorry",
+   "by": "VS"
+  },
+  "axioms": {
+   "result": "propext, Classical.choice, Quot.sound",
+   "covers": "97,936 declarations",
+   "by": "VS"
+  },
+  "nanoda": {
+   "result": "ACCEPTS 97936 of 97936",
+   "covers": "8,254 declarations checked in full, all of the new modules without a certificate among them; 69,659 theorems with a signed certificate stand as axioms of the same statement",
+   "by": "VS"
+  },
+  "leanchecker": {
+   "result": "ACCEPTS (default kernel of Lean, same reduced export)",
+   "covers": "the same reduced export",
+   "by": "VS"
+  },
+  "witnesses": {
+   "result": "82987 declarations, 2829 checked in full, 137 of the witness modules; nanoda ACCEPTS 82987 of 82987; leanchecker ACCEPTS; no cross-check of this export against the compiled files was run",
+   "log": "logs/wexp.out, logs/wsig.out, logs/wker.out",
+   "by": "VS"
+  },
+  "G1": {
+   "result": "REJECT, 1 finding: BF/Table.lean:8, the letters admit inside the quoted name singlet_admitted; 644 files scanned",
+   "exception": {
+    "file": "EXC/admit_exception.json",
+    "sha256": "b904635254093b4a3c9e4754934a9d74520d7203e5532495de28dc41150d88bf",
+    "covers": "this file with this sha256, this line, this token; the verdict of G1 is reported unchanged beside it; any other finding stops the paper",
+    "owner": [
+     "Or whitelist admitted if faster.",
+     "And add the rule but don't hold up the paper for it"
+    ],
+    "signoff": "authorized by the author on 29 December 2026, in writing, for this one finding only"
+   }
+  },
+  "G2": {
+   "result": "PASS, 644 modules, 13238 declarations, with the split proof in HZ/KN.lean; the delivered HZ/KN.lean is refused (undeclared work limit 4000000)"
+  },
+  "G3": {
+   "result": "NOT RUN: the owner's ledger holds none of the library's 15646 declarations, so the gate would replay the library cold; entering the bundle needs the owner's key"
+  },
+  "G4": {
+   "result": "PASS strict, 196 names, registry made by VS from the present statements; 74 witnesses written by VS"
+  },
+  "G7": {
+   "result": "PASS"
+  },
+  "tags": {
+   "result": "tags_PRE.json: 92 tags, 296 distinct names, same as MX3; 227 names in the present modules, 63 in the first library (cc2), all found; 45 names of the table of later theorems, all found (none of them is also a tag); no axiom beyond the three",
+   "covers": "the names of PRE/WD/paper.tex; FP/WD/paper.tex has the same names"
+  },
+  "statements beside the print": {
+   "result": "agree",
+   "covers": "Theorems 1, 33, 35, 37 and results 45 to 57, one reader; other results by the earlier readers named in Appendix A",
+   "by": "VS"
+  },
+  "text of version A": {
+   "result": "GO after corrections",
+   "covers": "MX3 and BD; entered: A2, A3, A5 to A12, B1 to B15 (B12 narrower by decision of the coordinator). Not entered: A1, A4, by the ruling on PyTorch",
+   "by": "RN3"
+  },
+  "boxes and version R": {
+   "result": "GO with the exact words",
+   "covers": "28 boxes, front note, cover line, PDF title; all entered",
+   "by": "RG"
+  },
+  "this edition": {
+   "result": "sources equal BD plus the ordered words; R without boxes, front note and cover line equals A in the source; 0 formulas changed or missing against the original; no stamp on a final page",
+   "covers": "the files named here",
+   "by": "FP, no second reader of the entered words"
+  }
+ },
+ "reports": {
+  "VS/receipt_unsigned.json": "c5b27e9d7d9b2db03ac8d83606f8a4ff36d58ada6fb575ab343479c9ac77289a",
+  "VS/report.md": "c3094d3e9585db95b737fdb7c15bf56e7f67ec48026c17efacc17010465a1d15",
+  "VS/verdicts.json": "b1a49ee45a37489f9758757bcd5f4f021e5a423a0dd44a4ccf8a8d7d76db7323",
+  "VS/reading.txt": "9cab5555b55f0e8aa4b83cb2709d4f048a05f7b1edb9940cd596ef5244c3433d",
+  "RN3/report.md": "a67d0fa3a3684ab42a665cd97e0555407087471095d587d39f738381447cb430",
+  "RG/report.md": "7f22043d5afaec2d742ca57fa6b3e740647326560462eaeac3fae1571b6f1410",
+  "PRE/report.md": "d196d3d9da13f652bee9a4b7582c4f23f117625a08898776e715b719b8b937c0",
+  "BD/report.md": "2b7eadfc9c2cd2c773c227249d16029525942ce7357f48a8adc53ec829568613"
+ },
+ "checks_of_FP": {
+  "ver_fp.py": "b0a0f79530cb69882a66cc26c304459c656330b009e2c3bb2317dd3fd3eaa96d",
+  "ver.txt": "1229f06cbe883ade331db70898bedabe03be50e338d57cb4ad74c833fd2cb24d",
+  "covered.py": "cde911f72792c0416c27bf513ed8ace461fc48ded3f97aed6d46295e3ef44ec5",
+  "covered.txt": "7c3abe6e8830f673ea17bd3c976de4f4217434384ca6baf0998352642875e2bd",
+  "cmpRA.py": "ce501ab965a2a854fa26fd00c4b0fd8456f1e27891ea2ac7c2be64b2ab2f2982",
+  "cmpRA.txt": "eed808cb775d8601873ce7208bd448ffbc8c61c7aaaa02f189670057bfa9435c",
+  "cmp2.py": "1ab7d00a067792412786377e21f21482cd24ee3428034bc48300f3f0c980af04",
+  "cmp2.txt": "e1a718f8cf1f78070314f9e6fd0a6aea696f742f46343223ffe21d912cc8ae05",
+  "stamp.py": "99b37775d2b6eacba5d411a9d9395fdec7a8dbd06a6a9adff2d637250532f86c",
+  "stamp.txt": "67611f8f7eb9499e95c4901ecae8348d0dfa02086a9eead1b3e1289dd0110e10",
+  "eqcheck.txt": "a4be865137ce425f73aafac767b5c65c17b4ce811d38fe3303ff8e36c215307f",
+  "ckbox.txt": "54cd2285399856554bc64c07460b56e76df9121e7beef061b55d827fd55fd4f9",
+  "dimcov.txt": "5e34db8bd11c8154faa902816605ad24788a3143d9ec8dc64f4c3c316086b701",
+  "build3.txt": "9e798838258472e7069025abc1b7d0c69a6f1f6c0cf0d7715fddaedcd7a2aec7",
+  "pages.txt": "f93a5f6f3b57710489005f2229acd719015a41b7c5f52b14ce5f34c073c0fcfc",
+  "enter_sub.py": "6ea5e613bfe39aacfec6f4e045cc0779c582000645e99b17131a0697f4abbc20",
+  "enter_wrap.py": "7f9a0a2794ffe15574636245eeb19aec66c1e3e275fa8408771395ac968759d3",
+  "enter_b12.py": "ebce78f162f5e0894fd2fe84ca3b579b1d30903680c787662b3a7e7964b47764",
+  "receipt.py": "17a5bd9b7944a75ff6069abd145131832598c6a373355f8e94fce20706885030"
+ },
+ "prepared from": {
+  "file": "FP/receipt_unsigned.json",
+  "sha256": "29690fa7f59e6a9c5fad8a3c0354be5ed3fde84a7fa3706c3e66909129611e97"
+ },
+ "change of 30 December 2026": {
+  "replaces": "edition of 29 December 2026, signed off with OVR-04fbd5f1",
+  "sentences": [
+   "(Q2) is named as an axiom instead of 'put in and not derived'",
+   "'no derivation of intelligence is claimed' deleted, two places",
+   "Arrow's theorem is called cited instead of 'not derived here'"
+  ],
+  "carried over unchanged": "all checks, certificates, Lean files, figures, numbers, formulas and theorem statements; none was run again"
+ }
+}
