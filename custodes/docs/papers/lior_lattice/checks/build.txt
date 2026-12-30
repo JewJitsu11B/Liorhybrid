@@ -1,0 +1,77 @@
+⚠ [9046/9133] Replayed LiorLattice.Y1.Swap
+⚠ [9047/9133] Replayed LiorLattice.Y1.Disagree
+ℹ [9048/9133] Replayed LiorLattice.Y1.Repair
+⚠ [9050/9133] Replayed LiorLattice.BW.Lines
+⚠ [9051/9133] Replayed LiorLattice.Y2.ScaleSys
+⚠ [9052/9133] Replayed LiorLattice.Y2.RepScale
+⚠ [9053/9133] Replayed LiorLattice.Y2.Flat
+⚠ [9054/9133] Replayed LiorLattice.Y2.RepLeaf
+⚠ [9055/9133] Replayed LiorLattice.ZA2.RefZA2
+⚠ [9056/9133] Replayed LiorLattice.W2.Order
+⚠ [9057/9133] Replayed LiorLattice.W2.Rate
+⚠ [9058/9133] Replayed LiorLattice.W2.Trace
+⚠ [9059/9133] Replayed LiorLattice.W2.Ninth
+⚠ [9060/9133] Replayed LiorLattice.W2.Frames
+⚠ [9061/9133] Replayed LiorLattice.W2.Count
+⚠ [9062/9133] Replayed LiorLattice.ZA.RefZA
+⚠ [9063/9133] Replayed LiorLattice.Y1.Wave
+⚠ [9065/9133] Replayed LiorLattice.W3.Scale
+⚠ [9066/9133] Replayed LiorLattice.W3.Split
+⚠ [9067/9133] Replayed LiorLattice.W3.Repair
+⚠ [9068/9133] Replayed LiorLattice.W3.Ladder
+⚠ [9069/9133] Replayed LiorLattice.RB.P3
+⚠ [9070/9133] Replayed LiorLattice.RB.P5
+⚠ [9071/9133] Replayed LiorLattice.RB.P4
+⚠ [9072/9133] Replayed FusionRT.Carrier
+⚠ [9079/9133] Built SC.Pauli (3.7s)
+⚠ [9080/9133] Built SC.Masses (10s)
+⚠ [9081/9133] Replayed LiorLattice.ZB.P3
+⚠ [9082/9133] Replayed LiorLattice.RC.Reciprocal
+⚠ [9083/9133] Replayed LiorLattice.ZB3.R3
+⚠ [9084/9133] Replayed LiorLattice.ZB3.R4
+⚠ [9085/9133] Replayed LiorLattice.UQ.Uniq
+⚠ [9086/9133] Replayed LiorLattice.W4.Ident
+⚠ [9087/9133] Replayed LiorLattice.W4.Scale
+⚠ [9088/9133] Replayed LiorLattice.W1.Decohere
+⚠ [9089/9133] Replayed LiorLattice.W1.Channel
+⚠ [9090/9133] Replayed LiorLattice.W1.Law
+⚠ [9091/9133] Replayed LiorLattice.Y3.Volume
+⚠ [9092/9133] Replayed LiorLattice.Y3.Quotient
+⚠ [9093/9133] Replayed LiorLattice.Y3.Functional
+⚠ [9094/9133] Replayed LiorLattice.Y3.Routes
+⚠ [9095/9133] Replayed LiorLattice.Y4.Chiral
+⚠ [9096/9133] Built SC.Windings (8.6s)
+ℹ [9097/9133] Replayed LiorLattice.W1.Retain
+⚠ [9098/9133] Replayed LiorLattice.Y3.Repair
+⚠ [9099/9133] Replayed LiorLattice.Y4.Partner
+ℹ [9100/9133] Replayed LiorLattice.RA.RefR2
+⚠ [9101/9133] Built SC.Gluon (31s)
+ℹ [9102/9133] Replayed LiorLattice.W1.Loop
+ℹ [9103/9133] Replayed LiorLattice.Y4.Zeros
+ℹ [9104/9133] Replayed LiorLattice.Y4.Bal
+ℹ [9105/9133] Replayed LiorLattice.Y4.Act
+✔ [9108/9133] Built SC.Terms (6.0s)
+⚠ [9109/9133] Built SC.E8Signs (83s)
+⚠ [9110/9133] Built SC.E8Alg (9.0s)
+✔ [9111/9133] Built SC.E8Base (48s)
+✔ [9112/9133] Built SC.E8BaseA (64s)
+✔ [9113/9133] Built SC.E8Form (9.2s)
+✔ [9114/9133] Built SC.E8BaseB (79s)
+⚠ [9115/9133] Built SC.G2 (214s)
+✔ [9116/9133] Built SC.E8Jac (4.3s)
+⚠ [9117/9133] Built SC.Dual (5.7s)
+✔ [9118/9133] Built SC.Octonion (6.2s)
+⚠ [9119/9133] Built SC.E8Lie (6.2s)
+⚠ [9120/9133] Built SC.FormsDual (6.8s)
+✔ [9121/9133] Built SC.Medium (6.3s)
+✔ [9122/9133] Built SC.E8Simple (15s)
+✔ [9123/9133] Built SC.Models (11s)
+✔ [9124/9133] Built SC.Transitive (30s)
+✔ [9125/9133] Built SR.Repair (4.2s)
+⚠ [9127/9133] Built SC.E8Killing (8.1s)
+✔ [9128/9133] Built SC.E8So (4.4s)
+⚠ [9129/9133] Built SC.Split (6.2s)
+✔ [9130/9133] Built SC.Split2 (20s)
+✔ [9131/9133] Built SC.Placement (4.0s)
+⚠ [9132/9133] Built SC.Color (55s)
+Build completed successfully (9133 jobs).
