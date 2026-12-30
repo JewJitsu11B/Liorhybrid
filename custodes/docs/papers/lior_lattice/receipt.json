@@ -1,31 +1,31 @@
 {
  "status": "Final. The author signs it off by standing order, without a cryptographic key: approval.json names the SHA-256 of this file and of SHA256SUMS. Without approval.json it is not signed off.",
- "written": "2026-12-30T15:26:15-07:00",
+ "written": "2026-12-30T15:42:04-07:00",
  "title": "The Lior Lattice: The Standard Model along an Ordered Chain of Exceptional and Clifford Algebras",
- "edition": "version 11, 30 December 2026, abstract shortened, contents on the front page",
+ "edition": "version 11, 30 December 2026, verdicts on the constants corrected",
  "limits": [
   "The referee was a role inside the research program and an AI model; nobody outside the program has refereed the paper.",
-  "The paper names, for each constant, the axioms and steps or the missing step; 24 of 31 constants have a named missing step.",
+  "The paper names, for each constant, the axioms and steps or the missing step: 16 of 31 follow, 1 is a measured input, 14 have a named missing step. Some axioms serve one constant alone. The unit GeV in the cosets is entered as axiom K15.",
   "The Lean files behind the last ten rows of the table in Appendix D had no signed record when the paper was written, as the paper states there.",
   "Custodiet as a whole was not run on this paper."
  ],
  "referee": {
   "verdict": "GO",
   "text sha256": "7f8c583c62798fc84e40d66af898ded46b870e9772c44fe2a5bf0287276cb7b6",
-  "changes after the referee": "draft stamp, the word draft in the title, date and abstract, and in one sentence of Appendix D; no formula, number or result. Then, in this edition: a shorter abstract, followed by a list of the checks used; the earlier abstract stands word for word at the start of the introduction. The contents list moved to the front page and the introduction got paragraph breaks. The new wording was compared with the paper and the reports by the preparing AI, not by the referee."
+  "changes after the referee": "draft stamp, the word draft in the title, date and abstract, and in one sentence of Appendix D; no formula, number or result. Then, in this edition: a shorter abstract, followed by a list of the checks used; the earlier abstract stands word for word at the start of the introduction. The contents list moved to the front page and the introduction got paragraph breaks. The new wording was compared with the paper and the reports by the preparing AI, not by the referee. Then, in this edition: the verdicts of the table of constants were corrected, from 6 to 16 entries that follow. Readings that the manual, the companion derivations and the taxonomy state were entered as axioms (additions to K3, K4, K9, L1, L3 and Q1; new K14 and K15), and steps found there were entered. New are the test of the unit, the forced Hubble rate of 72.2 km/s/Mpc and the reference for the local rate. These changes are substantive. They were made and checked by the preparing AI and were not read by the referee."
  },
  "paper": {
   "file": "Lior_Lattice.pdf",
-  "sha256": "fa2886b8093850ac86c77a35351fd697a09050a4fbb8929e7aa69f236d37a20a",
-  "pages": 54
+  "sha256": "f2fb0aa0b73b90b4b41f18e283f729c97680c648e2545b66f6362c92b0117e99",
+  "pages": 57
  },
  "source": {
   "file": "Lior_Lattice_source.zip",
-  "sha256": "293eb8214370d290e566480cb0c811fafb62197c3541f0f7853850ac65e00b46",
-  "tex sha256": "94694e23eb832e0e40bf5b572b97be3f6f5440108038f237ae963b8986442796"
+  "sha256": "3ae9cb1579949edd3fa0218dd68d08398626cb2e7e8c88b6c9a6247322940775",
+  "tex sha256": "d3b17d40ece014b76bf79c1ebe99bcdbecd7d76d7fffdd911a61a4e909e69726"
  },
  "replaces": {
-  "paper sha256": "df8ddb430a6a2820fe0eb9b47fc2dd9860698379123011995373fee7fe4e6ae4",
-  "reason": "length of the abstract, list of checks, contents list on the front page, paragraph breaks; a comparison by program shows no other change in the text"
+  "paper sha256": "fa2886b8093850ac86c77a35351fd697a09050a4fbb8929e7aa69f236d37a20a",
+  "reason": "10 constants were called incomplete although the texts of the program state the reading or the step"
  }
 }

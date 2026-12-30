@@ -1,7 +1,7 @@
 # The Lior Lattice
 
 "The Lior Lattice: The Standard Model along an Ordered Chain of Exceptional and Clifford Algebras", Sam Leizerman,
-30 December 2026, 54 pages. DOI reserved: 10.5281/zenodo.25803600 (it resolves once the Zenodo record is published).
+30 December 2026, 57 pages. DOI reserved: 10.5281/zenodo.25803600 (it resolves once the Zenodo record is published).
 
 ## Files
 
