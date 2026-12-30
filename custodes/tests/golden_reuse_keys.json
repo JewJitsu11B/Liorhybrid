@@ -2,13 +2,13 @@
  "schema": "custodes.key-golden/1",
  "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
  "keys": {
-  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "be5b116c1d8bb77364234bc529ff74a8123e4673e902631b7ee14c76c4d30835",
-  "g3.pathb.fallback.Top": "3067ab3c5083df9d0f7ac401d4a4c490304ef8ffcada008dfa7357246d86e22e",
-  "g3.pathb.library.Lib": "8e40324ba29e3ae4c7899328e3e5273593a5cbf533869f9de9f1f27214a7db7e",
-  "g3.pathb.library.Lib.A": "14c838d9e95b44add0c44d851b6dd8d1dc5802bdd727ee0d159519c5e2e24ab8",
-  "g3.unit.cert": "fb2617092b4e8fc10c528e55f90674525774c938daa36b6570a830f7cdc94a4c",
-  "g3.unit.fallback": "340face7ec417e11ff537787be1788ca31c97804962d8145680d2cfd55c5d1bd",
-  "g3.unit.library": "d00f56b70335c7b8d2c09342d3d90b754d4dc0cc4c083018191dd9f9d9caa59b",
+  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "49b073143ef0c7b34329792375dcb69bc9bcba443a5be9f0a21ca47ce2adcfd1",
+  "g3.pathb.fallback.Top": "3fc874354aa7acf9edefa3293d55b3672a8ba2dc88bae638e2b260257ac794b6",
+  "g3.pathb.library.Lib": "c1d853493c8dd8829d9b9943f6e9caf3dc39ed540d081f7a9643d7e49d5d3f73",
+  "g3.pathb.library.Lib.A": "83fc131c36b03f6ffd44661fda50fb0c609095033c429ca3bfbd2836e39f9add",
+  "g3.unit.cert": "60b529a811311600fd300d44db49100f9c32e4fc6ebf0761290f29886f3ef83f",
+  "g3.unit.fallback": "33edb951fdd59256dbfd37447d7db034e60bc3ccc79ab0dfa896608a94adf4ec",
+  "g3.unit.library": "89f8a759ad0e35677806f20af61c70996645891f1c6158a14206de0fd31ced43",
   "selftest.input_names": "fdbb39273c06005ffed12a7947dd83e27e702fe7a63ac2f6ebde1810d5c769cc",
   "selftest.key": "8ddf7827733b274aea11dba66d0e57ced44028332c8f94bfd09839c7e20b1782"
  },
@@ -219,6 +219,22 @@
    ],
    "date": "2026-12-25T18:33:49+00:00",
    "reason": "v0.1.9.1, stage 2: the Lean definition ReleaseReuse.narrow is called withholdCold (lane 48, gate G4: a paper cites another theorem named narrow); in the keyed files g3_replay.py and declledger.py only the name in two docstrings changed; no unit was recorded under the previous keys in a release, and the one full check before 0.1.9.1 follows"
+  },
+  {
+   "kind": "key_break",
+   "previous": "d4ffba1faee25e812c18de04f954df7c3adce836fdaa794b2640f08a283f3f7d",
+   "keys_sha": "a24bad19b58a992b61c68154ba7bdc046dfc6533cb532758103b7407bb473d94",
+   "changed": [
+    "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-30T02:19:34+00:00",
+   "reason": "hotfix 0.1.9.1: the digest program OleanDigest is compiled with -O3 -DNDEBUG (DIGEST_CFLAGS), and the options are in the tag of the kept binary; its Lean source, the exporter, the kernels and the comparison are the same. Only DIGEST_CFLAGS and digest_binary differ from the code of 381ea76a, under which the ledger holds signed unit and path B records of 25 to 27 December 2026. They stay as they are and match no key of this code until a rule in keycompat.WRAPPER_RULES cites a signed result of tests/test_digest_flags.py for exactly this pair of codes, which needs the author's approval (docs/KEY_CUSTODY.md). No key of a declaration changes."
   }
  ]
 }
