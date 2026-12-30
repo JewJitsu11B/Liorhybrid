@@ -239,12 +239,14 @@ def host(tmp_path_factory: pytest.TempPathFactory) -> Host:
 GOOD = [["X"], ["Init.Prelude"], ["Init.Data.List.Basic", "Init.Core"]]
 
 
+@pytest.mark.lean_kernel
 @needs_lean
 def test_the_options_change_the_program(host: Host) -> None:
     """Else the comparisons below would compare a program with itself."""
     assert host.new.read_bytes() != host.old.read_bytes()
 
 
+@pytest.mark.lean_kernel
 @needs_lean
 @pytest.mark.parametrize("modules", GOOD, ids=" ".join)
 def test_same_bytes(modules: list[str], host: Host) -> None:
@@ -253,6 +255,7 @@ def test_same_bytes(modules: list[str], host: Host) -> None:
     assert new[0] == 0 and new[1].count(b"\tR\t") >= 3
 
 
+@pytest.mark.lean_kernel
 @needs_lean
 def test_sabotage_one_wrong_digest_is_seen(host: Host) -> None:
     """A program that hashes one kind of expression differently, as a compiler fault could, does not compare equal."""
@@ -277,6 +280,7 @@ def broken(kind: str) -> Callable[[Host], list[str]]:
     return args
 
 
+@pytest.mark.lean_kernel
 @needs_lean
 @pytest.mark.parametrize("kind", ["not an olean", "known list", "no module", "missing module"])
 def test_bad_input_is_still_refused(kind: str, host: Host) -> None:
@@ -287,6 +291,7 @@ def test_bad_input_is_still_refused(kind: str, host: Host) -> None:
     assert new[0] != 0 and new[1] == b"" and new[2] != b""
 
 
+@pytest.mark.lean_kernel
 @needs_lean
 def test_altered_export_is_refused(host: Host) -> None:
     clean = host.cross_check(host.new)
