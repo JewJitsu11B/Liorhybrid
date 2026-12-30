@@ -437,6 +437,19 @@ tests = [
 ]
 
 [[file]]
+path = "test_digest_flags.py"
+marker = "lean"
+why = "compiles the digest program and runs it on Lean's own modules: needs the Lean toolchain (elan)"
+tests = [
+  "test_altered_export_is_refused",
+  "test_bad_input_is_still_refused",
+  "test_sabotage_one_wrong_digest_is_seen",
+  "test_same_bytes",
+  "test_the_options_change_the_program",
+  "test_write_the_result",
+]
+
+[[file]]
 path = "test_g3_pathb.py"
 marker = "lean"
 why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"

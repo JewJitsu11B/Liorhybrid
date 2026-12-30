@@ -466,6 +466,11 @@ def spelled(n: Name) -> str:
 # ------------------------------------------------ export versus .olean cross-check (mechanism 1, step 5.1)
 
 DIGEST_DRIVER = GATES / "replay" / "OleanDigest.lean"
+# How its C is compiled: the options of Lake's own release builds. Without them the program took 20 to 29 times
+# as long on modules of 29,335 to 90,576 declarations and printed the same bytes (29 December 2026, one run each; the
+# slow runs shared the machine with more other work, so the factor is somewhat too high; see also
+# tests/test_digest_flags.py). Part of the tag of the kept binary.
+DIGEST_CFLAGS = ("-O3", "-DNDEBUG")
 # (name, kind) -> (type digest, value digest or "-"); kinds as OleanDigest prints them
 Digests = dict[Name, tuple[str, str, str]]
 
@@ -785,11 +790,12 @@ _DIGEST_BIN: dict[str, Path] = {}
 
 def digest_binary(host: Path, workdir: Path, cache: Path | None = None) -> Path:
     """Compile OleanDigest.lean once per toolchain with that toolchain's pinned lean and its leanc. With `cache`
-    (the ledger's bin/ folder), the binary is kept under the sha256 of the lean binary and the driver source and
-    reused while its recorded sha256 still holds: compiled once, not once per run."""
+    (the ledger's bin/ folder), the binary is kept under the sha256 of the lean binary, the driver source and the
+    compile options and reused while its recorded sha256 still holds: compiled once, not once per run."""
     lean_bin = tool(host, "lean")
     if cache is not None and lean_bin not in _DIGEST_BIN:
-        tag = hashlib.sha256((_sha256_file(Path(lean_bin)) + _sha256_file(DIGEST_DRIVER)).encode()).hexdigest()
+        tag = hashlib.sha256("\n".join((_sha256_file(Path(lean_bin)), _sha256_file(DIGEST_DRIVER), *DIGEST_CFLAGS)
+                                       ).encode()).hexdigest()
         cd = cache / tag[:32]
         exe, rec = cd / "OleanDigest", cd / "OleanDigest.sha256"
         if exe.is_file() and rec.is_file() and rec.read_text().strip() == _sha256_file(exe):
@@ -808,7 +814,7 @@ def digest_binary(host: Path, workdir: Path, cache: Path | None = None) -> Path:
         r = run([lean_bin, "-c", str(c), str(src)], d, 600)
         if r.returncode != 0:
             raise GateError(f"compile of OleanDigest.lean failed: {(r.stdout + r.stderr)[-1500:]}")
-        r = run([str(Path(lean_bin).parent / "leanc"), str(c), "-o", str(exe)], d, 600)
+        r = run([str(Path(lean_bin).parent / "leanc"), *DIGEST_CFLAGS, str(c), "-o", str(exe)], d, 600)
         if r.returncode != 0 or not exe.is_file():
             raise GateError(f"link of OleanDigest failed: {(r.stdout + r.stderr)[-1500:]}")
         _DIGEST_BIN[lean_bin] = exe

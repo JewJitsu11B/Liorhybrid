@@ -155,7 +155,7 @@ itself, because math cannot test a model against nature. Everything else is chec
 
 Optimization problems and games can already be checked (version 0.1.6), and the tool already attacks
 itself with a public list of tricks (version 0.1.8). Small fixes to the release process, voting and the
-fairness of group decisions came with version 0.1.8.1, and images with version 0.1.9, the current one. Its biggest real-world test is the
+fairness of group decisions came with version 0.1.8.1, and images with version 0.1.9. Its biggest real-world test is the
 math in its author's own research papers. Version 0.1.8 was run against all of it right after the release, and
 0.1.8.1 inside its release run, without blocking it. Version 0.1.8.3 had no release run; when the test was run
 for it three days later, two faults of the test itself made it fail, and they are repaired. Mistakes found there are fixed in the papers, and version 0.2 is declared only when that run finds none. Alongside that, it will

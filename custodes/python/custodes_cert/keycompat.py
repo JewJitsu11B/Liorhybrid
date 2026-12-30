@@ -84,15 +84,23 @@ class WrapperRule:
     note: str
 
 
-WRAPPER_RULES: tuple[WrapperRule, ...] = ()
+WRAPPER_RULES: tuple[WrapperRule, ...] = (
+    WrapperRule(commit="381ea76ad8a1fc6cbc599b05d8c1e1e4d46bc209",
+                old_bytes="88029e164f2402ed5c56cfe8aa3a1412cc634f675c586fedcea6e9df217da03f",
+                old_ast="c9f7b391af780c6fbe329f10abc4268d6865309b86840246ef2129431cfd8086",
+                new_ast="ee4fc5abea10834f1d7bcac6fe9fd5511350c8cb9f37dd373b17ea9259b2d744",
+                test="tests/test_digest_flags.py",
+                result_sha256="5d4881f5466d1c1c22cd1b09fd4f675b2d0681511b2d5e5fd2a0d6d3f31a024d",
+                note="hotfix 0.1.9.1: the digest program of G3 is compiled with -O3 -DNDEBUG"),
+)
 RESULTS_REL = Path("tests") / "fixtures" / "g3_wrapper_results"     # <result_sha256>.json, its signature beside it
 RESULT_KIND = "wrapperresult"                                       # the sign.NAMESPACES entry
 RESULT_SCHEMA = "custodes.wrapperresult/1"
 
 
-# Who signs a real result: the battery run that ran `test`, with the battery key, right after the test passed. A person
-# who edits or adds a file here signs nothing, so a hand-written result is refused. keys/allowed_signers does not allow
-# any key this namespace yet; that line needs the author's approval (docs/KEY_CUSTODY.md).
+# Who signs a real result: the run that ran `test`, with the battery key, right after the test passed. A person who
+# edits or adds a file here signs nothing, so a hand-written result is refused. The author approved this namespace for
+# the battery key on 29 December 2026 (docs/KEY_CUSTODY.md).
 def result_problem(r: WrapperRule, custodes: Path) -> str | None:
     """None if the regression result that `r` cites is in the checkout, hashes to the citation, is signed in its own
     namespace by a key of keys/allowed_signers that is not revoked, and says that `r.test` passed for exactly this
