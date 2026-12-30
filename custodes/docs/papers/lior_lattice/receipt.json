@@ -1,8 +1,8 @@
 {
  "status": "Final. The author signs it off by standing order, without a cryptographic key: approval.json names the SHA-256 of this file and of SHA256SUMS. Without approval.json it is not signed off.",
- "written": "2026-12-30T15:24:18-07:00",
+ "written": "2026-12-30T15:26:15-07:00",
  "title": "The Lior Lattice: The Standard Model along an Ordered Chain of Exceptional and Clifford Algebras",
- "edition": "version 11, 30 December 2026, abstract shortened",
+ "edition": "version 11, 30 December 2026, abstract shortened, contents on the front page",
  "limits": [
   "The referee was a role inside the research program and an AI model; nobody outside the program has refereed the paper.",
   "The paper names, for each constant, the axioms and steps or the missing step; 24 of 31 constants have a named missing step.",
@@ -12,20 +12,20 @@
  "referee": {
   "verdict": "GO",
   "text sha256": "7f8c583c62798fc84e40d66af898ded46b870e9772c44fe2a5bf0287276cb7b6",
-  "changes after the referee": "draft stamp, the word draft in the title, date and abstract, and in one sentence of Appendix D; no formula, number or result. Then, in this edition: a shorter abstract, followed by a list of the checks used; the earlier abstract stands word for word at the start of the introduction. The new wording was compared with the paper and the reports by the preparing AI, not by the referee."
+  "changes after the referee": "draft stamp, the word draft in the title, date and abstract, and in one sentence of Appendix D; no formula, number or result. Then, in this edition: a shorter abstract, followed by a list of the checks used; the earlier abstract stands word for word at the start of the introduction. The contents list moved to the front page and the introduction got paragraph breaks. The new wording was compared with the paper and the reports by the preparing AI, not by the referee."
  },
  "paper": {
   "file": "Lior_Lattice.pdf",
-  "sha256": "811d37cfdd060de4a7cc2cfe2581234cde8098546f7aaa75db93ca5dcf3386ca",
-  "pages": 55
+  "sha256": "fa2886b8093850ac86c77a35351fd697a09050a4fbb8929e7aa69f236d37a20a",
+  "pages": 54
  },
  "source": {
   "file": "Lior_Lattice_source.zip",
-  "sha256": "15d89036ad23efb9f10119f09c1d5e665900e33b7f06ad3819a3c34812a2e2e5",
-  "tex sha256": "739efe95cfc54f20212efb75e8e02c240e3e47b22b3d2ea086c6f4234bdce179"
+  "sha256": "293eb8214370d290e566480cb0c811fafb62197c3541f0f7853850ac65e00b46",
+  "tex sha256": "94694e23eb832e0e40bf5b572b97be3f6f5440108038f237ae963b8986442796"
  },
  "replaces": {
   "paper sha256": "df8ddb430a6a2820fe0eb9b47fc2dd9860698379123011995373fee7fe4e6ae4",
-  "reason": "length of the abstract and the list of checks; a comparison by program shows no other change in the text"
+  "reason": "length of the abstract, list of checks, contents list on the front page, paragraph breaks; a comparison by program shows no other change in the text"
  }
 }
