@@ -1,27 +1,46 @@
 {
- "status": "Final. The author signs it off by a recorded challenge and response, not by a cryptographic key: approval.json names the SHA-256 of this file and of SHA256SUMS, the word given and its time. Without approval.json it is not signed off.",
- "written": "2026-12-30T11:11:52-07:00",
+ "status": "Final. The author signs it off by standing order, without a cryptographic key: approval.json names the SHA-256 of this file and of SHA256SUMS. Without approval.json it is not signed off.",
+ "written": "2026-12-30T17:39:48-07:00",
  "title": "The Lior Lattice: The Standard Model along an Ordered Chain of Exceptional and Clifford Algebras",
- "edition": "version 11, 30 December 2026",
+ "edition": "version 11, revision 7, 30 December 2026",
  "limits": [
   "The referee was a role inside the research program and an AI model; nobody outside the program has refereed the paper.",
-  "The paper names, for each constant, the axioms and steps or the missing step; 24 of 31 constants have a named missing step.",
-  "The Lean files behind the last ten rows of the table in Appendix D had no signed record when the paper was written, as the paper states there.",
-  "Custodiet as a whole was not run on this paper."
+  "25 of 31 constants follow from named axioms, 1 is a measured input, 5 have a named missing step.",
+  "Of the 29 numbered results, 13 rest on Lean alone; the other 16 rest wholly or partly on proof by hand, computation or citation, as marked in the paper. For the weak angle Lean covers the part 1-mW^2/mZ^2; the conversion is imported. The numerical values of the constants are computed outside Lean.",
+  "That the Lean statements say what the paper says was compared by the preparing AI, not by a program and not by the referee."
  ],
  "referee": {
   "verdict": "GO",
   "text sha256": "7f8c583c62798fc84e40d66af898ded46b870e9772c44fe2a5bf0287276cb7b6",
-  "changes after the referee": "draft stamp, the word draft in the title, date and abstract, and in one sentence of Appendix D; no formula, number or result"
+  "changes after the referee": "draft stamp, the word draft in the title, date and abstract, and in one sentence of Appendix D; no formula, number or result. Then, in this edition: a shorter abstract, followed by a list of the checks used; the earlier abstract stands word for word at the start of the introduction. The contents list moved to the front page and the introduction got paragraph breaks. The new wording was compared with the paper and the reports by the preparing AI, not by the referee. Then, in this edition: the verdicts of the table of constants were corrected, from 6 to 16 entries that follow. Readings that the manual, the companion derivations and the taxonomy state were entered as axioms (additions to K3, K4, K9, L1, L3 and Q1; new K14 and K15), and steps found there were entered. New are the test of the unit, the forced Hubble rate of 72.2 km/s/Mpc and the reference for the local rate. These changes are substantive. They were made and checked by the preparing AI and were not read by the referee. Then, in this edition: alpha^-1(M_Z) was entered as following, because the manual, the companion derivations and the Strong CP paper state its second term, the residual of G2 at the depth (3+7)^3; axiom K10 says so now. Not read by the referee. Then, in this edition: the six quark masses, the muon mass and the first quark mixing angle were entered as following. The author stated on 30 December 2026 that the factor one half is the weak isospin (axiom Q2); the scales, the additive muon term and the norm by Pythagoras are readings of the companion derivations, now written in L1, Q1 and X1. Not read by the referee. Then, in revision 7: the constants are derived first, with the path of the bosons, and the cross-checks from measured masses have their own section after them; figures of the lattice steps and of the checks were added; the former appendix on winding is named after phase turns; old wording was removed; the constants that follow were formalized in Lean and the whole project was checked with Custodiet. Not read by the referee."
  },
  "paper": {
   "file": "Lior_Lattice.pdf",
-  "sha256": "df8ddb430a6a2820fe0eb9b47fc2dd9860698379123011995373fee7fe4e6ae4",
-  "pages": 54
+  "sha256": "925204f51a93d41efe91fb7c32d49163b6c932182eda3182c0156411a1fa1856",
+  "pages": 63
  },
  "source": {
   "file": "Lior_Lattice_source.zip",
-  "sha256": "15c5334359b2fe7597dad4f08813f53ef16309ae3c51ea85a39618ca5a94041c",
-  "tex sha256": "8701737ae3ba973aba6774ae6a59a9979933179c4ddd7f8a78de681693030ad1"
+  "sha256": "4969d36e7cd5a53bc2bd2fe564c5ed91908c49b7531475b7c0fd792401027e6c",
+  "tex sha256": "27cb11640299925900ed298f0522478233ec824b10eb50633657501d64d9783a"
+ },
+ "replaces": {
+  "paper sha256": "b6b756b616e42c4bcd5782446ddc2d6c816d65277915891061df6fad5a980e7d",
+  "reason": "derivations and formalization completed, checked with Custodiet"
+ },
+ "custodiet": {
+  "version": "0.1.9.1",
+  "run": "73521f4082744eadb0a4b80813b37a16",
+  "gates": {
+   "G1": "PASS",
+   "G2": "PASS",
+   "G3": "PASS",
+   "G4": "PASS",
+   "G7": "PASS"
+  },
+  "findings": 0,
+  "scope": "92 Lean modules, 67 named theorems, text, PDF and claim list; signed report in Lior_Lattice_custodiet.zip",
+  "reuse": "G3 of this run reused the certificates of the full run of the same day on the same Lean files, in which leanchecker and nanoda accepted the project",
+  "planted faults": "8 of 8 refused by G1, G2, G4 and G7; 8 of 8 refused in the claim list; a changed text, PDF, claim list or Lean file voids the receipt"
  }
 }

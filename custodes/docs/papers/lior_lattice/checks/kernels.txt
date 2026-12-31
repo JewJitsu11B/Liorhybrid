@@ -1,0 +1,31 @@
+NOTE  G3: path B (leanchecker on .olean): default mode
+NOTE  G3: preflight g3-build: LiorLattice, FusionRT, SC, SR up to date (All targets up-to-date (9142 jobs).)
+NOTE  G3: preflight g3-export: G3 export folder: 1318 GB free at /mnt/t/tmp/claude/seek (need 12)
+NOTE  G3: preflight g3-export: exporter lean4export 3.1.0, format 3.1.0
+NOTE  G3: preflight g3-memory: no recorded peak for 4 unit/process pair(s); default caps (olean 24G, export 24G, digest 24G, kernel 12G) apply: library/olean, library/export, library/digest, library/kernel
+NOTE  G3: preflight g3-coverage: 1 unit(s): library of 92 module(s) in 4 prefix call(s), 0 certificate(s)
+NOTE  G3: preflight g3-mode: path B, default mode
+NOTE  G3: preflight g3-estimate: estimate 2862 s (2-run average of g3 [default]); expected finish 2026-12-30 17:49 MST
+NOTE  G3: preflight: 6 G3 checks passed in 5.6 s
+NOTE  G3: pinned binaries for leanprover/lean4:v4.35.0: lean bf8d54e4714c, leanchecker 12c38901cdbf, nanoda_bin cbf13950fc4a
+NOTE  G3: ledger: audit recomputed every certified key from its certificate file in 55.9 s: all keys recompute
+NOTE  G3: ledger: verified in 0.87 s (head counter 26, 315172 lines, 313890 live certified keys, 118 unit records, 868 path B records); /home/sam_leizerman/.cache/custodes/alexandria/ledger
+NOTE  G3: key compat (g3-code-bytes-v1): 24 committed code version(s), 3 admissible (2 with today's checking code, 1 by g3-wrapper-regression-v1)
+NOTE  G3: lake build LiorLattice FusionRT SC SR: 3.9 s, 0 module(s) built (Lake's trace skips unchanged modules)
+NOTE  G3: nanoda: num_threads 12 per nanoda process: reservation 44G (cgroup memory.max (the budget reservation)) / 3G per thread, at most 12 in all, over 1 unit(s) at once
+NOTE  G3: library (92 modules): export agrees with .olean on 78569 declarations (type and value hashes)
+NOTE  G3: library (92 modules): ledger: 78569 declarations, 70493 reused by key (53326 theorems checked as axioms), 8076 checked in full; 7974 node keys missed; 227.8 s
+NOTE  G3: library (92 modules): time 450.7 s build and export, leanchecker 326.5 s, nanoda 78.9 s (kernels together), unit 1107.2 s
+NOTE  G3: library (92 modules): reuse receipt g3unit-ebf7d74889aee3f79ec6453c406d30ee4fd121cba224c287314edc4a371a642c.json signed (key ebf7d74889aee3f7)
+NOTE  G3: library (92 modules): G3 run record 2026-12-31T002145Z-library_92_modules_-bdd418c2f6ddf69d.json (closure sha256 bdd418c2f6ddf69d, leanchecker PASS, nanoda PASS)
+NOTE  G3: library (92 modules): 6 unsafe/partial constants not replayed (no safe constant can use them): FusionRT.Char.cnt._unsafe_rec, FusionRT.Char.symm._unsafe_rec, FusionRT.Char.wedge._unsafe_rec, FusionRT.dot._unsafe_rec, FusionRT.signs._unsafe_rec, LV9W2.Count.all._unsafe_rec
+NOTE  G3: library (92 modules): 3394 roots, closure 78569 declarations, axioms ['Classical.choice', 'Quot.sound', 'propext'] (plus 53326 certified theorems as axioms); leanchecker and nanoda accept
+NOTE  G3: library (92 modules): declaration bundle 257f3ef68a8c8170edc51276dd3b881bec0f20940d0008c71517b70b3904e373.jsonl: 78569 declarations (75175 imported, 76040 key nodes), signed with battery (custodes.declcert/1); 2.6 s
+NOTE  G3: library (92 modules): leanchecker (olean, default mode, 86 module(s) replayed from 3 prefix(es), imports trusted, LEAN_NUM_THREADS=2) accepts; 242.2 s
+NOTE  G3: REUSE G3 units: 1 looked up: 0 reused, 0 reused by compat, 1 recomputed
+NOTE  G3: REUSE G3 units:   1 recompute: no record under the new key, and no old-scheme record has today's inputs (modules, sources, .olean content or policy changed, or its code is not a committed version) [library (92 modules)]
+NOTE  G3: REUSE G3 path B modules: 92 looked up: 6 reused, 0 reused by compat, 86 recomputed
+NOTE  G3: REUSE G3 path B modules:   86 recompute: no record under the new key, and no old-scheme record has today's inputs [LiorLattice, LiorLattice.BW.Lines, LiorLattice.LC.Constants, LiorLattice.LC.Cosmo and 82 more]
+NOTE  G3: ledger: certified fresh 7974 node keys; reused by key 70493 declarations (53326 theorems checked as axioms, 0 unit(s) reused whole); checked in full 8076 declarations; path B 86 module(s) replayed, 6 reused by key; appended 8062 entries as head counter 27 (323234 lines), signed, checkpoint written; 1.2 s
+GATE G3 PASS findings=0 notes=29
+NOTE  G3: pass ledger: PASS recorded for g3:lior_lattice as g3_lior_lattice-cba3781378fef1a124904484131f0cad27b6d480715832e9a0b80fadf8fafd3f.json

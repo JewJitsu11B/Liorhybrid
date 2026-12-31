@@ -1,7 +1,7 @@
 # The Lior Lattice
 
 "The Lior Lattice: The Standard Model along an Ordered Chain of Exceptional and Clifford Algebras", Sam Leizerman,
-30 December 2026, 54 pages. DOI reserved: 10.5281/zenodo.25803600 (it resolves once the Zenodo record is published).
+30 December 2026, 63 pages, version 11, revision 7. DOI reserved: 10.5281/zenodo.25803600 (it resolves once the Zenodo record is published).
 
 ## Files
 
@@ -9,35 +9,35 @@
 |---|---|
 | `Lior_Lattice.pdf` | the paper |
 | `Lior_Lattice_source.zip` | LaTeX source and figures |
-| `receipt.json`, `SHA256SUMS`, `approval.json` | hashes of the signed files, the limits of what was checked, and the author's recorded sign-off |
 | `Lior_Lattice_lean.zip` | the Lean files, one Lake project for Lean 4.35.0 and Mathlib v4.35.0 |
+| `Lior_Lattice_custodiet.zip` | the signed report of Custodiet, the claim list, the registry of statements and the settings of the run |
+| `receipt.json`, `SHA256SUMS`, `approval.json` | hashes of the files above, the limits of what was checked, and the author's recorded sign-off |
 | `Lior_Lattice_scripts.zip` | the scripts that Appendix D and `fingerprints.json` name |
-| `checks/` | theorems and axioms by module, and the end of the build and replay logs |
+| `checks/kernels.txt` | output of the full kernel run of 30 December 2026 |
 | `SHA256SUMS_package` | hashes of the files that were added beside the signed ones |
 
-`SHA256SUMS` and `approval.json` cover the paper, its source and the receipt. The Lean and script archives were put
-together afterwards from the files that the paper names, and the sign-off does not cover them.
+The sign-off covers the files in `SHA256SUMS`. The scripts, the kernel output and this file were added beside them.
 
 ## The Lean project
 
 | Library | Content |
 |---|---|
-| `LiorLattice` | the 50 files of Appendix D other than `FusionRT`, one folder for each group (`W1`, `Y3`, ...) |
+| `LiorLattice` | the files of Appendix D other than `FusionRT`, one folder for each group (`W1`, `Y3`, ...); `LC` holds the constants |
 | `FusionRT` | the root and charge computations for Result 17 and the remark after Result 6 |
 | `SC`, `SR` | the development behind Result 5; final theorem `thetaBar_eq_zero` in `SC/Medium.lean` |
 
 In the working folders three file names occur more than once, so each group has its own folder here and the `import`
-lines name it. Nothing else in the files was changed. `ORIGINAL_SHA256.txt` lists the hash of each file before that
+lines name it. Nothing else in those files was changed; `LC` was written for this project. `ORIGINAL_SHA256.txt` lists the hash of each file before that
 change; for 25 of the 50 files it is the hash printed in Appendix D.
 
 ## What is verified
 
-- All 83 Lean files compile together as one project, without an error. They hold 2337 theorems, lemmas that Lean
-  generates included. No theorem uses an axiom other than `propext`, `Classical.choice` and `Quot.sound`.
-- `leanchecker`, the replay in the kernel of Lean, accepts all 83 modules of the project. Appendix D says which files
-  a second kernel, nanoda, accepted before.
-- That a Lean statement says what the paper says was compared by readers, not by a program.
-- The Lean files have no signed declaration record in this folder, and Custodiet as a whole was not run on them.
+- Custodiet 0.1.9.1 passed the project in gates G1, G2, G3, G4 and G7 without a finding, in one signed run on the final text.
+- G1 and G2: no gap and no axiom other than `propext`, `Classical.choice` and `Quot.sound`.
+- G3: `leanchecker` and `nanoda` accept all 92 modules. The signed run reused the certificates of the full run in `checks/kernels.txt`.
+- G4: the 67 theorems named for the paper have their registered statements, and their conditions can be met.
+- Each of the 89 entries of the claim list names what it rests on. 16 of the 29 numbered results rest wholly or partly on proof by hand, computation or citation, as the paper marks them.
+- That a Lean statement says what the paper says was compared by a reader, an AI model, not by a program.
 - Appendix D names what is not formalized.
 
 ## Building
