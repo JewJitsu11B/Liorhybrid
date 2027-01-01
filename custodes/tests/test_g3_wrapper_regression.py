@@ -486,9 +486,14 @@ K2_NAMES = [
                 file_mods[mod], texts[mod] = p, text
 """, """                file_mods.append((f"G3File{len(file_mods)}", p))
 """),
+    # v0.1.10: standalone files are compiled several at once, each counted in the memory budget; none imports another, and
+    # pool.map raises the error of the first in the same order
     ("""            ordered = sorted(file_mods.items())
-            for mod, _ in ordered:
-                compile_module(host, texts[mod], mod, fd)
+            def compiled(mod: str) -> None:
+                with BUDGET.take(COMPILE_G):
+                    compile_module(host, texts[mod], mod, fd)
+            with ThreadPoolExecutor(max_workers=COMPILE_JOBS) as pool:
+                list(pool.map(compiled, [m for m, _ in ordered]))
 """, """            for mod, p in file_mods:
                 compile_module(host, p.read_text(encoding="utf-8"), mod, fd)
 """),
@@ -515,7 +520,9 @@ K2_NAMES = [
                     continue
                 seen[mod] = p.name
 """, """                mod = f"G3Cert{i}"
-""")]
+"""),
+    # v0.1.10: the exporter is compiled once before any unit starts, as OleanDigest is (tests/test_g3_parallel.py)
+    ("            export_binary(h, td, lrun.store / \"bin\" if lrun is not None else None)\n", "")]
 
 
 # v0.1.9.1: the parts that ask custodes-decide, from their first line to the text after them

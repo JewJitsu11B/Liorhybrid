@@ -129,6 +129,7 @@ def exported(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path, Path
 
 # ------------------------------------------------------------------------------------------ the three readings
 
+@pytest.mark.lean_kernel
 @pytest.mark.parametrize("limit", [0, 1 << 60], ids=["processes", "one by one"])
 def test_readings_are_the_functions(limit: int, exported: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(g3, "PARALLEL_BYTES", limit)
@@ -154,6 +155,7 @@ def with_another_number(src: Path, dst: Path) -> Path:
     return dst
 
 
+@pytest.mark.lean_kernel
 def test_an_altered_export_is_refused(exported: tuple[Path, Path, Path], tmp_path: Path,
                                       monkeypatch: pytest.MonkeyPatch) -> None:
     out, roots, digests = exported
@@ -161,6 +163,7 @@ def test_an_altered_export_is_refused(exported: tuple[Path, Path, Path], tmp_pat
     assert checked(with_another_number(out, tmp_path / "bad"), roots, digests, monkeypatch)
 
 
+@pytest.mark.lean_kernel
 def test_sabotage_digests_of_another_export(exported: tuple[Path, Path, Path], tmp_path: Path,
                                             monkeypatch: pytest.MonkeyPatch) -> None:
     """If the reading were not of the file under check, the altered export would pass: what `got` must never be."""
