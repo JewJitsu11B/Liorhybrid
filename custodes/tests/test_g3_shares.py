@@ -1,4 +1,5 @@
-"""Path B in several processes: the division of a unit, and the one verdict made of theirs (no Lean needed).
+"""Path B in several processes: the division of a unit, and the one verdict made of theirs. leanchecker is a fake; the
+test of a whole check_olean asks the Lean program custodes-decide and is listed in ci_needs.toml.
 
 CAN FAIL: every draw plants one fault in one process, and the test then demands a finding."""
 # FAULTS-PLAN: 200

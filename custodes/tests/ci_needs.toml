@@ -471,6 +471,14 @@ tests = [
 ]
 
 [[file]]
+path = "test_g3_shares.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide for the verdict (check_olean): needs a Lean build"
+tests = [
+  "test_a_fault_in_one_process_is_a_finding",
+]
+
+[[file]]
 path = "test_g3_signals.py"
 marker = "lean"
 why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"
