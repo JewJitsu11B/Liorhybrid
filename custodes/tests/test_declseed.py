@@ -219,7 +219,7 @@ def test_audit_catches_a_tampered_key(tmp_path: Path, monkeypatch: pytest.Monkey
 
 
 def test_sabotage_audit_membership_removed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    mutate(monkeypatch, declseed, "audit", "for k in keys if k not in computed)", "for k in keys if False)")
+    mutate(monkeypatch, declseed, "audit_batch", "for k in keys if k not in computed]", "for k in keys if False]")
     assert tampered_store(tmp_path, monkeypatch)[0] == []
 
 

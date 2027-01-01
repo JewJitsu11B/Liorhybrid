@@ -2,13 +2,13 @@
  "schema": "custodes.key-golden/1",
  "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
  "keys": {
-  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "49b073143ef0c7b34329792375dcb69bc9bcba443a5be9f0a21ca47ce2adcfd1",
-  "g3.pathb.fallback.Top": "3fc874354aa7acf9edefa3293d55b3672a8ba2dc88bae638e2b260257ac794b6",
-  "g3.pathb.library.Lib": "c1d853493c8dd8829d9b9943f6e9caf3dc39ed540d081f7a9643d7e49d5d3f73",
-  "g3.pathb.library.Lib.A": "83fc131c36b03f6ffd44661fda50fb0c609095033c429ca3bfbd2836e39f9add",
-  "g3.unit.cert": "60b529a811311600fd300d44db49100f9c32e4fc6ebf0761290f29886f3ef83f",
-  "g3.unit.fallback": "33edb951fdd59256dbfd37447d7db034e60bc3ccc79ab0dfa896608a94adf4ec",
-  "g3.unit.library": "89f8a759ad0e35677806f20af61c70996645891f1c6158a14206de0fd31ced43",
+  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "8bb00b6cfe1e2904b21f7361815b823245dfe37bd089921c7f526c4f4fc016b0",
+  "g3.pathb.fallback.Top": "2c99f8d0c05af27bd9f1b79f64e5144ff4c5700206690bbc75c5f340d41613d1",
+  "g3.pathb.library.Lib": "a861957431bc7be38e074373db71e47580640230b4996c0d2e8b73d9996c35a2",
+  "g3.pathb.library.Lib.A": "4cf4ab0efb8a02d68b5f8b6b8a3c209a5348a1fb2c58c7184b2265d4b7161ed7",
+  "g3.unit.cert": "60f7865af2fdcfe7eafc4e2cff6fbd55fb6a6114e2e2833f907dabb2fb4ecc53",
+  "g3.unit.fallback": "0a594cb869a8faf57a07efdc628a4766bd00c7e8ef32423800d70ec6441607d5",
+  "g3.unit.library": "097231e18525bb390173bb1b295aeb965c7241b591d08d5352e1312b9d15f91b",
   "selftest.input_names": "fdbb39273c06005ffed12a7947dd83e27e702fe7a63ac2f6ebde1810d5c769cc",
   "selftest.key": "8ddf7827733b274aea11dba66d0e57ced44028332c8f94bfd09839c7e20b1782"
  },
@@ -235,6 +235,22 @@
    ],
    "date": "2026-12-30T02:19:34+00:00",
    "reason": "hotfix 0.1.9.1: the digest program OleanDigest is compiled with -O3 -DNDEBUG (DIGEST_CFLAGS), and the options are in the tag of the kept binary; its Lean source, the exporter, the kernels and the comparison are the same. Only DIGEST_CFLAGS and digest_binary differ from the code of 381ea76a, under which the ledger holds signed unit and path B records of 25 to 27 December 2026. They stay as they are and match no key of this code until a rule in keycompat.WRAPPER_RULES cites a signed result of tests/test_digest_flags.py for exactly this pair of codes, which needs the author's approval (docs/KEY_CUSTODY.md). No key of a declaration changes."
+  },
+  {
+   "kind": "key_break",
+   "previous": "a24bad19b58a992b61c68154ba7bdc046dfc6533cb532758103b7407bb473d94",
+   "keys_sha": "a1555c90e215c0f9586aa859e403ec6b6a6264b2c58b7b2e1ffcc52463fdfaae",
+   "changed": [
+    "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2027-01-01T17:49:20+00:00",
+   "reason": "v0.1.10, speed: the exporter is compiled, the three readings of an export and path B run at once, and path B replays a unit of two names or more per share in up to four processes of one thread (OLEAN_SHARES, OLEAN_CAP_SHARE). Exit codes, coverage and the decision program judge the joined result as before; no kernel, export, digest or rule changes. Unit and path B records of earlier code are recomputed. No key of a declaration changes."
   }
  ]
 }
