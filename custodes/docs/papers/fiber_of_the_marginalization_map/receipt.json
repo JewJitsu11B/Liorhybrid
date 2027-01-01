@@ -1,0 +1,45 @@
+{
+ "status": "Final. The author signs it off by standing order, without a cryptographic key: approval.json names the SHA-256 of this file and of SHA256SUMS. Without approval.json it is not signed off.",
+ "written": "2026-12-31T19:20:33-07:00",
+ "title": "The Fiber of the Marginalization Map: Sheaves, Copulas and Bayesian Weighting as Steps of One Reconstruction Problem",
+ "edition": "31 December 2026",
+ "limits": [
+  "Nobody outside the research program has refereed the paper.",
+  "Every statement with a tag is proved in Lean. Two remarks without a tag in Appendix A are standard facts and are not used in any proof.",
+  "That the Lean statements say what the paper says was compared by the preparing AI, statement by statement, not by a program and not by a second reader.",
+  "The original note of 6 October 2026 (3 pages) was typed anew from its PDF and extended; the original file is unchanged."
+ ],
+ "paper": {
+  "file": "Fiber_of_the_Marginalization_Map.pdf",
+  "sha256": "137d846e3f160abf22b4da159b2edfd43ae69181c5419300ea7a0bda390ced31",
+  "pages": 11
+ },
+ "source": {
+  "file": "Fiber_of_the_Marginalization_Map_source.zip",
+  "sha256": "c785f40c2fd211b4152000b541c9c4596d818c23f851ae7329ceeecbe02dcfb5",
+  "tex sha256": "93cc209115f440f73f57ba8ba97c7aac555d0dd5195c4118ee22bb2b323f50d1"
+ },
+ "lean": {
+  "file": "Fiber_of_the_Marginalization_Map_lean.zip",
+  "sha256": "ea157ce8f154805db661812b5635afe1baa270d14e66047ab1ef05578105d3e7",
+  "FiberCopula.lean sha256": "c9fe03ded21f4e0d37777ef1729408ee31853a8327727a5c3ee371970098bff9"
+ },
+ "replaces": {
+  "paper sha256": "183d4e8cb6f53a702c761b1e2a042cde5003eeb36b3f4ea8ffe649e3a5cc0bb7",
+  "reason": "extended by presheaves, copulas, what can be known without a unique law, and six evaluated examples; all theorems proved in Lean"
+ },
+ "custodiet": {
+  "version": "0.1.9.1",
+  "run": "37a8a2cbd05e4ebd930c60d4df569cee",
+  "gates": {
+   "G1": "PASS",
+   "G2": "PASS",
+   "G3": "PASS",
+   "G4": "PASS",
+   "G7": "PASS"
+  },
+  "findings": 0,
+  "scope": "one Lean module, 35 named theorems, text, PDF and claim list; signed report in Fiber_of_the_Marginalization_Map_custodiet.zip",
+  "drawn faults": "Receipt: 72 drawn single-byte changes in the files that the receipt covers, all refused. An earlier sample of 72 also drew from the folder .custodiet, a second copy of the receipt that the tool excludes by design: 9 changes there were not noticed, the other 63 were refused. Gates: 77 (G1), 72 (G2), 60 (G3) and 72 (G4) drawn faults, all refused, sound controls passed. G7: one planted fault, refused."
+ }
+}
