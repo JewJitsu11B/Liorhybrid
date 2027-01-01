@@ -230,7 +230,7 @@ def test_sabotage_another_policy_handed_over(tmp_path: Path, monkeypatch: pytest
 
 def most_in_use(caps: list[str]) -> int:
     """All processes of `caps` ask the budget at once; the largest sum of caps held at any moment."""
-    b, lock, now, most = g3._Budget(g3.MEMORY_BUDGET_G), threading.Lock(), [0], [0]
+    b, lock, now, most = g3._Budget(g3.MEMORY_BUDGET_G), threading.Lock(), [0], [0]  # pyright: ignore[reportPrivateUsage]
 
     def one(cap: str) -> None:
         g = int(cap.rstrip("G"))
@@ -260,13 +260,13 @@ def test_sabotage_a_budget_that_admits_everything(monkeypatch: pytest.MonkeyPatc
     def enter(self: Any) -> None:
         with self.b.cv:
             self.b.free -= self.g
-    monkeypatch.setattr(g3._Held, "__enter__", enter)
+    monkeypatch.setattr(g3._Held, "__enter__", enter)  # pyright: ignore[reportPrivateUsage]
     assert most_in_use(unit_caps() * 2) > g3.MEMORY_BUDGET_G
 
 
 def shares_overlap() -> bool:
     """Whether all shares of one unit are inside the budget at the same moment."""
-    b, meet = g3._Budget(g3.MEMORY_BUDGET_G), threading.Barrier(g3.OLEAN_SHARES, timeout=3)
+    b, meet = g3._Budget(g3.MEMORY_BUDGET_G), threading.Barrier(g3.OLEAN_SHARES, timeout=3)  # pyright: ignore[reportPrivateUsage]
 
     def one(_: int) -> bool:
         with b.take(g3.OLEAN_CAP_SHARE):
