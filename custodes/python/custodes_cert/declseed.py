@@ -22,8 +22,10 @@ Nothing is re-checked."""
 from __future__ import annotations
 
 import json
+import multiprocessing
 import shutil
 from collections.abc import Iterable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
@@ -176,33 +178,48 @@ def audit(lg: declledger.Ledger, policy: str) -> list[tuple[str, str]]:
     by_batch: dict[int, list[str]] = {}
     for k, (_, b) in lg.certs.items():
         by_batch.setdefault(b, []).append(k)
-    out: list[tuple[str, str]] = []
+    tasks: list[tuple[Path, str, str, list[str], str]] = []
+    slots: list[list[tuple[str, str]] | int] = []        # in the order of the batches: findings, or the task that has them
     for b, keys in sorted(by_batch.items()):
         if b not in lg.batches:
-            out.extend((k, f"cert entry names line {b}, which is not a batch") for k in keys)
+            slots.append([(k, f"cert entry names line {b}, which is not a batch") for k in keys])
             continue
         rel, want = lg.batches[b]
-        p = lg.store.parent / rel
-        try:
-            if declledger.sha256_file(p) != want:
-                continue
-        except OSError:
-            continue
-        got = declcert.check_bundle(p)
-        if isinstance(got, str):
-            out.extend((k, f"{rel}: {got}") for k in keys)
-            continue
-        header, recomputed = got
-        pol = header.get("policy")
-        if pol is None and declcert.facts_problem(header) is not None:
-            continue        # seeded under the policy of its day, which the file does not name; no key of today equals one
-        if pol is None:
-            pins = {str(a): str(v) for a, v in cast(dict[str, object], header["pins"]).items()}
-            computed = set(translate(p, str(header["toolchain"]), pins, policy)[0].values())
-        else:
-            computed = set(recomputed)
-        out.extend((k, f"key does not recompute from {rel}") for k in keys if k not in computed)
-    return out
+        slots.append(len(tasks))
+        tasks.append((lg.store.parent / rel, rel, want, keys, policy))
+    if sum(t[0].stat().st_size for t in tasks if t[0].is_file()) < PARALLEL_BYTES:
+        got = [audit_batch(t) for t in tasks]
+    else:       # every file is judged by itself, so the files are shared out; a task that dies raises here
+        with ProcessPoolExecutor(min(AUDIT_JOBS, len(tasks)), mp_context=multiprocessing.get_context("spawn")) as pool:
+            got = list(pool.map(audit_batch, tasks))
+    return [x for s in slots for x in (got[s] if isinstance(s, int) else s)]
+
+
+AUDIT_JOBS = 8
+PARALLEL_BYTES = 16_000_000     # less is read faster than processes start
+
+
+def audit_batch(task: tuple[Path, str, str, list[str], str]) -> list[tuple[str, str]]:
+    """audit for the certified `keys` of one batch file."""
+    p, rel, want, keys, policy = task
+    try:
+        if declledger.sha256_file(p) != want:
+            return []
+    except OSError:
+        return []
+    got = declcert.check_bundle(p)
+    if isinstance(got, str):
+        return [(k, f"{rel}: {got}") for k in keys]
+    header, recomputed = got
+    pol = header.get("policy")
+    if pol is None and declcert.facts_problem(header) is not None:
+        return []       # seeded under the policy of its day, which the file does not name; no key of today equals one
+    if pol is None:
+        pins = {str(a): str(v) for a, v in cast(dict[str, object], header["pins"]).items()}
+        computed = set(translate(p, str(header["toolchain"]), pins, policy)[0].values())
+    else:
+        computed = set(recomputed)
+    return [(k, f"key does not recompute from {rel}") for k in keys if k not in computed]
 
 
 def bundles_in(dirs: Iterable[Path]) -> list[Path]:

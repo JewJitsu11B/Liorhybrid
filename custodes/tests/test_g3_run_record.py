@@ -29,11 +29,12 @@ def run_case(case: str, tmp: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[int
     seen: list[Path] = []
     orig = g3.cross_check
 
-    def spy(label: str, export: Path, digests: Path, roots: list[g3.Name], rep: Report) -> None:
+    def spy(label: str, export: Path, digests: Path, roots: list[g3.Name], rep: Report,
+            got: g3.Digests | None = None) -> None:
         c = tmp / f"seen{len(seen)}.ndjson"
         shutil.copyfile(export, c)
         seen.append(c)
-        orig(label, export, digests, roots, rep)
+        orig(label, export, digests, roots, rep, got=got)
 
     keep_g3(g3, monkeypatch)
     monkeypatch.setattr(g3, "cross_check", spy)

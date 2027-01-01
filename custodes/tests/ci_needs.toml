@@ -461,6 +461,24 @@ tests = [
 ]
 
 [[file]]
+path = "test_g3_parallel.py"
+marker = "lean"
+why = "compiles a module and its exporter and reads the export: needs the Lean toolchain (elan)"
+tests = [
+  "test_readings_are_the_functions",
+  "test_an_altered_export_is_refused",
+  "test_sabotage_digests_of_another_export",
+]
+
+[[file]]
+path = "test_g3_shares.py"
+marker = "lean"
+why = "asks the Lean executable custodes-decide for the verdict (check_olean): needs a Lean build"
+tests = [
+  "test_a_fault_in_one_process_is_a_finding",
+]
+
+[[file]]
 path = "test_g3_signals.py"
 marker = "lean"
 why = "asks the Lean executable custodes-decide, as G3 does: needs the built program (lake build custodes-decide in lean/)"

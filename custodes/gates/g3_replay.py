@@ -141,6 +141,7 @@ import functools
 import hashlib
 import json
 import mmap
+import multiprocessing
 import os
 import re
 import shutil
@@ -152,7 +153,7 @@ import time
 import uuid
 from array import array
 from collections.abc import Callable, Generator, Iterable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -239,8 +240,12 @@ def check_pins(host: Path, pin_file: Path, rep: Report) -> bool:
 DECL_KINDS = ("def", "thm", "axiom", "opaque", "quot", "inductive")
 OLEAN_THREADS = 2           # default mode: replays at once (LEAN_NUM_THREADS); 8.6 GB measured on HP2.Cycle
 OLEAN_CAP_DEFAULT = "24G"   # measured peak 15.0 GiB for the 69-module library (IC 4, 17 Dec 2026)
+OLEAN_SHARES = 4            # default mode: processes at once, one thread each, when a unit has two prefixes or more for each
+OLEAN_CAP_SHARE = "10G"     # each of them; a share killed under it is replayed once more under OLEAN_CAP_DEFAULT
 OLEAN_CAP_FRESH = "13G"     # --fresh-closure (manual audit only): about 5.5 GB measured per certificate closure
 OLEAN_TIMEOUT = 7200
+COMPILE_JOBS = 4            # standalone files compiled at once; none imports another
+COMPILE_G = "8G"            # what each is counted with in the memory budget
 UNIT_JOBS = 3               # units (library, file batches, certificates) checked at once
 KERNEL_CAP = "12G"          # leanchecker --from-export and nanoda_bin, each
 EXPORT_CAP = "24G"          # the exporter and OleanDigest, each (15.6 GB peak seen on the library unit)
@@ -330,8 +335,49 @@ def replayed(out: str) -> set[str]:
     return {ln.split()[1] for ln in out.splitlines() if ln.startswith("replaying ") and len(ln.split()) >= 2}
 
 
-def leanchecker_olean(host: Path, targets: list[str], lp: str, fresh: bool, cwd: Path) -> tuple[int, str, float]:
-    """One leanchecker call on the .olean files of `targets`: (exit code, output, seconds)."""
+def olean_shares(targets: list[str], modules: list[str], lp: str) -> list[list[str]]:
+    """`targets` divided among at most OLEAN_SHARES processes, each target in exactly one. A target carries every module
+    it prefixes, so its weight is the size of all their .olean files; the heaviest goes first, to the lightest share."""
+    def size(m: str) -> int:
+        for d in filter(None, lp.split(":")):
+            p = Path(d, *m.split(".")[:-1], m.split(".")[-1] + ".olean")
+            if p.is_file():
+                return p.stat().st_size
+        return 0
+    n = min(OLEAN_SHARES, len(targets) // 2)
+    if n < 2:
+        return [targets]
+    weight = {t: sum(size(m) for m in set(modules) if m == t or m.startswith(t + ".")) for t in targets}
+    shares: list[list[str]] = [[] for _ in range(n)]
+    load = [0] * n
+    for t in sorted(targets, key=lambda t: (-weight[t], t)):
+        i = min(range(n), key=lambda i: (load[i], len(shares[i])))
+        shares[i].append(t)
+        load[i] += weight[t]
+    return [sorted(s) for s in shares if s]
+
+
+def replay_shares(host: Path, shares: list[list[str]], lp: str, cwd: Path) -> tuple[int, str, float]:
+    """One leanchecker process with one thread for each share, as many at once as the memory budget admits. The exit code
+    is 0 only if every process ended with 0; a rejection is reported before a signal."""
+    def one(targets: list[str]) -> tuple[int, str]:
+        rc, out, _ = leanchecker_olean(host, targets, lp, False, cwd, share=True)
+        if rc < 0:                                  # no verdict: once more, under the cap of a whole unit
+            rc, out, _ = leanchecker_olean(host, targets, lp, False, cwd)
+        return rc, out
+    t0 = time.monotonic()
+    with ThreadPoolExecutor(max_workers=len(shares)) as pool:
+        ran = list(pool.map(one, shares))
+    codes = [rc for rc, _ in ran if rc]
+    rc = next((c for c in codes if c > 0), codes[0] if codes else 0)
+    first = next((out for c, out in ran if c == rc), "") if rc else ""
+    return rc, "\n".join([*(out for _, out in ran if out is not first), first]), time.monotonic() - t0
+
+
+def leanchecker_olean(host: Path, targets: list[str], lp: str, fresh: bool, cwd: Path,
+                      share: bool = False) -> tuple[int, str, float]:
+    """One leanchecker call on the .olean files of `targets`: (exit code, output, seconds). With `share` it is one of
+    several at once: one thread, and the smaller cap."""
     if not targets or (fresh and len(targets) != 1):
         raise GateError(f"refusing to run leanchecker on {targets!r} (default mode needs at least one module, "
                         "--fresh exactly one)")
@@ -340,12 +386,12 @@ def leanchecker_olean(host: Path, targets: list[str], lp: str, fresh: bool, cwd:
             raise GateError(f"refusing to run leanchecker without valid module names (got {module!r})")
     lc = tool(host, "leanchecker")
     env = {"PATH": f"{Path(lc).parent}:/usr/bin:/bin", "LEAN_PATH": lp, "HOME": str(Path.home()),
-           "LANG": "C.UTF-8", "LEAN_NUM_THREADS": str(OLEAN_THREADS)}
+           "LANG": "C.UTF-8", "LEAN_NUM_THREADS": "1" if share else str(OLEAN_THREADS)}
     # the memory cap wraps the cleaned environment (systemd-run needs the session's bus; leanchecker gets
     # only PATH, LEAN_PATH, HOME and LANG)
     cmd = ["env", "-i", *[f"{k}={v}" for k, v in env.items()], lc, "--verbose", *(["--fresh"] if fresh else []),
            *targets]
-    cap = OLEAN_CAP_FRESH if fresh else OLEAN_CAP_DEFAULT
+    cap = OLEAN_CAP_FRESH if fresh else OLEAN_CAP_SHARE if share else OLEAN_CAP_DEFAULT
     cmd = _cap(cmd, cap)
     with BUDGET.take(cap):
         t0 = time.monotonic()
@@ -373,11 +419,13 @@ def check_olean(label: str, host: Path, modules: list[str], extra: Path | None, 
         lp = f"{lp}:{rd}"
     else:
         targets = top_prefixes(modules)
-    rc, out, secs = leanchecker_olean(host, targets, lp, fresh, workdir)
+    shares = [targets] if fresh else olean_shares(targets, modules, lp)
+    rc, out, secs = (replay_shares(host, shares, lp, workdir) if len(shares) > 1 else
+                     leanchecker_olean(host, targets, lp, fresh, workdir))
     done = replayed(out)
     mode = ("--fresh, whole closure" if fresh else
             f"default mode, {len(done)} module(s) replayed from {len(targets)} prefix(es), imports trusted, "
-            f"LEAN_NUM_THREADS={OLEAN_THREADS}")
+            + (f"{len(shares)} processes with LEAN_NUM_THREADS=1" if len(shares) > 1 else f"LEAN_NUM_THREADS={OLEAN_THREADS}"))
     run_facts = f"B {rc} {decide.flag(fresh)} {decide.counted(sorted(done))}"
     with asking(label):
         a = decide.ask("pathb", [*(f"M - 0 {m}" for m in dict.fromkeys(modules)), run_facts])
@@ -408,8 +456,8 @@ def _env_with(extra_path: Path | None) -> str:
 
 def export_modules(host: Path, modules: list[str], extra_path: Path | None, out: Path,
                    roots: Path, timeout: int = 7200) -> None:
-    cmd = (f'{_env_with(extra_path)}{_cap_prefix(EXPORT_CAP)}lean --run "{DRIVER}" "{roots}" '
-           f'{" ".join(modules)} > "{out}"')
+    exe = export_binary(host, out.parent)
+    cmd = f'{_env_with(extra_path)}{_cap_prefix(EXPORT_CAP)}"{exe}" "{roots}" {" ".join(modules)} > "{out}"'
     with BUDGET.take(EXPORT_CAP):
         r = run(["lake", "env", "sh", "-c", cmd], host, timeout)
     if r.returncode != 0:
@@ -671,12 +719,48 @@ def export_deps(path: Path) -> DeclDeps:
 def declcert_facts(path: Path) -> dict[Name, declcert.Facts]:
     """Kind, type and value hash (digest_export) and block and direct dependencies (export_deps) of every
     declaration of an export: the input of declcert.compute_keys."""
-    digests = digest_export(path)
-    deps = export_deps(path)
+    return facts_of(digest_export(path), export_deps(path))
+
+
+def facts_of(digests: Digests, deps: DeclDeps) -> dict[Name, declcert.Facts]:
     missing = sorted((n for n in digests if n not in deps), key=dotted)
     if missing:
         raise GateError(f"no dependency entry for {len(missing)} declaration(s), e.g. {dotted(missing[0])}")
     return {n: declcert.Facts(k, t, v, *deps[n]) for n, (k, t, v) in digests.items()}
+
+
+PARALLEL_BYTES = 64_000_000      # a smaller export is read faster than two more processes start
+
+
+class Reading:
+    """The three readings of one finished, read-only export: scan_export, digest_export and export_deps. They share
+    nothing but the file, so a large one is read by a process each, at once; each is done one time and its answer, or
+    its error, is given wherever it is asked for."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.info: Future[dict[str, list[Name]]] = Future()
+        self.digests: Future[Digests] = Future()
+        self.deps: Future[DeclDeps] = Future()
+        self.pool: ProcessPoolExecutor | None = None
+        if path.stat().st_size >= PARALLEL_BYTES:
+            self.pool = ProcessPoolExecutor(3, mp_context=multiprocessing.get_context("spawn"))
+            self.info = self.pool.submit(scan_export, path)
+            self.digests = self.pool.submit(digest_export, path)
+            self.deps = self.pool.submit(export_deps, path)
+            self.pool.shutdown(wait=False)
+
+    def scan(self) -> dict[str, list[Name]]:
+        return self.info.result() if self.pool else scan_export(self.path)
+
+    def digest(self) -> Digests:
+        if self.pool is None and not self.digests.done():
+            self.digests.set_result(digest_export(self.path))
+        return self.digests.result()
+
+    def facts(self) -> dict[Name, declcert.Facts]:
+        """As declcert_facts."""
+        return facts_of(self.digest(), self.deps.result() if self.pool else export_deps(self.path))
 
 
 def _at(tbl: list[bytes], i: object) -> bytes:
@@ -733,16 +817,17 @@ def read_olean_digests(path: Path) -> tuple[Digests, set[Name]]:
 
 
 def cross_check(label: str, export: Path, olean_digests: Path, roots: list[Name], rep: Report,
-                known: Digests | None = None) -> None:
+                known: Digests | None = None, got: Digests | None = None) -> None:
     """Compare the export (as the kernels read it) with the .olean environment, constant by constant.
 
-    With `known` (the Library Builder: declarations the Cert Library certifies, kind and hashes from their
+    `got`: the digests of this export, if the caller has read them. With `known` (the Library Builder: declarations the Cert Library certifies, kind and hashes from their
     bundle lines), OleanDigest did not walk below them; an export declaration outside the .olean list is then
     accepted only if it is known with equal kind, type hash and value hash. The caller must also check that
     every such declaration's recomputed key equals its Library key: that chain is what shows nothing below a
     known declaration is missing from the export."""
     want, want_roots = read_olean_digests(olean_digests)
-    got = digest_export(export)
+    if got is None:
+        got = digest_export(export)
     matched = 0
     if known:
         bad = 0
@@ -819,6 +904,52 @@ def digest_binary(host: Path, workdir: Path, cache: Path | None = None) -> Path:
             raise GateError(f"link of OleanDigest failed: {(r.stdout + r.stderr)[-1500:]}")
         _DIGEST_BIN[lean_bin] = exe
     return _DIGEST_BIN[lean_bin]
+
+
+_EXPORT_BIN: dict[str, Path] = {}
+_EXPORT_LOCK = threading.Lock()
+
+
+def export_binary(host: Path, workdir: Path, cache: Path | None = None) -> Path:
+    """Compile ExportModules.lean once per toolchain, against the toolchain's own compiled LeanExport. `lean --run`
+    interpreted the driver: 220.8 s against 36.2 s for the same 1,010,127,682 bytes (7 modules, 30 December 2026). The
+    export is not trusted for that: cross_check compares it with the .olean files whoever wrote it. `cache` as in
+    digest_binary; the tag also holds the sha256 of the library linked in."""
+    lean_bin = tool(host, "lean")
+    with _EXPORT_LOCK:
+        hit = _EXPORT_BIN.get(lean_bin)
+        if hit is not None and hit.is_file():
+            return hit
+        libs = Path(lean_bin).parents[1] / "lib" / "lean"
+        lib = libs / "libLeanExport.a"
+        if not lib.is_file():
+            raise GateError(f"the toolchain has no compiled LeanExport: {lib}")
+        tag = hashlib.sha256("\n".join((_sha256_file(Path(lean_bin)), _sha256_file(DRIVER), _sha256_file(lib),
+                                        "-O3", "-DNDEBUG")).encode()).hexdigest()
+        kept = cache / f"export-{tag[:32]}" if cache is not None else None
+        if kept is not None:
+            exe, rec = kept / "ExportModules", kept / "ExportModules.sha256"
+            if exe.is_file() and rec.is_file() and rec.read_text().strip() == _sha256_file(exe):
+                _EXPORT_BIN[lean_bin] = exe
+                return exe
+        d = Path(tempfile.mkdtemp(prefix="export-modules-", dir=cache if kept is None and cache else workdir))
+        shutil.copyfile(DRIVER, d / "ExportModules.lean")
+        for what, cmd in (("compile", [lean_bin, "-c", "ExportModules.c", "ExportModules.lean"]),
+                          ("link", [str(Path(lean_bin).parent / "leanc"), "-O3", "-DNDEBUG", "ExportModules.c",
+                                    f"-L{libs}", "-lLeanExport", "-o", "ExportModules"])):
+            r = run(cmd, d, 600)
+            if r.returncode != 0:
+                raise GateError(f"{what} of ExportModules.lean failed: {(r.stdout + r.stderr)[-1500:]}")
+        exe = d / "ExportModules"
+        if kept is not None:
+            kept.mkdir(parents=True, exist_ok=True)
+            tmp = kept / f"ExportModules.tmp{os.getpid()}"
+            shutil.copy2(exe, tmp)
+            os.replace(tmp, kept / "ExportModules")
+            exe = kept / "ExportModules"
+            (kept / "ExportModules.sha256").write_text(_sha256_file(exe) + "\n")
+        _EXPORT_BIN[lean_bin] = exe
+        return exe
 
 
 def olean_digests(host: Path, modules: list[str], extra: Path | None, out: Path, workdir: Path,
@@ -1703,7 +1834,8 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
     if not roots:
         rep.fail(f"{label}: no declarations to replay")
         return UnitCone(label, {}, None, "no declarations to replay")
-    info = scan_export(export)
+    reading = Reading(export)
+    info = reading.scan()
     present = set(info["decls"])
     missing = [r for r in roots if r not in present]
     if missing:
@@ -1711,9 +1843,9 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
     if digests is None:
         raise GateError(f"{label}: no .olean digest list for the export cross-check")
     if known is None:
-        cross_check(label, export, digests, roots, rep)
+        cross_check(label, export, digests, roots, rep, got=reading.digest())
     else:
-        cross_check(label, export, digests, roots, rep, known)
+        cross_check(label, export, digests, roots, rep, known, got=reading.digest())
 
     # The ledger (item 8): key every node, reuse what is alive, turn reusable theorems into axioms.
     facts: dict[Name, declcert.Facts] | BaseException = GateError("declaration facts were not read")
@@ -1725,7 +1857,7 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
     else:
         t_l = time.monotonic()
         try:
-            lfacts = declcert_facts(export)
+            lfacts = reading.facts()
             tc = (host / "lean-toolchain").read_text(encoding="utf-8").strip()
             policy = policy_of(host)
             keys_now = declcert.compute_keys(lfacts, tc, _pins(tc), policy)
@@ -1802,7 +1934,7 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
     # the declaration facts (step 5) are read from the same file meanwhile; used only if both kernels accept
     with ThreadPoolExecutor(max_workers=3) as pool:
         lc_job, nd_job = pool.submit(_timed, lc_cmd, workdir), pool.submit(_timed, nd_cmd, workdir)
-        fx_job = pool.submit(declcert_facts, export) if lrun is None else None
+        fx_job = pool.submit(reading.facts) if lrun is None else None
         (r, lc_s), (rn, nd_s) = lc_job.result(), nd_job.result()
         if fx_job is not None:
             fx_err = fx_job.exception()
@@ -2336,11 +2468,6 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                 if prepare is not None:
                     prepare()
                     prepared = True
-                export_modules(uhost, mods, extra, exp, roots)
-                olean_digests(uhost, mods, extra, dg, td)
-            c = cones[slot] = check_export(label, exp, roots, urep, ud, tamper, uhost, prep_s + time.monotonic() - t0,
-                                           dg, "fresh-closure" if fresh else ("release" if release else "default"),
-                                           run_id, lrun=lrun)
             todo = mods
             if lrun is not None:
                 a = decide.ask("pathb", mfacts, lrun.release, release_cold())
@@ -2348,12 +2475,28 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                 with lrun.lock:
                     lrun.pathb_reused += len(mods) - len(todo)
                     lrun.pathb_run += len(todo)
-            ran: list[str] = []
-            if todo:
-                if prepare is not None and not prepared:
-                    prepare()
-                ran = [check_olean(label, uhost, todo, extra, fresh, urep, ud)]
-            else:
+            if todo and prepare is not None and not prepared:
+                prepare()
+            # Path B reads the .olean files, the exporter and OleanDigest too, and none reads what another writes, so
+            # none waits for another's result. Which of them overlap is up to the memory budget: two processes of 24G
+            # do not fit, so these take turns in any order; the shares of path B and the later stages of path A do
+            # overlap. Path B reports into a report of its own, added after that of path A, so the output does not
+            # depend on the schedule.
+            brep = Report("G3")
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                b_job = pool.submit(check_olean, label, uhost, todo, extra, fresh, brep, ud) if todo else None
+                if not exp.exists():
+                    x_job = pool.submit(export_modules, uhost, mods, extra, exp, roots)
+                    d_job = pool.submit(olean_digests, uhost, mods, extra, dg, td)
+                    x_job.result()
+                    d_job.result()
+                c = cones[slot] = check_export(label, exp, roots, urep, ud, tamper, uhost,
+                                               prep_s + time.monotonic() - t0, dg,
+                                               "fresh-closure" if fresh else ("release" if release else "default"),
+                                               run_id, lrun=lrun)
+                ran = [b_job.result()] if b_job is not None else []
+            merge_reports(urep, [brep])
+            if not todo:
                 urep.note(f"{label}: path B: all {len(mods)} module(s) reused by key (ledger)")
             if lrun is not None and c.kernels:
                 a = decide.ask("append", [*c.facts, f"D {len(urep.findings)}", c.kernels, *mfacts, *ran,
@@ -2380,6 +2523,7 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
         for h in sorted(hosts):
             # compiled once, before any unit starts; with the ledger, once per toolchain and driver source
             digest_binary(h, td, lrun.store / "bin" if lrun is not None else None)
+            export_binary(h, td, lrun.store / "bin" if lrun is not None else None)
 
         if cfg.get("library"):
             if lean.get("mode", "project") != "project":
@@ -2419,8 +2563,11 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
             t0 = time.monotonic()
             # in the order of their content, not of their paths: a rename leaves the batches as they are
             ordered = sorted(file_mods.items())
-            for mod, _ in ordered:
-                compile_module(host, texts[mod], mod, fd)
+            def compiled(mod: str) -> None:
+                with BUDGET.take(COMPILE_G):
+                    compile_module(host, texts[mod], mod, fd)
+            with ThreadPoolExecutor(max_workers=COMPILE_JOBS) as pool:
+                list(pool.map(compiled, [m for m, _ in ordered]))
             compile_s = time.monotonic() - t0
             for bi, batch in enumerate(clash_free_batches(host, fd, ordered)):
                 bd = td / f"batch{bi}"

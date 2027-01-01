@@ -13,6 +13,7 @@ from typing import cast
 import pytest
 
 from custodes_cert import api, certbatch as cb
+from tests.test_declseed import mutate
 
 
 def _tree(tmp: Path) -> Path:
@@ -41,8 +42,8 @@ def _tree(tmp: Path) -> Path:
 def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     lean = _tree(tmp_path)
     monkeypatch.setattr(cb, "DEFAULT_CAPS", {})          # cmd_run fills it, and set_caps changes _FakeG3:
-    for n in ("KERNEL_CAP", "EXPORT_CAP", "DIGEST_CAP", "OLEAN_CAP_DEFAULT"):   # both restored per test
-        monkeypatch.setattr(_FakeG3, n, "12G" if n == "KERNEL_CAP" else "24G")
+    for n in cb.CAP_NAMES:                               # both restored per test
+        monkeypatch.setattr(_FakeG3, n, {"KERNEL_CAP": "12G", "OLEAN_CAP_SHARE": "10G"}.get(n, "24G"))
     monkeypatch.setattr(cb, "lean_dir", lambda: lean)
     monkeypatch.setenv("CUSTODES_ALEXANDRIA", str(tmp_path / "store"))
     monkeypatch.setattr(api, "root", lambda: tmp_path / "checkout")
@@ -126,6 +127,7 @@ class _FakeG3:
     EXPORT_CAP = "24G"
     DIGEST_CAP = "24G"
     OLEAN_CAP_DEFAULT = "24G"
+    OLEAN_CAP_SHARE = "10G"
 
     class Report:
         def __init__(self, gate: str) -> None:
@@ -138,6 +140,49 @@ class _FakeG3:
     @staticmethod
     def digest_binary(host: Path, d: Path) -> Path:
         return d
+
+    @staticmethod
+    def export_binary(host: Path, d: Path) -> Path:
+        return d
+
+
+def order_of_the_exporter(env: Path, mp: pytest.MonkeyPatch) -> list[str]:
+    """What cmd_run does first: compile the exporter into the lasting folder, or start a batch."""
+    seen: list[str] = []
+
+    class G3(_FakeG3):
+        @staticmethod
+        def export_binary(host: Path, d: Path) -> Path:
+            seen.append("exporter in the lasting folder" if d == cb.digest_bin_dir() else f"exporter in {d}")
+            return d
+
+    def fake(mods: list[str], run_id: str, known: object = None) -> dict[str, object]:
+        seen.append("batch")
+        return {"verdict": "PASS", "bundle": "b", "signed": True, "date": "d", "findings": []}
+    mp.setattr(cb, "signing_available", lambda: True)
+    mp.setattr(cb, "_g3", lambda: G3)
+    mp.setattr(cb, "certify_batch", fake)
+    assert cb.cmd_run(_args(max_batches=1)) == 0
+    return seen
+
+
+def test_the_exporter_is_compiled_before_the_batches_share_it(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Compiled by the first batch, it would lie in that batch's folder and vanish under the others."""
+    assert order_of_the_exporter(env, monkeypatch) == ["exporter in the lasting folder", "batch"]
+
+
+def test_sabotage_the_exporter_left_to_the_first_batch(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mutate(monkeypatch, cb, "cmd_run", "g3.export_binary(lean, digest_bin_dir())", "pass")
+    assert order_of_the_exporter(env, monkeypatch) == ["batch"]
+
+
+@pytest.mark.parametrize(("cap", "share"), [(6, "6G"), (9, "9G"), (24, "10G"), (None, "10G")])
+def test_a_share_never_gets_more_than_its_retry(cap: int | None, share: str, env: Path,
+                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cb, "DEFAULT_CAPS", {n: getattr(_FakeG3, n) for n in cb.CAP_NAMES})
+    cb.set_caps(_FakeG3, cap)
+    assert _FakeG3.OLEAN_CAP_SHARE == share
+    assert int(share[:-1]) <= int(_FakeG3.OLEAN_CAP_DEFAULT[:-1])
 
 
 def test_measured_cap_twice_the_peak_floor_and_ceiling() -> None:

@@ -264,8 +264,11 @@ class World:
 
         for name, fn in {"run": run, "export_modules": export_modules, "olean_digests": olean_digests,
                          "check_olean": check_olean, "_timed": timed, "cross_check": none, "digest_binary": none,
+                         "export_binary": none,
                          "run_preflight": none, "check_pins": yes, "tool": no_tool,
                          "unit_reuse_key": receipt_key}.items():
+            if name == "export_binary" and not hasattr(g3, name):
+                continue                    # the gate of the earlier release compiles no exporter of its own
             mp.setattr(g3, name, fn)
 
     # ---- the ledger
