@@ -1,7 +1,7 @@
 # Plan: v0.1.10, the library release (DRAFT, 27 December 2026)
 
 Status: draft, pending independent review. Only parts 8a and 8b exist in this repository, as a prototype. Decided by the owner on
-27 December 2026: v0.1.10 holds the library alone. Abduction, the coframe program and the benchmark on law school
+27 December 2026: v0.1.10 holds the library alone; on 1 January 2027 the owner added the procedural rules (step 9). Abduction, the coframe program and the benchmark on law school
 and bar examinations move to v0.1.11.
 
 This plan adds to [CERT_LIBRARY_OF_ALEXANDRIA_PLAN.md](../../CERT_LIBRARY_OF_ALEXANDRIA_PLAN.md) and does not
@@ -126,6 +126,61 @@ passed. Open: the same sample for G7, whose population is the finite list of pin
 - 8e: every candidate carries its premises, assumptions and the search that found it.
 - 8f: the limits below hold in a program of this repository, and a second program written without sight of the first gives the same answers on a real library.
 
+### Step 9. Procedural rules in the program (added 1 January 2027)
+The rules by which this project is run become checks that Custodiet makes itself. A rule that stands only in a text is not
+enforced. Each row names what the program does; the last column says how far it is. "Outside" means a program with tests that
+is in use on the owner's machine and not yet in this repository.
+
+**9a. What a certificate means**
+
+| Rule | What Custodiet does | State |
+|---|---|---|
+| **Signed means signed by Custodiet** | A paper counts as signed only if the five gates G1, G2, G3, G4 and G7 passed in one signed report on exactly this text and PDF. Any other approval is shown under another name | outside |
+| **Certifying signs** | Verdict and signature are one step. A verified certificate without a signature is an error, not a state | outside, as a sweep that signs afterwards; here it becomes one step |
+| **End to end, branch by branch** | Every result is followed down to axioms or inputs. The report lists each branch and every connection that is open; the whole is green only if all branches are | outside |
+| **Axioms are given** | Axioms are listed and never reported as a weakness. Findings are a gap in a step, a contradiction between statements, or a result against a measurement | partly outside: the screen for doubts about axioms works on messages, not on reports |
+| **Equal numbers are not a link** | A link between two claims states the type of both sides and the map between them. A link whose only ground is that two numbers agree is refused | not built; belongs to the typed links of step 8a |
+
+**9b. What happens when something changes**
+
+| Rule | What Custodiet does | State |
+|---|---|---|
+| **Both sides of a change** | After an insertion, deletion or change, the claim is checked against what it rests on and against everything that rests on it. A deleted claim still in use is refused | outside |
+| **Patches reach the whole paper** | Each patch lists the old wording or number and the new one. An old one left anywhere, figures and tables included, stops the signature | outside |
+| **Reuse is decided by content** | A certificate is reused exactly if the key made of its content is unchanged. The decision is automatic and reported | in the program; sharper with step 1 |
+| **A failed part is repaired alone** | Parts that passed keep their result; only the failed part and what depends on it run again | partly: the ledger keeps declarations; the queue of step 3 completes it |
+| **Audit of code by three** | For a change to code, three readers who do not see each other's answers compare it with the mathematics. All three must agree, and their verdicts are bound to the hash of the change. Shortcuts and placeholders are findings | outside |
+
+**9c. How a run is made**
+
+| Rule | What Custodiet does | State |
+|---|---|---|
+| **Search before derivation** | Step 8c | see there |
+| **Readiness before every experiment** | The review below, as a command whose receipt the run must carry | outside |
+| **Drawn fault samples** | The sample sizes of the acceptance limits, as a command that reads the record of the draw and refuses a smaller sample | outside |
+| **Every failure is recorded before a repeat** | A step that did not pass gets a record with its cause before the run can be started again. What a quick check could have seen becomes a case of the quick test set | outside |
+| **Nothing runs in series without a reason** | The runner plans independent parts side by side within the limits for processors and memory. A step of more than five minutes on one thread is reported with its reason | outside, as a check before the launch; the longest such step inside the program is the replay of object files in G3, which is to be split over processes |
+
+**9d. Papers and rules themselves**
+
+| Rule | What Custodiet does | State |
+|---|---|---|
+| **Paper standard** | Table of contents, complete references, scripts and fingerprints beside the text; neither overclaims nor underclaims of what is derived | outside |
+| **A rule names its check** | A rule is entered with its program, its test and what the program cannot see. It is called in force only after it has refused a real case | outside |
+| **Research before a rule** | A new rule or design carries the record of the current best practice it was compared with | outside |
+| **Approval only for exceptions** | Work that a written procedure covers needs no approval by hand. An exception to a gate, and a release, need the owner's answer to a challenge | outside |
+
+**Order within the step.** First the rules that decide whether a signature is true: all of 9a except typed links, and the first two rows
+of 9b. Then the split of the replay and the drawn samples, because every later test uses them. The rest follows; 9d is the first part to move to
+v0.1.11 if the release runs late. Changes to the gates themselves go into the one pull request named under Order; the other rows are
+new commands beside the gates and leave the keys of existing certificates unchanged.
+
+**During the work on this release** the rules apply to the work itself from now on: each pull request with code carries the audit by three, each test
+its drawn sample, each experiment its readiness receipt.
+
+**Done when** each rule in the table is a command or a check of this repository; each has a sound control that passes and a drawn sample of planted
+violations by the standard below; its text names what it cannot see; and the release battery runs all of them.
+
 ### Readiness review for every experiment
 Before a simulation, benchmark or agent trial starts, a review shows that it can answer its question at all: `EXPERIMENT_READINESS_PLAN.md` in this folder (pull request 184). The agent trial of step 6 is the first customer: with 30 pairs, the smallest difference it can detect is worked out before it runs.
 
@@ -140,12 +195,13 @@ Before a simulation, benchmark or agent trial starts, a review shows that it can
 | **Links and assumption sets** (step 8) | Every planted fault noticed; labels equal those of a second program on a real library; no composed link counts as certified unless both of its links are |
 | **Search before derivation** (step 8) | No recorded way around it open; recall reported on unseen questions, refuted ideas and conflicts separately |
 | **Scratchpad** (step 8) | All 17 recorded attacks refused before it is installed anywhere |
+| **Procedural rules** (step 9) | Every rule refuses each violation in its drawn sample and passes its sound control. A rule without a check is listed as open, never as in force |
 | **Fiber of the library** (step 8f) | Every "open" carries two assignments that a second program accepts as admissible and that differ on the claim; every "determined" carries its route. Answers equal those of complete enumeration on small libraries. A route that covers only a part of a claim never settles the whole claim. A determined claim is not shown as verified until its statement has been read against its words |
 | **Planted faults, every test in this plan** | The faults are drawn at random with a recorded seed from a described population, and every kind occurs. The sample shows with 95 percent confidence that at least 95 percent of such faults are found: 59 drawn and none missed, 93 with one missed, 124 with two; fewer only for a finite population that is counted (20: 16; 100: 39; 500: 54). A sound control must pass. The list of faults, the program that drew them and the hashes of the tested files are kept. Faults chosen by hand stay as examples and do not count toward the sample |
 | **Agent trial** (30 paired tasks, a pilot) | Reported side by side: correct answers, missed conditions, invalid reuse, tokens, wall time. One invalid reuse stops the rollout, whatever the time saved |
 
 ### Order
-Step 0, then 1, then 2. Step 3 follows if the measurements still support it; 5, 7 and 8 can run beside them; 8 builds on 7. Step 4 follows 3, step 6 follows 5. All changes to the certification gate go into **one** pull request, because each change to it renews records.
+Step 0, then 1, then 2. Step 3 follows if the measurements still support it; 5, 7, 8 and 9 can run beside them; 8 builds on 7. Step 4 follows 3, step 6 follows 5. All changes to the certification gate go into **one** pull request, because each change to it renews records.
 
 ## Later
 
@@ -162,5 +218,5 @@ Until that is settled, one machine runs both. A graphics card may search for can
 
 - **A wrong check fingerprint reuses a check that no longer applies.** The most dangerous fault here. Step 1 needs an
   independent referee before the store uses it.
-- **The release grows too large.** Phase 3, then steps 2 and 4, are the first to move to v0.1.11.
+- **The release grows too large.** Phase 3, then part 9d, then steps 2 and 4, are the first to move to v0.1.11.
 - **The queue saves little.** It is built only if step 2 leaves enough to gain.
