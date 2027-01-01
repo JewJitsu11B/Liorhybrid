@@ -8,7 +8,7 @@ Keeps track of what a set of papers claims, how each claim was checked, what it 
 | `tools/registry.py` | Imports papers, claims and sources. A paper counts as certified only if every file matches its fingerprint, the signed records verify, and both proof kernels accepted them |
 | `tools/graph.py` | A derivation joins one conclusion to all its premises. Answers what falls when a claim falls, what still stands another way, and which refuted ideas have to be reopened |
 | `tools/links.py` | Typed links between claims: which paths compose, under which assumptions, and how firmly a claim stands |
-| `proofs/Support.lean` | Lean proofs of the rules for assumption sets. Not refereed, not part of any gate |
+| `proofs/Support.lean` | Lean proofs of the rules for assumption sets. Not refereed; gate G2 builds them |
 | `tools/rag.py` | Search that answers from verified claims only, and warns of dead ideas |
 | `tools/pages.py`, `tools/view_template.html` | Writes the tables and a viewer in one offline HTML page |
 | `tools/plot.py` | The same network as a figure |

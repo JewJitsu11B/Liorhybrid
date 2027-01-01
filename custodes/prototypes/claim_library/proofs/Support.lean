@@ -1,4 +1,4 @@
--- Proofs behind tools/links.py. Compiled with Lean v4.35.0 and Mathlib; not refereed, not certified, not part of any gate.
+-- Proofs behind tools/links.py. Compiled with Lean v4.35.0 and Mathlib; not refereed, not certified; built by gate G2.
 import Mathlib.CategoryTheory.Functor.KanExtension.Basic
 import Mathlib.CategoryTheory.Types.Basic
 import Mathlib.Order.Preorder.Finite
