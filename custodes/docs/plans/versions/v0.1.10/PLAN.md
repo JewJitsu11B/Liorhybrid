@@ -210,6 +210,7 @@ Step 0, then 1, then 2. Step 3 follows if the measurements still support it; 5, 
 | Certification on several machines | only if a measured run shows that checking dominates | the queue, and a rule for the point below |
 | Trust between libraries of different people | v0.2 | a rule about whose signatures count |
 | Caching that adapts to use | after v0.2 | a log of real use |
+| Second proof system, Rocq ([plan](../v0.1.11/ROCQ_PLAN.md)) | v0.1.11 | this release, then the statement check |
 
 **Open point.** If a second machine runs the second kernel, the first cannot tell whether that kernel really ran.
 Until that is settled, one machine runs both. A graphics card may search for candidates; it never checks proofs.
