@@ -90,7 +90,7 @@ Records of claims, their proofs and their refuted predecessors, with what falls 
 
 ### Step 8. Library architecture (added 29 December 2026)
 What the records of step 7 may say about each other, and how the library is kept and used. The first two parts work in the
-[claim library prototype](../../../../prototypes/claim_library/ARCHITECTURE.md); the last three are not in this repository.
+[claim library prototype](../../../../prototypes/claim_library/ARCHITECTURE.md); the other four are not in this repository.
 
 | Part | What it does | State |
 |---|---|---|
@@ -99,12 +99,32 @@ What the records of step 7 may say about each other, and how the library is kept
 | **8c. Search before derivation** | Before anything is derived or computed, the library is searched by element, and each hit is judged. Every new subproblem starts a new search. Recomputing is allowed for new results, changed assumptions, an invalid certificate or independent verification | built outside this repository; two reviews said no; not installed until the tests they ask for exist |
 | **8d. Scratchpad** | A place for working notes of one task. When the task ends, a second reader lists what is new, it enters the library as candidates, and only then the notes are wiped | built outside this repository; its first review found 15 of 17 attacks successful, so it is not included |
 | **8e. Synthesis** | A search for joins between verified claims. Its results are candidates; a second reader confirms each | first run done, no result certified |
+| **8f. Fiber of the library** | Asks of every claim whether the established results determine it. Determined: every admissible assignment of true and false agrees, and a recorded route shows it. Open: two admissible assignments disagree, and both are kept as the certificate of ignorance. Every link says whether its premise is in all recorded ways to the claim (but-for) or only in some (replaceable), and the unproved premise that would settle most claims is named. An empty fiber means that the library contradicts itself | prototype run on a library of 2,372 entries, rules proved in Lean; not in this repository |
+
+**Part 8f, method and first numbers (31 December 2026).** The idea is that of partial identification: what is recorded leaves a set of
+admissible assignments, and a claim is known if it has the same value on all of them. The routes are rules "these premises
+give this claim". Five facts carry the method and are proved in Lean: the set is empty exactly if the recorded facts derive something refuted;
+a claim is forced exactly if it follows from the facts by the rules; it is excluded exactly if adding it derives something refuted;
+it is open exactly if two admissible assignments differ on it; and a premise is but-for exactly if the claim no longer follows
+when the premise is taken away.
+
+| First run | Count |
+|---|---|
+| Entries, checked routes | 2,372 and 1,495 |
+| Determined, open | 1,300 and 1,072 |
+| Links that are but-for, links that are replaceable | 2,579 and 928 |
+| Answers equal to complete enumeration | 1,954 of 1,954 |
+| Drawn spoiled certificates refused | 200 of 200 |
+
+Gates G1, G2, G3 and G4 were sampled by the same standard on the same day: 77, 72, 60 and 72 drawn faults, all refused, each with a sound control that
+passed. Open: the same sample for G7, whose population is the finite list of pinned tools and packages.
 
 **Done when**
 - 8a, 8b: the rules of the table hold for all statements over three cases, each planted fault is noticed, malformed input is refused, and a second program that shares no code gives the same labels on a real library.
 - 8c: every known way around the gate is refused, needless refusals are counted, and recall is measured on questions that were not used to build it, separately for refuted ideas and conflicts.
 - 8d: all 17 recorded attacks are refused, and no note is wiped before its content is accounted for.
 - 8e: every candidate carries its premises, assumptions and the search that found it.
+- 8f: the limits below hold in a program of this repository, and a second program written without sight of the first gives the same answers on a real library.
 
 ### Readiness review for every experiment
 Before a simulation, benchmark or agent trial starts, a review shows that it can answer its question at all: `EXPERIMENT_READINESS_PLAN.md` in this folder (pull request 184). The agent trial of step 6 is the first customer: with 30 pairs, the smallest difference it can detect is worked out before it runs.
@@ -120,6 +140,8 @@ Before a simulation, benchmark or agent trial starts, a review shows that it can
 | **Links and assumption sets** (step 8) | Every planted fault noticed; labels equal those of a second program on a real library; no composed link counts as certified unless both of its links are |
 | **Search before derivation** (step 8) | No recorded way around it open; recall reported on unseen questions, refuted ideas and conflicts separately |
 | **Scratchpad** (step 8) | All 17 recorded attacks refused before it is installed anywhere |
+| **Fiber of the library** (step 8f) | Every "open" carries two assignments that a second program accepts as admissible and that differ on the claim; every "determined" carries its route. Answers equal those of complete enumeration on small libraries. A route that covers only a part of a claim never settles the whole claim. A determined claim is not shown as verified until its statement has been read against its words |
+| **Planted faults, every test in this plan** | The faults are drawn at random with a recorded seed from a described population, and every kind occurs. The sample shows with 95 percent confidence that at least 95 percent of such faults are found: 59 drawn and none missed, 93 with one missed, 124 with two; fewer only for a finite population that is counted (20: 16; 100: 39; 500: 54). A sound control must pass. The list of faults, the program that drew them and the hashes of the tested files are kept. Faults chosen by hand stay as examples and do not count toward the sample |
 | **Agent trial** (30 paired tasks, a pilot) | Reported side by side: correct answers, missed conditions, invalid reuse, tokens, wall time. One invalid reuse stops the rollout, whatever the time saved |
 
 ### Order
