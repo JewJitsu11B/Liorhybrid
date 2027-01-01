@@ -8,6 +8,7 @@ where there are any, the Lean files.
 |---|---|---|
 | [`lior_theory/`](lior_theory/) | Lior Theory: A Closed Field Theory of Matter, Quanta, Gauge Fields, Gravity and Memory; with a reader's edition | final, signed 30 December 2026 |
 | [`lior_lattice/`](lior_lattice/) | The Lior Lattice: The Standard Model along an Ordered Chain of Exceptional and Clifford Algebras | final, signed 30 December 2026 |
+| [`fiber_of_the_marginalization_map/`](fiber_of_the_marginalization_map/) | The Fiber of the Marginalization Map: Sheaves, Copulas and Bayesian Weighting as Steps of One Reconstruction Problem | final, signed 31 December 2026 |
 | [`dynamics_record/`](dynamics_record/) | What the Dynamics of Causal Accumulation Cannot Be | research record, closed 26 December 2026 |
 
 The papers have not been refereed by a journal. The checks named in them were made by automated readers.

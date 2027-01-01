@@ -1,0 +1,12 @@
+{
+ "kind": "sign-off by standing order of the author, no word asked for these files, no cryptographic key",
+ "author": "Sam Leizerman",
+ "standing order": "I don't need to thunder the paper sign offs.",
+ "of": "2026-12-30",
+ "checked": [
+  "Fiber_of_the_Marginalization_Map.pdf"
+ ],
+ "recorded": "2027-01-01T02:20:34Z",
+ "receipt.json": "a0c25b6485390cd48628ea082713c238fe11474d757159741d79e43d43bbd73a",
+ "SHA256SUMS": "6ff404b28e4d2dd8b53baceb9ee5e991e0c65a0bfe5f38f6cbd6d7ee0fb08ba5"
+}
