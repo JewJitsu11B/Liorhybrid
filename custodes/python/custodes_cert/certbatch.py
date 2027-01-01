@@ -391,14 +391,17 @@ def measured_cap(lines: list[Json], default_g: int) -> int:
 
 def set_caps(g3: object, g: int | None) -> dict[str, str]:
     """Lower (or with None restore) G3's per-process caps for this run; returns the previous values."""
-    names = ("KERNEL_CAP", "EXPORT_CAP", "DIGEST_CAP", "OLEAN_CAP_DEFAULT")
-    old = {n: cast(str, getattr(g3, n)) for n in names}
-    for n in names:
-        setattr(g3, n, f"{g}G" if g is not None else DEFAULT_CAPS.get(n, old[n]))
+    old = {n: cast(str, getattr(g3, n)) for n in CAP_NAMES}
+    for n in CAP_NAMES:
+        full = DEFAULT_CAPS.get(n, old[n])
+        # a share of path B never gets more than the whole unit its retry runs under
+        low = g if g is None or n != "OLEAN_CAP_SHARE" else min(g, int(full.rstrip("G")))
+        setattr(g3, n, full if low is None else f"{low}G")
     return old
 
 
 DEFAULT_CAPS: dict[str, str] = {}
+CAP_NAMES = ("KERNEL_CAP", "EXPORT_CAP", "DIGEST_CAP", "OLEAN_CAP_DEFAULT", "OLEAN_CAP_SHARE")
 
 
 # ------------------------------------------------------------------ commands
@@ -438,10 +441,11 @@ def cmd_run(a: argparse.Namespace) -> int:
     if not g3.check_pins(lean, g3.PINS, prep):          # once per run: the binaries every batch runs
         print("certbatch: binary pins do not hold: " + "; ".join(prep.findings))
         return 2
-    g3.digest_binary(lean, digest_bin_dir())            # compiled once, before the threads share it
+    # both compiled once, before the threads share them, and into a folder that outlives every batch
+    g3.digest_binary(lean, digest_bin_dir())
+    g3.export_binary(lean, digest_bin_dir())
     if not DEFAULT_CAPS:
-        DEFAULT_CAPS.update({n: cast(str, getattr(g3, n)) for n in
-                             ("KERNEL_CAP", "EXPORT_CAP", "DIGEST_CAP", "OLEAN_CAP_DEFAULT")})
+        DEFAULT_CAPS.update({n: cast(str, getattr(g3, n)) for n in CAP_NAMES})
     default_g = int(DEFAULT_CAPS["EXPORT_CAP"].rstrip("G"))
     cap = a.cap if a.cap else measured_cap(read_log(), default_g)
     set_caps(g3, cap)

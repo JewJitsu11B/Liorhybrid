@@ -4,13 +4,15 @@ the stored certificates, and path B beside path A. Each test names the fault it 
 CAN FAIL: every property here has a sabotage that turns it off, and the test then sees the wrong answer."""
 from __future__ import annotations
 
-import hashlib
 import json
 import shutil
 import subprocess
 import sys
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -192,27 +194,93 @@ def test_sabotage_answers_of_the_processes_dropped(tmp_path: Path, monkeypatch: 
     assert tampered_store(tmp_path, monkeypatch)[0] == []
 
 
-def test_policy_of_the_audit_is_the_one_given() -> None:
-    assert hashlib.sha256(POL.encode()).hexdigest()             # a text, handed to the processes as it is
+def policies_sent(tmp_path: Path, mp: pytest.MonkeyPatch) -> list[str]:
+    """The policy in every task that the audit hands to its processes."""
+    sent: list[str] = []
+
+    class Pool(ThreadPoolExecutor):
+        def __init__(self, n: int, mp_context: object = None) -> None:
+            super().__init__(n)
+
+        def submit(self, fn: Any, /, *args: Any, **kw: Any) -> Any:
+            sent.append(args[0][4])
+            return super().submit(fn, *args, **kw)
+
+    mp.setattr(declseed, "PARALLEL_BYTES", 0)
+    mp.setattr(declseed, "ProcessPoolExecutor", Pool)
+    tampered_store(tmp_path, mp)
+    return sent
+
+
+def test_policy_of_the_audit_is_the_one_given(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sent = policies_sent(tmp_path, monkeypatch)
+    assert sent and set(sent) == {POL}
+
+
+def test_sabotage_another_policy_handed_over(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mutate(monkeypatch, declseed, "audit", "want, keys, policy))", 'want, keys, "other"))')
+    with pytest.raises(AssertionError, match="does not recompute"):      # the audit refuses the keys of a sound store
+        policies_sent(tmp_path, monkeypatch)
 
 
 # ------------------------------------------------------------------------------------------ the memory budget
 
-def test_the_stages_fit_side_by_side() -> None:
-    """Export, OleanDigest and path B are admitted together; a cap that is too large would put them in a row again."""
-    b = g3._Budget(g3.MEMORY_BUDGET_G)
-    inside, most, lock, gate = [0], [0], threading.Lock(), threading.Barrier(3, timeout=20)
+def most_in_use(caps: list[str]) -> int:
+    """All processes of `caps` ask the budget at once; the largest sum of caps held at any moment."""
+    b, lock, now, most = g3._Budget(g3.MEMORY_BUDGET_G), threading.Lock(), [0], [0]
 
     def one(cap: str) -> None:
+        g = int(cap.rstrip("G"))
         with b.take(cap):
             with lock:
-                inside[0] += 1
-                most[0] = max(most[0], inside[0])
-            gate.wait()
+                now[0] += g
+                most[0] = max(most[0], now[0])
+            time.sleep(0.02)
+            with lock:
+                now[0] -= g
 
-    ts = [threading.Thread(target=one, args=(c,)) for c in (g3.EXPORT_CAP, g3.DIGEST_CAP, g3.OLEAN_CAP_DEFAULT)]
-    for t in ts:
-        t.start()
-    for t in ts:
-        t.join()
-    assert most[0] == 3
+    with ThreadPoolExecutor(len(caps)) as pool:
+        list(pool.map(one, caps))
+    assert now[0] == 0
+    return most[0]
+
+
+def unit_caps() -> list[str]:
+    return [g3.EXPORT_CAP, g3.DIGEST_CAP, g3.OLEAN_CAP_DEFAULT, *[g3.OLEAN_CAP_SHARE] * g3.OLEAN_SHARES]
+
+
+def test_the_stages_of_a_unit_stay_within_the_budget() -> None:
+    assert most_in_use(unit_caps() * 2) <= g3.MEMORY_BUDGET_G
+
+
+def test_sabotage_a_budget_that_admits_everything(monkeypatch: pytest.MonkeyPatch) -> None:
+    def enter(self: Any) -> None:
+        with self.b.cv:
+            self.b.free -= self.g
+    monkeypatch.setattr(g3._Held, "__enter__", enter)
+    assert most_in_use(unit_caps() * 2) > g3.MEMORY_BUDGET_G
+
+
+def shares_overlap() -> bool:
+    """Whether all shares of one unit are inside the budget at the same moment."""
+    b, meet = g3._Budget(g3.MEMORY_BUDGET_G), threading.Barrier(g3.OLEAN_SHARES, timeout=3)
+
+    def one(_: int) -> bool:
+        with b.take(g3.OLEAN_CAP_SHARE):
+            try:
+                meet.wait()
+            except threading.BrokenBarrierError:
+                return False
+            return True
+
+    with ThreadPoolExecutor(g3.OLEAN_SHARES) as pool:
+        return all(pool.map(one, range(g3.OLEAN_SHARES)))
+
+
+def test_the_shares_of_path_b_run_at_once() -> None:
+    assert shares_overlap()
+
+
+def test_sabotage_shares_too_large_for_the_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(g3, "OLEAN_CAP_SHARE", "11G")
+    assert not shares_overlap()

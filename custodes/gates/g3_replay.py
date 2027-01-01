@@ -362,7 +362,7 @@ def replay_shares(host: Path, shares: list[list[str]], lp: str, cwd: Path) -> tu
     is 0 only if every process ended with 0; a rejection is reported before a signal."""
     def one(targets: list[str]) -> tuple[int, str]:
         rc, out, _ = leanchecker_olean(host, targets, lp, False, cwd, share=True)
-        if rc < 0:                                  # no verdict: once more, alone under the cap of a whole unit
+        if rc < 0:                                  # no verdict: once more, under the cap of a whole unit
             rc, out, _ = leanchecker_olean(host, targets, lp, False, cwd)
         return rc, out
     t0 = time.monotonic()
@@ -2477,9 +2477,11 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                     lrun.pathb_run += len(todo)
             if todo and prepare is not None and not prepared:
                 prepare()
-            # Path B reads the .olean files, the exporter and OleanDigest too, and none reads what another writes: they
-            # run at once, as far as the memory budget admits. Path B reports into a report of its own, added after
-            # that of path A, so the output does not depend on the schedule.
+            # Path B reads the .olean files, the exporter and OleanDigest too, and none reads what another writes, so
+            # none waits for another's result. Which of them overlap is up to the memory budget: two processes of 24G
+            # do not fit, so these take turns in any order; the shares of path B and the later stages of path A do
+            # overlap. Path B reports into a report of its own, added after that of path A, so the output does not
+            # depend on the schedule.
             brep = Report("G3")
             with ThreadPoolExecutor(max_workers=3) as pool:
                 b_job = pool.submit(check_olean, label, uhost, todo, extra, fresh, brep, ud) if todo else None
